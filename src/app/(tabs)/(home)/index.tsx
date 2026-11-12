@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Diary } from '@/components/diary';
 import { DraggableShelf } from '@/components/draggable-shelf';
@@ -54,11 +55,15 @@ export default function HomeScreen() {
   const [editing, setEditing] = useState(false);
   const [tab, setTab] = useState<HomeTab>('routine');
   const scroller = useRef<ScrollViewInstance>(null);
+  const insets = useSafeAreaInsets();
+  // The tabs stay put while the page scrolls under them; a hairline shows once it has.
+  const [scrolled, setScrolled] = useState(false);
   // Switching tabs starts each one from the top, so the tabs stay where your finger is.
   const showTab = (next: HomeTab) => {
     setEditing(false);
     if (next === tab) return;
     scroller.current?.scrollTo({ y: 0, animated: false });
+    setScrolled(false);
     setTab(next);
   };
   // Leaving Home ends edit mode, as leaving the home screen does on a phone.
@@ -155,124 +160,147 @@ export default function HomeScreen() {
   };
 
   return (
-    <Screen ref={scroller} scrollEnabled={!dragging}>
-      <View style={styles.titleRow}>
-        <View style={styles.tabs} accessibilityRole="tablist">
-          {(['routine', 'diary'] as const).map((t) => (
-            <Pressable
-              key={t}
-              onPress={() => showTab(t)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: tab === t }}
-              hitSlop={8}
-              style={({ pressed }) => [styles.tab, tab === t && styles.tabOn, pressed && styles.pressed]}
-            >
-              <Text style={[styles.tabLabel, tab === t && styles.tabLabelOn]}>{t === 'routine' ? 'Routine' : 'Diary'}</Text>
-            </Pressable>
-          ))}
-        </View>
-        {/* A fixed slot on the right, so the pencil, Done or nothing never changes the row's height. */}
-        <View style={styles.action}>
-          {tab === 'diary' ? null : editing ? (
-            <Pressable
-              onPress={() => setEditing(false)}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.done, pressed && styles.pressed]}
-            >
-              <Text style={styles.doneLabel}>Done</Text>
-            </Pressable>
-          ) : data.length ? (
-            <IconButton icon="edit" onPress={editShelf} accessibilityLabel="Edit routine" />
-          ) : null}
-        </View>
-      </View>
-      {tab === 'diary' ? (
-        <Text style={styles.subtitle}>Everything you did, newest first</Text>
-      ) : data.length ? (
-        <Text style={styles.subtitle}>
-          {arranged ? `What you use now · ${products.length} of ${SHELF_CAPACITY}` : 'What you use now'}
-        </Text>
-      ) : null}
-
-      {library.isPending || shelf.isPending ? (
-        <LoadingState label="Loading your routine" />
-      ) : library.isError ? (
-        <ErrorState message={toAppError(library.error).message} onRetry={() => library.refetch()} />
-      ) : tab === 'diary' ? (
-        events.isError ? (
-          <ErrorState message={toAppError(events.error).message} onRetry={() => events.refetch()} />
-        ) : events.isPending ? (
-          <LoadingState label="Loading your diary" />
-        ) : (
-          <Diary groups={diary} />
-        )
-      ) : data.length === 0 ? (
-        <View style={styles.empty}>
-          <AppText variant="title">Your routine is empty</AppText>
-          <AppText variant="bodySoft">Add the products you use every day. They’ll stand here on the glass, with your notes.</AppText>
-          <Button label="Add your first product" onPress={() => router.push('/search')} />
-        </View>
-      ) : (
-        <>
-          {editing ? (
-            <Text style={styles.editHint}>Drag to rearrange · − takes a product out (it stays in Have)</Text>
-          ) : (
-            <NeedsSummary onShelf={taggedCount} below={below} />
-          )}
-          {arranged && routine ? (
-            <View accessibilityLabel="Your routine">
-              <DraggableShelf
-                products={tagged}
-                onMove={moveOnRoutine}
-                onRemove={removeFromRoutine}
-                editing={editing}
-                onEditingChange={setEditing}
-                onDragChange={setDragging}
-              />
-            </View>
-          ) : (
-            <View style={styles.shelves} accessibilityLabel="Using now">
-              {ledges.map((ledge, i) => (
-                <ShelfLedge key={i} products={ledge} />
-              ))}
-            </View>
-          )}
-          {saveRoutine.isError ? <Notice>{toAppError(saveRoutine.error).message}</Notice> : null}
-          {below.length ? (
-            <View>
-              {below.map((c) => (
-                <NeedsRow key={c.id} card={c} />
-              ))}
-            </View>
-          ) : null}
-          {!arranged ? (
-            <Pressable onPress={editShelf} accessibilityRole="button" style={({ pressed }) => pressed && styles.pressed}>
-              <Text style={styles.hint}>pick what you use every day, then drag them into place →</Text>
-            </Pressable>
-          ) : null}
-
-          <View style={styles.counts}>
-            {OWNERSHIP_STATUSES.map((s) => (
+    <View style={styles.page}>
+      <View style={[styles.header, { paddingTop: insets.top + space.xl }, scrolled && styles.headerScrolled]}>
+        <View style={styles.titleRow}>
+          <View style={styles.tabs} accessibilityRole="tablist">
+            {(['routine', 'diary'] as const).map((t) => (
               <Pressable
-                key={s}
-                accessibilityRole="button"
-                accessibilityLabel={`${counts[s]} ${ownershipLabel[s].toLowerCase()}. Opens your products.`}
-                onPress={() => router.navigate({ pathname: '/profile', params: { tab: 'products', view: s } })}
-                style={({ pressed }) => [styles.countBox, pressed && styles.pressed]}
+                key={t}
+                onPress={() => showTab(t)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: tab === t }}
+                hitSlop={8}
+                style={({ pressed }) => [styles.tab, tab === t && styles.tabOn, pressed && styles.pressed]}
               >
-                <Text style={styles.countNumber}>{counts[s]}</Text>
-                <Text style={styles.countLabel}>{ownershipLabel[s].toLowerCase()}</Text>
+                <Text style={[styles.tabLabel, tab === t && styles.tabLabelOn]}>{t === 'routine' ? 'Routine' : 'Diary'}</Text>
               </Pressable>
             ))}
           </View>
-        </>
-      )}
+          {/* A fixed slot on the right, so the pencil, Done or nothing never changes the row's height. */}
+          <View style={styles.action}>
+            {tab === 'diary' ? null : editing ? (
+              <Pressable
+                onPress={() => setEditing(false)}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.done, pressed && styles.pressed]}
+              >
+                <Text style={styles.doneLabel}>Done</Text>
+              </Pressable>
+            ) : data.length ? (
+              <IconButton icon="edit" onPress={editShelf} accessibilityLabel="Edit routine" />
+            ) : null}
+          </View>
+        </View>
+      </View>
+      <Screen
+        ref={scroller}
+        scrollEnabled={!dragging}
+        contentStyle={styles.content}
+        scrollEventThrottle={32}
+        onScroll={(e) => {
+          const past = e.nativeEvent.contentOffset.y > 2;
+          if (past !== scrolled) setScrolled(past);
+        }}
+      >
+        {tab === 'diary' ? (
+          <Text style={styles.subtitle}>Everything you did, newest first</Text>
+        ) : data.length ? (
+          <Text style={styles.subtitle}>
+            {arranged ? `What you use now · ${products.length} of ${SHELF_CAPACITY}` : 'What you use now'}
+          </Text>
+        ) : null}
+
+        {library.isPending || shelf.isPending ? (
+          <LoadingState label="Loading your routine" />
+        ) : library.isError ? (
+          <ErrorState message={toAppError(library.error).message} onRetry={() => library.refetch()} />
+        ) : tab === 'diary' ? (
+          events.isError ? (
+            <ErrorState message={toAppError(events.error).message} onRetry={() => events.refetch()} />
+          ) : events.isPending ? (
+            <LoadingState label="Loading your diary" />
+          ) : (
+            <Diary groups={diary} />
+          )
+        ) : data.length === 0 ? (
+          <View style={styles.empty}>
+            <AppText variant="title">Your routine is empty</AppText>
+            <AppText variant="bodySoft">Add the products you use every day. They’ll stand here on the glass, with your notes.</AppText>
+            <Button label="Add your first product" onPress={() => router.push('/search')} />
+          </View>
+        ) : (
+          <>
+            {editing ? (
+              <Text style={styles.editHint}>Drag to rearrange · − takes a product out (it stays in Have)</Text>
+            ) : (
+              <NeedsSummary onShelf={taggedCount} below={below} />
+            )}
+            {arranged && routine ? (
+              <View accessibilityLabel="Your routine">
+                <DraggableShelf
+                  products={tagged}
+                  onMove={moveOnRoutine}
+                  onRemove={removeFromRoutine}
+                  editing={editing}
+                  onEditingChange={setEditing}
+                  onDragChange={setDragging}
+                />
+              </View>
+            ) : (
+              <View style={styles.shelves} accessibilityLabel="Using now">
+                {ledges.map((ledge, i) => (
+                  <ShelfLedge key={i} products={ledge} />
+                ))}
+              </View>
+            )}
+            {saveRoutine.isError ? <Notice>{toAppError(saveRoutine.error).message}</Notice> : null}
+            {below.length ? (
+              <View>
+                {below.map((c) => (
+                  <NeedsRow key={c.id} card={c} />
+                ))}
+              </View>
+            ) : null}
+            {!arranged ? (
+              <Pressable onPress={editShelf} accessibilityRole="button" style={({ pressed }) => pressed && styles.pressed}>
+                <Text style={styles.hint}>pick what you use every day, then drag them into place →</Text>
+              </Pressable>
+            ) : null}
+
+            <View style={styles.counts}>
+              {OWNERSHIP_STATUSES.map((s) => (
+                <Pressable
+                  key={s}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${counts[s]} ${ownershipLabel[s].toLowerCase()}. Opens your products.`}
+                  onPress={() => router.navigate({ pathname: '/profile', params: { tab: 'products', view: s } })}
+                  style={({ pressed }) => [styles.countBox, pressed && styles.pressed]}
+                >
+                  <Text style={styles.countNumber}>{counts[s]}</Text>
+                  <Text style={styles.countLabel}>{ownershipLabel[s].toLowerCase()}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </>
+        )}
+      </Screen>
       <NeedsSheet card={sheetCard} onClose={() => setSheetId(null)} />
-    </Screen>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.ground },
+  header: {
+    paddingHorizontal: space.xl,
+    backgroundColor: colors.ground,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: 'transparent',
+    zIndex: 1,
+  },
+  headerScrolled: { borderColor: colors.rule },
+  content: { paddingTop: space.xl },
   titleRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md, height: 52 },
   action: { height: 52, justifyContent: 'center' },
   tabs: { flexDirection: 'row', alignItems: 'flex-end', gap: 24 },
