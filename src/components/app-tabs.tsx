@@ -41,7 +41,7 @@ function TabButton({ icon, label, isFocused, ref, ...props }: TabTriggerSlotProp
       accessibilityLabel={label}
       accessibilityState={{ selected: isFocused }}
     >
-      <Icon name={icon} size={24} strokeWidth={isFocused ? 2 : 1.8} color={isFocused ? colors.ground : colors.ink} />
+      <Icon name={icon} size={22} strokeWidth={isFocused ? 2 : 1.8} color={isFocused ? colors.ground : colors.ink} />
     </Pressable>
   );
 }
@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
     transform: [{ translateX: '-50%' }],
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.xs,
+    gap: 6,
     paddingVertical: 6,
     paddingHorizontal: 6,
     borderRadius: 32,

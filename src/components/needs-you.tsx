@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
   openLink: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', marginTop: space.xs },
   openLabel: { fontFamily: fonts.regular, fontSize: 14, color: colors.ink, textDecorationLine: 'underline' },
   rowWrap: { gap: space.xs },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 60, borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#EDEDEB' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 58, borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#EDEDEB' },
   rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
   rowIcon: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
   rowTitle: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 19, color: colors.ink },

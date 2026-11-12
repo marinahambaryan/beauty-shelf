@@ -56,14 +56,11 @@ export default function HomeScreen() {
   const [tab, setTab] = useState<HomeTab>('routine');
   const scroller = useRef<ScrollViewInstance>(null);
   const insets = useSafeAreaInsets();
-  // The tabs stay put while the page scrolls under them; a hairline shows once it has.
-  const [scrolled, setScrolled] = useState(false);
   // Switching tabs starts each one from the top, so the tabs stay where your finger is.
   const showTab = (next: HomeTab) => {
     setEditing(false);
     if (next === tab) return;
     scroller.current?.scrollTo({ y: 0, animated: false });
-    setScrolled(false);
     setTab(next);
   };
   // Leaving Home ends edit mode, as leaving the home screen does on a phone.
@@ -161,7 +158,7 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.page}>
-      <View style={[styles.header, { paddingTop: insets.top + space.xl }, scrolled && styles.headerScrolled]}>
+      <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
         <View style={styles.titleRow}>
           <View style={styles.tabs} accessibilityRole="tablist">
             {(['routine', 'diary'] as const).map((t) => (
@@ -188,7 +185,7 @@ export default function HomeScreen() {
                 <Text style={styles.doneLabel}>Done</Text>
               </Pressable>
             ) : data.length ? (
-              <IconButton icon="edit" onPress={editShelf} accessibilityLabel="Edit routine" />
+              <IconButton icon="edit" iconSize={20} onPress={editShelf} accessibilityLabel="Edit routine" />
             ) : null}
           </View>
         </View>
@@ -197,11 +194,6 @@ export default function HomeScreen() {
         ref={scroller}
         scrollEnabled={!dragging}
         contentStyle={styles.content}
-        scrollEventThrottle={32}
-        onScroll={(e) => {
-          const past = e.nativeEvent.contentOffset.y > 2;
-          if (past !== scrolled) setScrolled(past);
-        }}
       >
         {tab === 'diary' ? (
           <Text style={styles.subtitle}>Everything you did, newest first</Text>
@@ -237,7 +229,7 @@ export default function HomeScreen() {
               <NeedsSummary onShelf={taggedCount} below={below} />
             )}
             {arranged && routine ? (
-              <View accessibilityLabel="Your routine">
+              <View accessibilityLabel="Your routine" style={styles.shelfStart}>
                 <DraggableShelf
                   products={tagged}
                   onMove={moveOnRoutine}
@@ -248,15 +240,15 @@ export default function HomeScreen() {
                 />
               </View>
             ) : (
-              <View style={styles.shelves} accessibilityLabel="Using now">
+              <View style={[styles.shelves, styles.shelfStart]} accessibilityLabel="Using now">
                 {ledges.map((ledge, i) => (
-                  <ShelfLedge key={i} products={ledge} />
+                  <ShelfLedge key={i} routine products={ledge} />
                 ))}
               </View>
             )}
             {saveRoutine.isError ? <Notice>{toAppError(saveRoutine.error).message}</Notice> : null}
             {below.length ? (
-              <View>
+              <View style={styles.belowShelf}>
                 {below.map((c) => (
                   <NeedsRow key={c.id} card={c} />
                 ))}
@@ -295,12 +287,11 @@ const styles = StyleSheet.create({
   header: {
     paddingHorizontal: space.xl,
     backgroundColor: colors.ground,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: 'transparent',
+    borderBottomWidth: 1,
+    borderColor: '#F0F0EE',
     zIndex: 1,
   },
-  headerScrolled: { borderColor: colors.rule },
-  content: { paddingTop: space.xl },
+  content: { paddingTop: 18 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md, height: 52 },
   action: { height: 52, justifyContent: 'center' },
   tabs: { flexDirection: 'row', alignItems: 'flex-end', gap: 24 },
@@ -312,7 +303,10 @@ const styles = StyleSheet.create({
   doneLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ground },
   editHint: { fontFamily: fonts.regular, fontSize: 13, color: '#626262', marginTop: -space.sm },
   subtitle: { fontFamily: fonts.regular, fontSize: 14, color: '#626262', marginTop: -space.md },
-  shelves: { gap: space.lg, marginTop: -space.sm },
+  shelves: { gap: space.sm },
+  belowShelf: { marginTop: 6 - space.xl },
+  // The wireframe puts the shelf 4 pt under the "needs you" line; the page's gap is 20.
+  shelfStart: { marginTop: 4 - space.xl },
   empty: { gap: space.md },
   hint: { fontFamily: fonts.hand, fontSize: 22, color: colors.inkSoft, transform: [{ rotate: '-1.5deg' }] },
   counts: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },

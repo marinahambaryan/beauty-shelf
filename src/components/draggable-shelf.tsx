@@ -143,6 +143,7 @@ export function DraggableShelf({
       {ledgesOf(preview).map((ledge, i) => (
         <ShelfLedge
           key={i}
+          routine
           products={ledge}
           renderItem={(p, photoHeight) => {
             const index = keys.indexOf(p.key);
@@ -333,7 +334,7 @@ function DragCell({
 }
 
 const styles = StyleSheet.create({
-  shelves: { gap: space.lg },
+  shelves: { gap: space.sm },
   cell: { alignSelf: 'stretch', flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
   product: { alignItems: 'center', justifyContent: 'flex-end' },
   slot: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.ink, borderRadius: 10 },

@@ -57,7 +57,7 @@ export function Diary({ groups }: { groups: DiaryGroup[] }) {
 }
 
 const styles = StyleSheet.create({
-  groups: { gap: space.lg, marginTop: -space.xs },
+  groups: { gap: 14 },
   groupTitle: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1, color: '#626262', marginBottom: 2 },
   row: {
     minHeight: 54,
