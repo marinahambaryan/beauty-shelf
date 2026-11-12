@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Diary } from '@/components/diary';
 import { DraggableShelf } from '@/components/draggable-shelf';
 import { NeedsRow, NeedsSheet, NeedsSummary } from '@/components/needs-you';
 import { openItem } from '@/components/ProductRow';
@@ -12,7 +13,7 @@ import type { LibraryEntry } from '@/data/library';
 import { useSaveShelf } from '@/data/mutations';
 import { useLibrary, useRecentEvents, useShelf } from '@/data/queries';
 import { attentionCards } from '@/domain/attention';
-import { describeEvent, whenLabel } from '@/domain/events';
+import { diaryGroups } from '@/domain/events';
 import { OWNERSHIP_STATUSES, ownershipLabel, type OwnershipStatus } from '@/domain/library';
 import { moveId } from '@/domain/profile';
 import { useDismissedCards } from '@/lib/dismissed-cards';
@@ -24,9 +25,12 @@ const FALLBACK_COUNT = 6;
 
 const describeEntry = (e: LibraryEntry) => [e.brand, e.name, e.variant].filter(Boolean).join(', ');
 
+type HomeTab = 'routine' | 'diary';
+
 /**
- * Home: what needs you (expiring, buy again, opened?), then your shelf — the products
- * you use now, every category on one shelf — then your recent activity and how many products you want, have and have used up.
+ * Home has two tabs. Routine: what needs you (expiring, buy again, opened?), then your
+ * shelf — the products you use now, every category on one shelf — and how many products
+ * you want, have and have used up. Diary: everything you did, newest first.
  * Only your own data; a feed of other people waits until there are followers.
  */
 export default function HomeScreen() {
@@ -48,6 +52,11 @@ export default function HomeScreen() {
   const [dragging, setDragging] = useState(false);
   // Edit mode, like an iPhone home screen: the routine jiggles, products drag at a touch and show −.
   const [editing, setEditing] = useState(false);
+  const [tab, setTab] = useState<HomeTab>('routine');
+  const showTab = (next: HomeTab) => {
+    setEditing(false);
+    setTab(next);
+  };
   // Leaving Home ends edit mode, as leaving the home screen does on a phone.
   useFocusEffect(useCallback(() => () => setEditing(false), []));
   const saveRoutine = useSaveShelf();
@@ -83,13 +92,7 @@ export default function HomeScreen() {
     return { arranged: false, products: (using.length ? using : owned).slice(0, FALLBACK_COUNT).map((e) => toProduct(e, null)) };
   }, [data, shelf.shelf, moved]);
 
-  const activity = useMemo(() => {
-    const names = new Map(data.map((e) => [e.id, e.name]));
-    return (events.data ?? []).flatMap((ev) => {
-      const name = names.get(ev.libraryItemId);
-      return name ? [{ ...ev, text: describeEvent(ev, name), when: whenLabel(ev.at) }] : [];
-    });
-  }, [events.data, data]);
+  const diary = useMemo(() => diaryGroups(events.data ?? [], new Map(data.map((e) => [e.id, e.name]))), [events.data, data]);
 
   // Option D: reminders hang as tags on the products they're about; anything not on the
   // shelf (a used-up product to buy again, say) gets a line below it.
@@ -150,10 +153,21 @@ export default function HomeScreen() {
   return (
     <Screen scrollEnabled={!dragging}>
       <View style={styles.titleRow}>
-        <AppText variant="display" style={styles.title} accessibilityRole="header">
-          {'My\nroutine'}
-        </AppText>
-        {editing ? (
+        <View style={styles.tabs} accessibilityRole="tablist">
+          {(['routine', 'diary'] as const).map((t) => (
+            <Pressable
+              key={t}
+              onPress={() => showTab(t)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tab === t }}
+              hitSlop={8}
+              style={({ pressed }) => [styles.tab, tab === t && styles.tabOn, pressed && styles.pressed]}
+            >
+              <Text style={[styles.tabLabel, tab === t && styles.tabLabelOn]}>{t === 'routine' ? 'Routine' : 'Diary'}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {tab === 'diary' ? null : editing ? (
           <Pressable
             onPress={() => setEditing(false)}
             accessibilityRole="button"
@@ -162,10 +176,14 @@ export default function HomeScreen() {
             <Text style={styles.doneLabel}>Done</Text>
           </Pressable>
         ) : data.length ? (
-          <IconButton icon="edit" onPress={editShelf} accessibilityLabel="Edit routine" />
+          <View style={styles.edit}>
+            <IconButton icon="edit" onPress={editShelf} accessibilityLabel="Edit routine" />
+          </View>
         ) : null}
       </View>
-      {data.length ? (
+      {tab === 'diary' ? (
+        <Text style={styles.subtitle}>Everything you did, newest first</Text>
+      ) : data.length ? (
         <Text style={styles.subtitle}>
           {arranged ? `What you use now · ${products.length} of ${SHELF_CAPACITY}` : 'What you use now'}
         </Text>
@@ -175,6 +193,14 @@ export default function HomeScreen() {
         <LoadingState label="Loading your routine" />
       ) : library.isError ? (
         <ErrorState message={toAppError(library.error).message} onRetry={() => library.refetch()} />
+      ) : tab === 'diary' ? (
+        events.isError ? (
+          <ErrorState message={toAppError(events.error).message} onRetry={() => events.refetch()} />
+        ) : events.isPending ? (
+          <LoadingState label="Loading your diary" />
+        ) : (
+          <Diary groups={diary} />
+        )
       ) : data.length === 0 ? (
         <View style={styles.empty}>
           <AppText variant="title">Your routine is empty</AppText>
@@ -220,28 +246,6 @@ export default function HomeScreen() {
             </Pressable>
           ) : null}
 
-          {activity.length ? (
-            <View style={styles.activity}>
-              <AppText variant="section" accessibilityRole="header">
-                Your recent activity
-              </AppText>
-              {activity.map((a) => (
-                <Pressable
-                  key={a.id}
-                  onPress={() => openItem(a.libraryItemId)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${a.text}, ${a.when}`}
-                  style={({ pressed }) => [styles.activityRow, pressed && styles.pressed]}
-                >
-                  <Text style={styles.activityText} numberOfLines={2}>
-                    {a.text}
-                  </Text>
-                  <Text style={styles.activityWhen}>{a.when}</Text>
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
-
           <View style={styles.counts}>
             {OWNERSHIP_STATUSES.map((s) => (
               <Pressable
@@ -264,27 +268,20 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  titleRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md },
-  title: { flexShrink: 1 },
-  done: { height: 40, paddingHorizontal: space.lg, borderRadius: 20, backgroundColor: colors.ink, justifyContent: 'center', marginBottom: 4 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md, minHeight: 44 },
+  tabs: { flexDirection: 'row', alignItems: 'flex-end', gap: 24 },
+  tab: { paddingBottom: space.sm, borderBottomWidth: 3, borderColor: 'transparent' },
+  tabOn: { borderColor: colors.ink },
+  tabLabel: { fontFamily: fonts.extrabold, fontSize: 28, lineHeight: 32, letterSpacing: -0.8, color: '#9A9A97' },
+  tabLabelOn: { color: colors.ink },
+  edit: { marginBottom: 6 },
+  done: { height: 40, paddingHorizontal: space.lg, borderRadius: 20, backgroundColor: colors.ink, justifyContent: 'center', marginBottom: 8 },
   doneLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ground },
   editHint: { fontFamily: fonts.regular, fontSize: 13, color: '#626262', marginTop: -space.sm },
   subtitle: { fontFamily: fonts.regular, fontSize: 14, color: '#626262', marginTop: -space.md },
   shelves: { gap: space.lg, marginTop: -space.sm },
   empty: { gap: space.md },
   hint: { fontFamily: fonts.hand, fontSize: 22, color: colors.inkSoft, transform: [{ rotate: '-1.5deg' }] },
-  activity: { gap: space.xs, marginTop: space.sm },
-  activityRow: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    borderBottomWidth: 1,
-    borderColor: colors.rule,
-    paddingVertical: space.sm,
-  },
-  activityText: { flex: 1, fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.ink },
-  activityWhen: { fontFamily: fonts.regular, fontSize: 13, color: colors.inkSoft },
   counts: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
   countBox: {
     flex: 1,

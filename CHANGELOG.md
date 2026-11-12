@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Home: Routine · Diary tabs.** Home's title is now two tabs. Routine is your shelf, what needs you and the counts; Diary is everything you did, newest first, grouped by Today, Yesterday, This week and Earlier. The tab bar shows the current tab in a black circle, and Home's icon is a shelf. (D32)
 - Statuses read **Want, Have, Used up** everywhere (labels only; the database keeps `wishlist / owned / finished`). They are listed in life order: want it, have it, used it up.
 - Profile shows three tabs, Want · Have · Used up, opening on Have. "All" is gone from Profile.
 - The product page sets status with one segmented control instead of chips. "Finished on" reads "Used up on".

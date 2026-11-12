@@ -130,3 +130,11 @@ Supersedes the custom-order part of D27. `library_items.position` and `set_libra
 
 ## D31 · Rearranging the routine works like an iPhone home screen
 Touch and hold any product on My routine (0.4 s): the shelf starts to jiggle, the phone gives a firm tap, and that product lifts so you can drag it at once. While it jiggles, any product drags at a touch, each shows a − that takes it out of the routine (it stays in Have; if it has a note on the glass, you're asked first, since the note goes), reminder tags step aside, and Done replaces the pencil. Leaving Home ends edit mode. Each move and removal saves the routine straight away. Screen readers get Move earlier, Move later and Remove from routine on every product.
+
+## D32 · Home splits into Routine and Diary tabs; the tab bar marks the current tab
+*12 Nov 2026*
+
+Home had the routine shelf and your activity log on one long page, so the log got lost under the shelf. Home now has two tabs in its title, **Routine** and **Diary**. The tab you're on is black with a thick underline; the other is grey. Routine holds the shelf, what needs you and the Want · Have · Used up counts. Diary lists everything you did, newest first, under Today, Yesterday, This week and Earlier, with the product name in bold; it reads up to the last 100 events. The edit pencil and Done show on Routine only, and switching tabs ends edit mode. "Diary" is the working name; "History" was the alternative considered.
+
+The tab bar keeps its white pill, but the current tab now sits in a black circle with a white icon (it was only a thicker line), and Home is drawn as a shelf instead of a house.
+

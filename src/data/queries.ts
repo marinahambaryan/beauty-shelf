@@ -35,7 +35,7 @@ export const useLibrary = () => useQuery({ queryKey: keys.library, queryFn: () =
 export const useLibraryCounts = () =>
   useQuery({ queryKey: keys.libraryCounts, queryFn: () => libraryCounts(requireSupabase()) });
 export const useRecentEvents = () =>
-  useQuery({ queryKey: keys.recentEvents, queryFn: () => listRecentEvents(requireSupabase(), 5) });
+  useQuery({ queryKey: keys.recentEvents, queryFn: () => listRecentEvents(requireSupabase(), 100) });
 export const useCollections = () =>
   useQuery({ queryKey: keys.collections, queryFn: () => listCollections(requireSupabase()) });
 export const useProfile = () => useQuery({ queryKey: keys.profile, queryFn: () => getProfile(requireSupabase()) });

@@ -1,4 +1,4 @@
-import { describeEvent, whenLabel } from '@/domain/events';
+import { describeEvent, diaryGroups, eventParts, type ProductEvent, whenLabel } from '@/domain/events';
 
 describe('describeEvent', () => {
   test('speaks in Want / Have / Used up', () => {
@@ -20,5 +20,62 @@ describe('whenLabel', () => {
     expect(whenLabel(new Date(2026, 10, 8, 12, 0).toISOString(), now)).toBe('3 days ago');
     expect(whenLabel(new Date(2026, 10, 1, 12, 0).toISOString(), now)).toBe('1 Nov');
     expect(whenLabel(new Date(2025, 11, 2, 12, 0).toISOString(), now)).toBe('2 Dec 2025');
+  });
+});
+
+describe('eventParts', () => {
+  it('splits the line around the product name', () => {
+    expect(eventParts({ type: 'status_changed', from: 'wishlist', to: 'owned' }, 'Rose Balm')).toEqual({
+      before: 'Moved ',
+      product: 'Rose Balm',
+      after: ' from Want to Have',
+    });
+    expect(eventParts({ type: 'opened', from: null, to: null }, 'Serum C')).toEqual({ before: 'Opened ', product: 'Serum C', after: '' });
+  });
+});
+
+describe('diaryGroups', () => {
+  const now = new Date(2026, 10, 12, 20, 0); // Thu 12 Nov 2026
+  const ev = (id: string, item: string, at: Date, type: ProductEvent['type'] = 'opened'): ProductEvent => ({
+    id,
+    libraryItemId: item,
+    type,
+    from: null,
+    to: type === 'added' ? 'owned' : null,
+    at: at.toISOString(),
+  });
+  const names = new Map([
+    ['a', 'Serum C'],
+    ['b', 'Rose Balm'],
+  ]);
+
+  it('groups newest first under Today, Yesterday, This week and Earlier', () => {
+    const groups = diaryGroups(
+      [
+        ev('1', 'a', new Date(2026, 10, 1, 12, 0), 'added'),
+        ev('2', 'b', new Date(2026, 10, 12, 9, 5)),
+        ev('3', 'a', new Date(2026, 10, 9, 10, 0)),
+        ev('4', 'b', new Date(2026, 10, 11, 21, 2)),
+        ev('5', 'a', new Date(2026, 10, 12, 9, 40)),
+      ],
+      names,
+      now,
+    );
+    expect(groups.map((g) => g.title)).toEqual(['Today', 'Yesterday', 'This week', 'Earlier']);
+    expect(groups[0]?.entries.map((e) => [e.id, e.time])).toEqual([
+      ['5', '9:40'],
+      ['2', '9:05'],
+    ]);
+    expect(groups[1]?.entries[0]?.time).toBe('21:02');
+    expect(groups[2]?.entries[0]?.time).toBe('Mon');
+    expect(groups[3]?.entries[0]).toMatchObject({ before: 'Added ', product: 'Serum C', after: ' to Have', time: '1 Nov' });
+    expect(groups[0]?.entries[0]?.label).toBe('Opened Serum C, today at 9:40');
+    expect(groups[2]?.entries[0]?.label).toBe('Opened Serum C, 3 days ago');
+  });
+
+  it('leaves out products no longer in the library and drops empty groups', () => {
+    const groups = diaryGroups([ev('1', 'gone', new Date(2026, 10, 12, 9, 0)), ev('2', 'b', new Date(2026, 9, 1, 9, 0))], names, now);
+    expect(groups.map((g) => g.key)).toEqual(['earlier']);
+    expect(diaryGroups([], names, now)).toEqual([]);
   });
 });
