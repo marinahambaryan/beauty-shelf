@@ -1,13 +1,14 @@
 import * as Haptics from 'expo-haptics';
-import { useLayoutEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
-import { Animated, PanResponder, StyleSheet, View } from 'react-native';
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
+import { Animated, Easing, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 
 import { moveId } from '@/domain/profile';
 import { colors, space } from '@/theme/tokens';
+import { Icon } from './icons';
 import { Bottle, ledgesOf, ShelfLedge, ShelfTagView, type ShelfProduct } from './shelf';
 
-/** How long to hold a product before it lifts off the glass. */
-const LIFT_AFTER_MS = 280;
+/** How long to hold a product before the shelf goes into edit mode and it lifts. */
+const LIFT_AFTER_MS = 400;
 /** Moving further than this before it lifts means you meant to scroll or tap, not drag. */
 const SLOP = 10;
 
@@ -15,23 +16,35 @@ type Rect = { x: number; y: number; w: number; h: number };
 type Drag = { key: string; from: number; to: number; rects: Map<string, Rect>; photoHeight: number };
 type Host = ComponentRef<typeof View>;
 
-const buzz = () => {
+const tick = () => {
   if (process.env.EXPO_OS !== 'web') Haptics.selectionAsync().catch(() => {});
+};
+const thump = () => {
+  if (process.env.EXPO_OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
 };
 
 /**
- * A shelf you rearrange by hand: touch and hold a product until it lifts, drag it to
- * where it should stand, let go. The others make room as you move, a dashed outline
- * shows where it will land, and a light tick marks each new spot. A quick tap still
- * opens the product. Screen readers get Move earlier / Move later on every product.
+ * A shelf you rearrange like an iPhone home screen. Touch and hold any product: the
+ * shelf starts to jiggle and that product lifts, so you can drag it straight away.
+ * While it jiggles, every product can be dragged without waiting, and each shows a −
+ * to take it off. Done (drawn by the page) stops the jiggling. Outside edit mode a tap
+ * opens the product. Screen readers get Move earlier / Move later and Remove.
  */
 export function DraggableShelf({
   products,
   onMove,
+  onRemove,
+  editing = false,
+  onEditingChange,
   onDragChange,
 }: {
   products: readonly ShelfProduct[];
   onMove: (from: number, to: number) => void;
+  /** Takes a product off the shelf (edit mode's − button). */
+  onRemove?: (key: string) => void;
+  /** Edit mode: the shelf jiggles, products drag at a touch and show −. */
+  editing?: boolean;
+  onEditingChange?: (editing: boolean) => void;
   /** Lets the page stop scrolling while a product is held. */
   onDragChange?: (dragging: boolean) => void;
 }) {
@@ -40,8 +53,27 @@ export function DraggableShelf({
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const [pan] = useState(() => new Animated.ValueXY());
+  const [wiggle] = useState(() => new Animated.Value(0));
   const keys = products.map((p) => p.key);
   const byKey = new Map(products.map((p) => [p.key, p]));
+
+  // The jiggle: one shared back-and-forth, mirrored on every other product so they don't move in step.
+  useEffect(() => {
+    if (!editing) {
+      wiggle.stopAnimation();
+      wiggle.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(wiggle, { toValue: 1, duration: 110, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+        Animated.timing(wiggle, { toValue: -1, duration: 220, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+        Animated.timing(wiggle, { toValue: 0, duration: 110, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [editing, wiggle]);
 
   const update = (next: Drag | null) => {
     dragRef.current = next;
@@ -51,7 +83,12 @@ export function DraggableShelf({
   const lift = (key: string, photoHeight: number) => {
     const from = keys.indexOf(key);
     if (from < 0) return;
-    buzz();
+    if (!editing) {
+      thump();
+      onEditingChange?.(true);
+    } else {
+      tick();
+    }
     pan.setValue({ x: 0, y: 0 });
     onDragChange?.(true);
     // Drop targets are where products stood when you picked one up, so they don't shift under your finger.
@@ -77,7 +114,7 @@ export function DraggableShelf({
       }
     });
     if (best !== d.to) {
-      buzz();
+      tick();
       update({ ...d, to: best });
     }
   };
@@ -95,7 +132,8 @@ export function DraggableShelf({
   const preview = shown.flatMap((k) => {
     const p = byKey.get(k);
     if (!p) return [];
-    return [drag?.key === k ? { ...p, note: null, tag: undefined } : p];
+    // Tags step aside in edit mode, like badges on a jiggling home screen.
+    return [{ ...p, note: drag?.key === k ? null : p.note, tag: editing ? undefined : p.tag }];
   });
   const lifted = drag ? byKey.get(drag.key) : undefined;
   const start = drag ? drag.rects.get(drag.key) : undefined;
@@ -106,25 +144,31 @@ export function DraggableShelf({
         <ShelfLedge
           key={i}
           products={ledge}
-          renderItem={(p, photoHeight) => (
-            <DragCell
-              product={p}
-              index={keys.indexOf(p.key)}
-              count={keys.length}
-              photoHeight={photoHeight}
-              placeholder={drag?.key === p.key}
-              container={container}
-              onMeasure={(r) => rects.current.set(p.key, r)}
-              onLift={() => lift(p.key, photoHeight)}
-              onHover={hover}
-              onDrop={drop}
-              onStep={(by) => {
-                const from = keys.indexOf(p.key);
-                const to = from + by;
-                if (to >= 0 && to < keys.length) onMove(from, to);
-              }}
-            />
-          )}
+          renderItem={(p, photoHeight) => {
+            const index = keys.indexOf(p.key);
+            return (
+              <DragCell
+                product={p}
+                index={index}
+                count={keys.length}
+                photoHeight={photoHeight}
+                placeholder={drag?.key === p.key}
+                editing={editing}
+                wiggle={wiggle}
+                mirrored={index % 2 === 1}
+                container={container}
+                onMeasure={(r) => rects.current.set(p.key, r)}
+                onLift={() => lift(p.key, photoHeight)}
+                onHover={hover}
+                onDrop={drop}
+                onRemove={onRemove ? () => onRemove(p.key) : undefined}
+                onStep={(by) => {
+                  const to = index + by;
+                  if (to >= 0 && to < keys.length) onMove(index, to);
+                }}
+              />
+            );
+          }}
         />
       ))}
       {lifted && start && drag ? (
@@ -133,7 +177,7 @@ export function DraggableShelf({
           style={[
             styles.lifted,
             { left: start.x, top: start.y, width: start.w, height: start.h },
-            { transform: [{ translateX: pan.x }, { translateY: pan.y }, { rotate: '-6deg' }, { scale: 1.06 }] },
+            { transform: [{ translateX: pan.x }, { translateY: pan.y }, { scale: 1.12 }] },
           ]}
         >
           <Bottle uri={lifted.uri} category={lifted.category} name={lifted.name} sub={lifted.sub} photoHeight={drag.photoHeight} />
@@ -149,11 +193,15 @@ function DragCell({
   count,
   photoHeight,
   placeholder,
+  editing,
+  wiggle,
+  mirrored,
   container,
   onMeasure,
   onLift,
   onHover,
   onDrop,
+  onRemove,
   onStep,
 }: {
   product: ShelfProduct;
@@ -161,24 +209,33 @@ function DragCell({
   count: number;
   photoHeight: number;
   placeholder: boolean;
+  editing: boolean;
+  wiggle: Animated.Value;
+  mirrored: boolean;
   container: RefObject<Host | null>;
   onMeasure: (r: Rect) => void;
   onLift: () => void;
   onHover: (dx: number, dy: number) => void;
   onDrop: (commit: boolean) => void;
+  onRemove?: () => void;
   onStep: (by: -1 | 1) => void;
 }) {
   const self = useRef<Host>(null);
   // The responder lives for the cell's lifetime; it reads the latest props through a ref.
-  const props = useRef({ onLift, onHover, onDrop, onPress: product.onPress });
+  const props = useRef({ onLift, onHover, onDrop, onPress: product.onPress, editing });
   useLayoutEffect(() => {
-    props.current = { onLift, onHover, onDrop, onPress: product.onPress };
+    props.current = { onLift, onHover, onDrop, onPress: product.onPress, editing };
   });
   const state = useRef({ timer: null as ReturnType<typeof setTimeout> | null, lifted: false });
 
   const cancelTimer = () => {
     if (state.current.timer) clearTimeout(state.current.timer);
     state.current.timer = null;
+  };
+  const liftNow = () => {
+    cancelTimer();
+    state.current.lifted = true;
+    props.current.onLift();
   };
 
   // The handlers only read the refs when the product is touched, never during render.
@@ -191,22 +248,21 @@ function DragCell({
       onPanResponderGrant: () => {
         state.current.lifted = false;
         cancelTimer();
-        state.current.timer = setTimeout(() => {
-          state.current.timer = null;
-          state.current.lifted = true;
-          props.current.onLift();
-        }, LIFT_AFTER_MS);
+        // In edit mode a product picks up at once; otherwise only after a long press.
+        if (props.current.editing) liftNow();
+        else state.current.timer = setTimeout(liftNow, LIFT_AFTER_MS);
       },
       onPanResponderMove: (_e, g) => {
         if (state.current.lifted) props.current.onHover(g.dx, g.dy);
         else if (Math.abs(g.dx) > SLOP || Math.abs(g.dy) > SLOP) cancelTimer();
       },
       onPanResponderRelease: (_e, g) => {
+        const wasEditing = props.current.editing;
         cancelTimer();
         if (state.current.lifted) {
           state.current.lifted = false;
           props.current.onDrop(true);
-        } else if (Math.abs(g.dx) <= SLOP && Math.abs(g.dy) <= SLOP) {
+        } else if (!wasEditing && Math.abs(g.dx) <= SLOP && Math.abs(g.dy) <= SLOP) {
           props.current.onPress?.();
         }
       },
@@ -221,10 +277,15 @@ function DragCell({
   );
 
   const actions = [
-    ...(product.onPress ? [{ name: 'activate' as const }] : []),
+    ...(product.onPress && !editing ? [{ name: 'activate' as const }] : []),
     ...(index > 0 ? [{ name: 'moveEarlier', label: 'Move earlier' }] : []),
     ...(index < count - 1 ? [{ name: 'moveLater', label: 'Move later' }] : []),
+    ...(onRemove ? [{ name: 'remove', label: 'Remove from routine' }] : []),
   ];
+  const turn = wiggle.interpolate({
+    inputRange: [-1, 1],
+    outputRange: mirrored ? ['1.6deg', '-1.6deg'] : ['-1.6deg', '1.6deg'],
+  });
 
   return (
     <View
@@ -236,12 +297,14 @@ function DragCell({
       accessible
       accessibilityRole="button"
       accessibilityLabel={product.note ? `${product.label}. Note: ${product.note}` : product.label}
-      accessibilityHint="Touch and hold, then drag to move it."
+      accessibilityHint={editing ? 'Drag to move it.' : 'Touch and hold to rearrange your routine.'}
       accessibilityActions={actions}
       onAccessibilityAction={(e) => {
-        if (e.nativeEvent.actionName === 'activate') product.onPress?.();
-        if (e.nativeEvent.actionName === 'moveEarlier') onStep(-1);
-        if (e.nativeEvent.actionName === 'moveLater') onStep(1);
+        const name = e.nativeEvent.actionName;
+        if (name === 'activate') product.onPress?.();
+        if (name === 'moveEarlier') onStep(-1);
+        if (name === 'moveLater') onStep(1);
+        if (name === 'remove') onRemove?.();
       }}
       style={styles.cell}
       {...responder.panHandlers}
@@ -250,7 +313,20 @@ function DragCell({
       {placeholder ? (
         <View style={[styles.slot, { height: Math.round(photoHeight * 0.85), width: Math.min(56, Math.round(photoHeight * 0.6)) }]} />
       ) : (
-        <Bottle uri={product.uri} category={product.category} name={product.name} sub={product.sub} photoHeight={photoHeight} />
+        <Animated.View style={[styles.product, editing && { transform: [{ rotate: turn }] }]}>
+          <Bottle uri={product.uri} category={product.category} name={product.name} sub={product.sub} photoHeight={photoHeight} />
+          {editing && onRemove ? (
+            <Pressable
+              onPress={onRemove}
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ${product.label} from your routine`}
+              hitSlop={10}
+              style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
+            >
+              <Icon name="minus" size={12} strokeWidth={3} color={colors.ink} />
+            </Pressable>
+          ) : null}
+        </Animated.View>
       )}
     </View>
   );
@@ -259,7 +335,21 @@ function DragCell({
 const styles = StyleSheet.create({
   shelves: { gap: space.lg },
   cell: { alignSelf: 'stretch', flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
+  product: { alignItems: 'center', justifyContent: 'flex-end' },
   slot: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.ink, borderRadius: 10 },
+  remove: {
+    position: 'absolute',
+    top: -9,
+    left: -9,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#D9D9D6',
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.18)',
+  },
+  pressed: { opacity: 0.6 },
   lifted: {
     position: 'absolute',
     alignItems: 'center',

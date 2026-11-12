@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { DraggableShelf } from '@/components/draggable-shelf';
 import { NeedsRow, NeedsSheet, NeedsSummary } from '@/components/needs-you';
@@ -46,6 +46,10 @@ export default function HomeScreen() {
   // Your routine's order while a drag is being saved, so the shelf doesn't jump back.
   const [moved, setMoved] = useState<{ version: number; ids: string[] } | null>(null);
   const [dragging, setDragging] = useState(false);
+  // Edit mode, like an iPhone home screen: the routine jiggles, products drag at a touch and show −.
+  const [editing, setEditing] = useState(false);
+  // Leaving Home ends edit mode, as leaving the home screen does on a phone.
+  useFocusEffect(useCallback(() => () => setEditing(false), []));
   const saveRoutine = useSaveShelf();
 
   const { arranged, products } = useMemo(() => {
@@ -67,9 +71,12 @@ export default function HomeScreen() {
     if (placed.length) {
       if (moved && moved.version === shelf.shelf?.version) {
         const at = new Map(moved.ids.map((id, i) => [id, i]));
-        placed.sort((a, b) => (at.get(a.key) ?? 0) - (at.get(b.key) ?? 0));
+        const kept = placed.filter((p) => at.has(p.key));
+        kept.sort((a, b) => (at.get(a.key) ?? 0) - (at.get(b.key) ?? 0));
+        if (kept.length) return { arranged: true, products: kept };
+      } else {
+        return { arranged: true, products: placed };
       }
-      return { arranged: true, products: placed };
     }
     const owned = data.filter((e) => e.ownershipStatus === 'owned');
     const using = owned.filter((e) => e.usageStatus === 'using');
@@ -114,9 +121,8 @@ export default function HomeScreen() {
 
   // Drag a product on the routine to a new spot: the order saves at once, notes stay put.
   const routine = shelf.shelf;
-  const moveOnRoutine = (from: number, to: number) => {
+  const saveOrder = (ids: string[]) => {
     if (!routine) return;
-    const ids = moveId(products.map((p) => p.key), from, to);
     const notes = new Map(routine.items.map((ref) => [ref.libraryItemId, ref.note]));
     setMoved({ version: routine.version, ids });
     saveRoutine.mutate(
@@ -127,6 +133,18 @@ export default function HomeScreen() {
       },
       { onError: () => setMoved(null) },
     );
+    if (!ids.length) setEditing(false);
+  };
+  const moveOnRoutine = (from: number, to: number) => saveOrder(moveId(products.map((p) => p.key), from, to));
+  // − takes a product out of the routine; it stays in Have. Its note on the glass goes with it, so ask first.
+  const removeFromRoutine = (key: string) => {
+    const product = products.find((p) => p.key === key);
+    const rest = products.map((p) => p.key).filter((k) => k !== key);
+    if (!product?.note || process.env.EXPO_OS === 'web') return saveOrder(rest);
+    Alert.alert(`Take ${product.name} out of your routine?`, 'It stays in Have. Its note on the glass goes.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Take out', style: 'destructive', onPress: () => saveOrder(rest) },
+    ]);
   };
 
   return (
@@ -135,7 +153,17 @@ export default function HomeScreen() {
         <AppText variant="display" style={styles.title} accessibilityRole="header">
           {'My\nroutine'}
         </AppText>
-        {data.length ? <IconButton icon="edit" onPress={editShelf} accessibilityLabel="Edit routine" /> : null}
+        {editing ? (
+          <Pressable
+            onPress={() => setEditing(false)}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.done, pressed && styles.pressed]}
+          >
+            <Text style={styles.doneLabel}>Done</Text>
+          </Pressable>
+        ) : data.length ? (
+          <IconButton icon="edit" onPress={editShelf} accessibilityLabel="Edit routine" />
+        ) : null}
       </View>
       {data.length ? (
         <Text style={styles.subtitle}>
@@ -155,10 +183,21 @@ export default function HomeScreen() {
         </View>
       ) : (
         <>
-          <NeedsSummary onShelf={taggedCount} below={below} />
+          {editing ? (
+            <Text style={styles.editHint}>Drag to rearrange · − takes a product out (it stays in Have)</Text>
+          ) : (
+            <NeedsSummary onShelf={taggedCount} below={below} />
+          )}
           {arranged && routine ? (
             <View accessibilityLabel="Your routine">
-              <DraggableShelf products={tagged} onMove={moveOnRoutine} onDragChange={setDragging} />
+              <DraggableShelf
+                products={tagged}
+                onMove={moveOnRoutine}
+                onRemove={removeFromRoutine}
+                editing={editing}
+                onEditingChange={setEditing}
+                onDragChange={setDragging}
+              />
             </View>
           ) : (
             <View style={styles.shelves} accessibilityLabel="Using now">
@@ -227,6 +266,9 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md },
   title: { flexShrink: 1 },
+  done: { height: 40, paddingHorizontal: space.lg, borderRadius: 20, backgroundColor: colors.ink, justifyContent: 'center', marginBottom: 4 },
+  doneLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ground },
+  editHint: { fontFamily: fonts.regular, fontSize: 13, color: '#626262', marginTop: -space.sm },
   subtitle: { fontFamily: fonts.regular, fontSize: 14, color: '#626262', marginTop: -space.md },
   shelves: { gap: space.lg, marginTop: -space.sm },
   empty: { gap: space.md },
