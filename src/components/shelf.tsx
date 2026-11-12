@@ -131,6 +131,9 @@ export type ShelfProduct = {
   onPress?: () => void;
 };
 
+/** Draws one product's column yourself (e.g. to make it draggable); gets the photo height the ledge chose. */
+export type RenderShelfItem = (product: ShelfProduct, photoHeight: number) => ReactNode;
+
 /** Fills ledges by how much room each product takes (domain/shelf.ts): small makeup packs tighter than bottles. */
 export function ledgesOf<T extends { category: ProductCategory }>(items: readonly T[]): T[][] {
   return packLedges(items);
@@ -140,7 +143,7 @@ export function ledgesOf<T extends { category: ProductCategory }>(items: readonl
  * One glass ledge of products, each with its handwritten note above it and a little
  * arrow pointing down at it. Notes alternate tilt and height so neighbours don't collide.
  */
-export function ShelfLedge({ products }: { products: readonly ShelfProduct[] }) {
+export function ShelfLedge({ products, renderItem }: { products: readonly ShelfProduct[]; renderItem?: RenderShelfItem }) {
   const [width, setWidth] = useState(0);
   const n = Math.max(products.length, 1);
   const hasNotes = products.some((p) => p.note);
@@ -155,7 +158,12 @@ export function ShelfLedge({ products }: { products: readonly ShelfProduct[] }) 
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {hasNotes ? <View style={styles.noteZone} /> : <View style={styles.noNotes} />}
       <View style={[styles.row, { height: photoHeight + 6 }]}>
-        {products.map((p) => (
+        {products.map((p) =>
+          renderItem ? (
+            <View key={p.key} style={styles.column}>
+              {renderItem(p, photoHeight)}
+            </View>
+          ) : (
           <Pressable
             key={p.key}
             onPress={p.onPress}
@@ -166,7 +174,8 @@ export function ShelfLedge({ products }: { products: readonly ShelfProduct[] }) 
           >
             <Bottle uri={p.uri} category={p.category} name={p.name} sub={p.sub} photoHeight={photoHeight} />
           </Pressable>
-        ))}
+          ),
+        )}
       </View>
       <Glass />
       {width > 0

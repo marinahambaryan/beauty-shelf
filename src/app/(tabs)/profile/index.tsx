@@ -2,10 +2,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { DragList } from '@/components/drag-list';
+import { DraggableShelf } from '@/components/draggable-shelf';
 import { Icon, type IconName } from '@/components/icons';
 import { openItem } from '@/components/ProductRow';
-import { Bottle, ledgesOf, ShelfLedge, type ShelfProduct } from '@/components/shelf';
+import { Bottle, type ShelfProduct } from '@/components/shelf';
 import { Button, EmptyState, ErrorState, LoadingState, Notice, Screen } from '@/components/ui';
 import type { LibraryEntry } from '@/data/library';
 import { useSetLibraryOrder } from '@/data/mutations';
@@ -83,7 +83,7 @@ export default function ProfileScreen() {
     [items],
   );
 
-  // Dragging in the list saves your own order, and switches this tab to it.
+  // Dragging on the shelf saves your own order at once, and switches this tab to it.
   const move = (from: number, to: number) => {
     if (to < 0 || to >= items.length) return;
     saveOrder.mutate({ status, ids: moveId(items.map((e) => e.id), from, to) });
@@ -153,15 +153,6 @@ export default function ProfileScreen() {
                 <Icon name="chevronDown" size={14} strokeWidth={2} />
               </View>
             </Pressable>
-            {items.length > 1 ? (
-              <Pressable
-                onPress={() => router.push({ pathname: '/arrange', params: { status } })}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.arrange, pressed && styles.pressed]}
-              >
-                <Text style={styles.arrangeLabel}>Arrange</Text>
-              </Pressable>
-            ) : null}
           </View>
           <View style={styles.viewToggle} accessibilityRole="radiogroup" accessibilityLabel="View">
             <ViewButton view="list" icon="list" label="List view" current={prefs.view} />
@@ -211,21 +202,13 @@ export default function ProfileScreen() {
       ) : items.length === 0 ? (
         <EmptyState title={EMPTY[status].title} body={EMPTY[status].body} />
       ) : prefs.view === 'shelf' ? (
-        <View style={styles.shelves} accessibilityLabel={`${ownershipLabel[status]}, shelf view`}>
-          {ledgesOf(shelfProducts).map((ledge, i) => (
-            <ShelfLedge key={i} products={ledge} />
+        <DraggableShelf products={shelfProducts} onMove={move} onDragChange={setDragging} />
+      ) : (
+        <View>
+          {items.map((e) => (
+            <ListRow key={e.id} entry={e} />
           ))}
         </View>
-      ) : (
-        <DragList
-          items={items}
-          keyOf={(e) => e.id}
-          labelOf={(e) => e.name}
-          rowHeight={ROW_HEIGHT}
-          onMove={move}
-          onDragChange={setDragging}
-          renderRow={(e) => <ListRow entry={e} />}
-        />
       )}
     </Screen>
   );
@@ -325,8 +308,6 @@ const styles = StyleSheet.create({
   sortButtonOpen: { backgroundColor: colors.tile },
   sortLabel: { fontFamily: fonts.medium, fontSize: 14, color: colors.ink },
   flip: { transform: [{ rotate: '180deg' }] },
-  arrange: { height: 44, justifyContent: 'center', paddingHorizontal: space.sm },
-  arrangeLabel: { fontFamily: fonts.regular, fontSize: 14, color: SOFT, textDecorationLine: 'underline' },
   viewToggle: { flexDirection: 'row', gap: 2, padding: 3, borderRadius: 999, borderWidth: 1, borderColor: LINE },
   viewButton: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   viewButtonOn: { backgroundColor: colors.ink },
@@ -341,8 +322,7 @@ const styles = StyleSheet.create({
   menuItemOn: { backgroundColor: colors.tile },
   menuLabel: { fontFamily: fonts.medium, fontSize: 15, color: colors.ink },
   menuHint: { fontFamily: fonts.regular, fontSize: 12, color: colors.inkSoft },
-  shelves: { gap: space.lg },
-  row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, borderBottomWidth: 1, borderColor: colors.rule },
+  row: { minHeight: ROW_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: space.md, borderBottomWidth: 1, borderColor: colors.rule },
   thumb: { width: 48, height: 48, borderRadius: 10, backgroundColor: colors.tile, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   brand: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colors.inkSoft },
   product: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20, color: colors.ink },
