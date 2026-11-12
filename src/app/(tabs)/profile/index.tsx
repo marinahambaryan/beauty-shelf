@@ -2,16 +2,14 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { DraggableShelf } from '@/components/draggable-shelf';
 import { Icon, type IconName } from '@/components/icons';
 import { openItem } from '@/components/ProductRow';
-import { Bottle, type ShelfProduct } from '@/components/shelf';
-import { Button, EmptyState, ErrorState, LoadingState, Notice, Screen } from '@/components/ui';
+import { Bottle, ledgesOf, ShelfLedge, type ShelfProduct } from '@/components/shelf';
+import { Button, EmptyState, ErrorState, LoadingState, Screen } from '@/components/ui';
 import type { LibraryEntry } from '@/data/library';
-import { useSetLibraryOrder } from '@/data/mutations';
-import { useLibrary, useProfile } from '@/data/queries';
+import { useLibrary, useProfile, useShelf } from '@/data/queries';
 import { OWNERSHIP_STATUSES, ownershipLabel, type OwnershipStatus } from '@/domain/library';
-import { listLine, moveId, PROFILE_SORTS, profileSortHint, profileSortLabel, shelfNote, sortProfile } from '@/domain/profile';
+import { listLine, PROFILE_SORTS, profileSortHint, profileSortLabel, shelfNote, sortProfile } from '@/domain/profile';
 import { useAuth } from '@/lib/auth';
 import { toAppError } from '@/lib/errors';
 import { setProfileSort, setProfileView, useProfilePrefs, type ProfileView } from '@/lib/profile-prefs';
@@ -37,7 +35,7 @@ const describeEntry = (e: LibraryEntry) => [e.brand, e.name, e.variant].filter(B
 /**
  * Your profile: everything in your library, split into Want · Have · Used up. Each tab
  * shows as a shelf (with your notes on the glass) or a list, sorted your way. Your own
- * order is set by dragging in the list, or with Arrange.
+ * routine order is set on Home.
  */
 export default function ProfileScreen() {
   const params = useLocalSearchParams<{ view?: string }>();
@@ -45,10 +43,9 @@ export default function ProfileScreen() {
   const profile = useProfile();
   const library = useLibrary();
   const prefs = useProfilePrefs();
-  const saveOrder = useSetLibraryOrder();
+  const shelf = useShelf();
   const [status, setStatus] = useState<OwnershipStatus>(isStatus(params.view) ? params.view : 'owned');
   const [sortOpen, setSortOpen] = useState(false);
-  const [dragging, setDragging] = useState(false);
 
   // Home's counts link here with ?view=owned etc.; follow it whenever it changes.
   const [seen, setSeen] = useState(params.view);
@@ -84,15 +81,11 @@ export default function ProfileScreen() {
     [items],
   );
 
-  // Dragging on the shelf saves your own order at once, and switches this tab to it.
-  const move = (from: number, to: number) => {
-    if (to < 0 || to >= items.length) return;
-    saveOrder.mutate({ status, ids: moveId(items.map((e) => e.id), from, to) });
-    if (sort !== 'custom') setProfileSort(status, 'custom');
-  };
+  // Products in your routine (the shelf on Home) say so here.
+  const inRoutine = useMemo(() => new Set((shelf.shelf?.items ?? []).map((r) => r.libraryItemId)), [shelf.shelf]);
 
   return (
-    <Screen contentStyle={styles.content} scrollEnabled={!dragging}>
+    <Screen contentStyle={styles.content}>
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <View style={styles.avatar} accessible={false}>
@@ -193,7 +186,6 @@ export default function ProfileScreen() {
         </View>
       ) : null}
 
-      {saveOrder.isError ? <Notice>{toAppError(saveOrder.error).message}</Notice> : null}
 
       {library.isPending ? (
         <LoadingState label="Loading your products" />
@@ -208,11 +200,15 @@ export default function ProfileScreen() {
       ) : items.length === 0 ? (
         <EmptyState title={EMPTY[status].title} body={EMPTY[status].body} />
       ) : prefs.view === 'shelf' ? (
-        <DraggableShelf products={shelfProducts} onMove={move} onDragChange={setDragging} />
+        <View style={styles.shelves} accessibilityLabel={`${ownershipLabel[status]}, shelf view`}>
+          {ledgesOf(shelfProducts).map((ledge, i) => (
+            <ShelfLedge key={i} products={ledge} />
+          ))}
+        </View>
       ) : (
         <View>
           {items.map((e) => (
-            <ListRow key={e.id} entry={e} />
+            <ListRow key={e.id} entry={e} inRoutine={inRoutine.has(e.id)} />
           ))}
         </View>
       )}
@@ -235,13 +231,13 @@ function ViewButton({ view, icon, label, current }: { view: ProfileView; icon: I
   );
 }
 
-function ListRow({ entry }: { entry: LibraryEntry }) {
+function ListRow({ entry, inRoutine }: { entry: LibraryEntry; inRoutine: boolean }) {
   const line = listLine(entry);
   return (
     <Pressable
       onPress={() => openItem(entry.id)}
       accessibilityRole="button"
-      accessibilityLabel={[describeEntry(entry), line.text].filter(Boolean).join('. ')}
+      accessibilityLabel={[describeEntry(entry), inRoutine ? 'In your routine' : null, line.text].filter(Boolean).join('. ')}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <View style={styles.thumb} accessible={false} importantForAccessibility="no-hide-descendants">
@@ -251,9 +247,16 @@ function ListRow({ entry }: { entry: LibraryEntry }) {
         <Text style={styles.brand} numberOfLines={1}>
           {entry.brand}
         </Text>
-        <Text style={styles.product} numberOfLines={1}>
-          {entry.name}
-        </Text>
+        <View style={styles.nameRow}>
+          <Text style={[styles.product, styles.flexShrink]} numberOfLines={1}>
+            {entry.name}
+          </Text>
+          {inRoutine ? (
+            <View style={styles.routineBadge}>
+              <Text style={styles.routineLabel}>In routine</Text>
+            </View>
+          ) : null}
+        </View>
         {line.text ? (
           <Text style={[styles.line, line.warn && styles.lineWarn]} numberOfLines={1}>
             {line.text}
@@ -336,6 +339,11 @@ const styles = StyleSheet.create({
   menuItemOn: { backgroundColor: MENU_ON },
   menuLabel: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 19, color: colors.ink },
   menuHint: { fontFamily: fonts.regular, fontSize: 11, lineHeight: 14, color: SOFT },
+  shelves: { gap: space.lg },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  flexShrink: { flexShrink: 1 },
+  routineBadge: { height: 20, paddingHorizontal: 7, borderRadius: 10, backgroundColor: colors.ink, justifyContent: 'center' },
+  routineLabel: { fontFamily: fonts.semibold, fontSize: 10, letterSpacing: 0.2, color: colors.ground },
   row: { minHeight: ROW_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: space.md, borderBottomWidth: 1, borderColor: colors.rule },
   thumb: { width: 48, height: 48, borderRadius: 10, backgroundColor: colors.tile, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   brand: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colors.inkSoft },

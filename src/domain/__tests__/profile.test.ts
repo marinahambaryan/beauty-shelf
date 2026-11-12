@@ -19,16 +19,6 @@ const item = (over: Partial<ProfileItem>): ProfileItem => ({
 });
 
 describe('sortProfile', () => {
-  test('custom: items not placed yet first (newest first), then your order', () => {
-    const items = [
-      item({ id: 'b', position: 1 }),
-      item({ id: 'new', position: null, createdAt: '2026-11-10T00:00:00Z' }),
-      item({ id: 'a', position: 0 }),
-      item({ id: 'older', position: null, createdAt: '2026-11-05T00:00:00Z' }),
-    ];
-    expect(sortProfile(items, 'custom').map((i) => i.id)).toEqual(['new', 'older', 'a', 'b']);
-  });
-
   test('expiring: opened products by best-before, soonest first, then the rest by name', () => {
     const items = [
       item({ id: 'plain', name: 'Aloe Gel' }),

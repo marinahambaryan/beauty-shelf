@@ -2,15 +2,19 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { DraggableShelf } from '@/components/draggable-shelf';
 import { NeedsRow, NeedsSheet, NeedsSummary } from '@/components/needs-you';
 import { openItem } from '@/components/ProductRow';
 import { ledgesOf, ShelfLedge, type ShelfProduct } from '@/components/shelf';
-import { AppText, Button, ErrorState, IconButton, LoadingState, Screen } from '@/components/ui';
+import { AppText, Button, ErrorState, IconButton, LoadingState, Notice, Screen } from '@/components/ui';
+import { SHELF_CAPACITY } from '@/data/collections';
 import type { LibraryEntry } from '@/data/library';
+import { useSaveShelf } from '@/data/mutations';
 import { useLibrary, useRecentEvents, useShelf } from '@/data/queries';
 import { attentionCards } from '@/domain/attention';
 import { describeEvent, whenLabel } from '@/domain/events';
 import { OWNERSHIP_STATUSES, ownershipLabel, type OwnershipStatus } from '@/domain/library';
+import { moveId } from '@/domain/profile';
 import { useDismissedCards } from '@/lib/dismissed-cards';
 import { toAppError } from '@/lib/errors';
 import { colors, fonts, radius, space } from '@/theme/tokens';
@@ -39,6 +43,11 @@ export default function HomeScreen() {
     return c;
   }, [data]);
 
+  // Your routine's order while a drag is being saved, so the shelf doesn't jump back.
+  const [moved, setMoved] = useState<{ version: number; ids: string[] } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const saveRoutine = useSaveShelf();
+
   const { arranged, products } = useMemo(() => {
     const byId = new Map(data.map((e) => [e.id, e]));
     const toProduct = (e: LibraryEntry, note: string | null): ShelfProduct => ({
@@ -55,11 +64,17 @@ export default function HomeScreen() {
       const e = ref.libraryItemId ? byId.get(ref.libraryItemId) : undefined;
       return e ? [toProduct(e, ref.note)] : [];
     });
-    if (placed.length) return { arranged: true, products: placed };
+    if (placed.length) {
+      if (moved && moved.version === shelf.shelf?.version) {
+        const at = new Map(moved.ids.map((id, i) => [id, i]));
+        placed.sort((a, b) => (at.get(a.key) ?? 0) - (at.get(b.key) ?? 0));
+      }
+      return { arranged: true, products: placed };
+    }
     const owned = data.filter((e) => e.ownershipStatus === 'owned');
     const using = owned.filter((e) => e.usageStatus === 'using');
     return { arranged: false, products: (using.length ? using : owned).slice(0, FALLBACK_COUNT).map((e) => toProduct(e, null)) };
-  }, [data, shelf.shelf]);
+  }, [data, shelf.shelf, moved]);
 
   const activity = useMemo(() => {
     const names = new Map(data.map((e) => [e.id, e.name]));
@@ -96,35 +111,63 @@ export default function HomeScreen() {
   const ledges = ledgesOf(tagged);
   const editShelf = () =>
     router.push(shelf.shelf ? { pathname: '/shelf', params: { id: shelf.shelf.id } } : '/shelf');
-  const name = shelf.shelf?.name ?? 'My shelf';
+
+  // Drag a product on the routine to a new spot: the order saves at once, notes stay put.
+  const routine = shelf.shelf;
+  const moveOnRoutine = (from: number, to: number) => {
+    if (!routine) return;
+    const ids = moveId(products.map((p) => p.key), from, to);
+    const notes = new Map(routine.items.map((ref) => [ref.libraryItemId, ref.note]));
+    setMoved({ version: routine.version, ids });
+    saveRoutine.mutate(
+      {
+        shelf: { id: routine.id, version: routine.version, name: routine.name },
+        placements: ids.map((id) => ({ libraryItemId: id, note: notes.get(id) ?? null })),
+        name: routine.name,
+      },
+      { onError: () => setMoved(null) },
+    );
+  };
 
   return (
-    <Screen>
+    <Screen scrollEnabled={!dragging}>
       <View style={styles.titleRow}>
         <AppText variant="display" style={styles.title} accessibilityRole="header">
-          {name.toLowerCase() === 'my shelf' ? 'My\nshelf' : name}
+          {'My\nroutine'}
         </AppText>
-        {data.length ? <IconButton icon="edit" onPress={editShelf} accessibilityLabel={`Edit ${name}`} /> : null}
+        {data.length ? <IconButton icon="edit" onPress={editShelf} accessibilityLabel="Edit routine" /> : null}
       </View>
+      {data.length ? (
+        <Text style={styles.subtitle}>
+          {arranged ? `What you use now · ${products.length} of ${SHELF_CAPACITY}` : 'What you use now'}
+        </Text>
+      ) : null}
 
       {library.isPending || shelf.isPending ? (
-        <LoadingState label="Loading your shelf" />
+        <LoadingState label="Loading your routine" />
       ) : library.isError ? (
         <ErrorState message={toAppError(library.error).message} onRetry={() => library.refetch()} />
       ) : data.length === 0 ? (
         <View style={styles.empty}>
-          <AppText variant="title">Your shelf is empty</AppText>
-          <AppText variant="bodySoft">Add the products you use every day. They’ll stand here, with your notes on the glass.</AppText>
+          <AppText variant="title">Your routine is empty</AppText>
+          <AppText variant="bodySoft">Add the products you use every day. They’ll stand here on the glass, with your notes.</AppText>
           <Button label="Add your first product" onPress={() => router.push('/search')} />
         </View>
       ) : (
         <>
           <NeedsSummary onShelf={taggedCount} below={below} />
-          <View style={styles.shelves} accessibilityLabel={arranged ? 'Your shelf' : 'Using now'}>
-            {ledges.map((ledge, i) => (
-              <ShelfLedge key={i} products={ledge} />
-            ))}
-          </View>
+          {arranged && routine ? (
+            <View accessibilityLabel="Your routine">
+              <DraggableShelf products={tagged} onMove={moveOnRoutine} onDragChange={setDragging} />
+            </View>
+          ) : (
+            <View style={styles.shelves} accessibilityLabel="Using now">
+              {ledges.map((ledge, i) => (
+                <ShelfLedge key={i} products={ledge} />
+              ))}
+            </View>
+          )}
+          {saveRoutine.isError ? <Notice>{toAppError(saveRoutine.error).message}</Notice> : null}
           {below.length ? (
             <View>
               {below.map((c) => (
@@ -134,7 +177,7 @@ export default function HomeScreen() {
           ) : null}
           {!arranged ? (
             <Pressable onPress={editShelf} accessibilityRole="button" style={({ pressed }) => pressed && styles.pressed}>
-              <Text style={styles.hint}>pick what you use every day & write on the glass →</Text>
+              <Text style={styles.hint}>pick what you use every day, then drag them into place →</Text>
             </Pressable>
           ) : null}
 
@@ -184,6 +227,7 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md },
   title: { flexShrink: 1 },
+  subtitle: { fontFamily: fonts.regular, fontSize: 14, color: '#626262', marginTop: -space.md },
   shelves: { gap: space.lg, marginTop: -space.sm },
   empty: { gap: space.md },
   hint: { fontFamily: fonts.hand, fontSize: 22, color: colors.inkSoft, transform: [{ rotate: '-1.5deg' }] },

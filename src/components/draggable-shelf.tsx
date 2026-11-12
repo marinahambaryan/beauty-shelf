@@ -4,7 +4,7 @@ import { Animated, PanResponder, StyleSheet, View } from 'react-native';
 
 import { moveId } from '@/domain/profile';
 import { colors, space } from '@/theme/tokens';
-import { Bottle, ledgesOf, ShelfLedge, type ShelfProduct } from './shelf';
+import { Bottle, ledgesOf, ShelfLedge, ShelfTagView, type ShelfProduct } from './shelf';
 
 /** How long to hold a product before it lifts off the glass. */
 const LIFT_AFTER_MS = 280;
@@ -95,7 +95,7 @@ export function DraggableShelf({
   const preview = shown.flatMap((k) => {
     const p = byKey.get(k);
     if (!p) return [];
-    return [drag?.key === k ? { ...p, note: null } : p];
+    return [drag?.key === k ? { ...p, note: null, tag: undefined } : p];
   });
   const lifted = drag ? byKey.get(drag.key) : undefined;
   const start = drag ? drag.rects.get(drag.key) : undefined;
@@ -246,6 +246,7 @@ function DragCell({
       style={styles.cell}
       {...responder.panHandlers}
     >
+      {product.tag && !placeholder ? <ShelfTagView tag={product.tag} /> : null}
       {placeholder ? (
         <View style={[styles.slot, { height: Math.round(photoHeight * 0.85), width: Math.min(56, Math.round(photoHeight * 0.6)) }]} />
       ) : (

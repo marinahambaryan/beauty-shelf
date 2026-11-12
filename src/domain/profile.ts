@@ -1,10 +1,9 @@
 import { daysUntil, expiresOn, sortLibrary, timeLeftLabel, type OwnershipStatus, type ProductCategory } from '@/domain/library';
 
-/** How a Profile tab can be sorted. "Custom" is your own order (D27). */
-export type ProfileSort = 'custom' | 'added' | 'expiring' | 'name' | 'brand' | 'rating';
-export const PROFILE_SORTS: readonly ProfileSort[] = ['custom', 'added', 'expiring', 'name', 'brand', 'rating'];
+/** How a Profile tab can be sorted. Your own order lives on the routine shelf on Home (D30). */
+export type ProfileSort = 'added' | 'expiring' | 'name' | 'brand' | 'rating';
+export const PROFILE_SORTS: readonly ProfileSort[] = ['added', 'expiring', 'name', 'brand', 'rating'];
 export const profileSortLabel: Record<ProfileSort, string> = {
-  custom: 'Custom order',
   added: 'Recently added',
   expiring: 'Expiring soon',
   name: 'Name A–Z',
@@ -12,7 +11,6 @@ export const profileSortLabel: Record<ProfileSort, string> = {
   rating: 'My rating',
 };
 export const profileSortHint: Partial<Record<ProfileSort, string>> = {
-  custom: 'Your drag-and-drop order',
   expiring: 'Opened products first',
 };
 
@@ -43,14 +41,6 @@ const newestFirst = (a: ProfileItem, b: ProfileItem) => b.createdAt.localeCompar
 export function sortProfile<T extends ProfileItem>(items: readonly T[], sort: ProfileSort): T[] {
   const copy = [...items];
   switch (sort) {
-    case 'custom':
-      return copy.sort((a, b) => {
-        if (a.position === null || b.position === null) {
-          if (a.position === b.position) return newestFirst(a, b);
-          return a.position === null ? -1 : 1;
-        }
-        return a.position - b.position || newestFirst(a, b);
-      });
     case 'added':
       return copy.sort(newestFirst);
     case 'expiring': {

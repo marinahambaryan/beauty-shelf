@@ -135,6 +135,26 @@ export type ShelfProduct = {
 
 export type ShelfTag = { label: string; strong: boolean; onPress: () => void; accessibilityLabel: string };
 
+/** A small tag on a string, hanging over a product that needs you. */
+export function ShelfTagView({ tag }: { tag: ShelfTag }) {
+  return (
+    <Pressable
+      onPress={tag.onPress}
+      accessibilityRole="button"
+      accessibilityLabel={tag.accessibilityLabel}
+      hitSlop={8}
+      style={({ pressed }) => [styles.tagWrap, pressed && styles.pressed]}
+    >
+      <View style={[styles.tag, tag.strong ? styles.tagStrong : styles.tagLight]}>
+        <Text style={[styles.tagText, tag.strong && styles.tagTextStrong]} numberOfLines={1}>
+          {tag.label}
+        </Text>
+      </View>
+      <View style={styles.tagString} />
+    </Pressable>
+  );
+}
+
 /** Room above the products for a hanging tag and its string. */
 const TAG_SPACE = 34;
 
@@ -160,7 +180,7 @@ export function ShelfLedge({ products, renderItem }: { products: readonly ShelfP
   const byCount = n >= 6 ? 78 : n === 5 ? 92 : n === 4 ? 112 : n === 3 ? 132 : 146;
   const photoHeight = width > 0 ? Math.min(146, Math.floor((column - 6) / 0.7)) : byCount;
   const noteWidth = Math.min(column + 28, 150);
-  const hasTags = !renderItem && products.some((p) => p.tag);
+  const hasTags = products.some((p) => p.tag);
 
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
@@ -173,22 +193,7 @@ export function ShelfLedge({ products, renderItem }: { products: readonly ShelfP
             </View>
           ) : (
           <View key={p.key} style={styles.column}>
-            {p.tag ? (
-              <Pressable
-                onPress={p.tag.onPress}
-                accessibilityRole="button"
-                accessibilityLabel={p.tag.accessibilityLabel}
-                hitSlop={8}
-                style={({ pressed }) => [styles.tagWrap, pressed && styles.pressed]}
-              >
-                <View style={[styles.tag, p.tag.strong ? styles.tagStrong : styles.tagLight]}>
-                  <Text style={[styles.tagText, p.tag.strong && styles.tagTextStrong]} numberOfLines={1}>
-                    {p.tag.label}
-                  </Text>
-                </View>
-                <View style={styles.tagString} />
-              </Pressable>
-            ) : null}
+            {p.tag ? <ShelfTagView tag={p.tag} /> : null}
             <Pressable
               onPress={p.onPress}
               disabled={!p.onPress}

@@ -9,7 +9,7 @@ const KEY = 'beauty-shelf/profile-prefs';
 export type ProfileView = 'shelf' | 'list';
 type Prefs = { view: ProfileView; sort: Record<OwnershipStatus, ProfileSort> };
 
-const DEFAULTS: Prefs = { view: 'shelf', sort: { wishlist: 'custom', owned: 'custom', finished: 'custom' } };
+const DEFAULTS: Prefs = { view: 'shelf', sort: { wishlist: 'added', owned: 'added', finished: 'added' } };
 
 // How Profile is shown — shelf or list, and each tab's sort — remembered on this device.
 let prefs: Prefs = DEFAULTS;
@@ -24,9 +24,9 @@ AsyncStorage.getItem(KEY)
     prefs = {
       view: saved.view === 'list' ? 'list' : 'shelf',
       sort: {
-        wishlist: isSort(saved.sort?.wishlist) ? saved.sort.wishlist : 'custom',
-        owned: isSort(saved.sort?.owned) ? saved.sort.owned : 'custom',
-        finished: isSort(saved.sort?.finished) ? saved.sort.finished : 'custom',
+        wishlist: isSort(saved.sort?.wishlist) ? saved.sort.wishlist : 'added',
+        owned: isSort(saved.sort?.owned) ? saved.sort.owned : 'added',
+        finished: isSort(saved.sort?.finished) ? saved.sort.finished : 'added',
       },
     };
     emit();

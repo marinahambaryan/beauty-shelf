@@ -45,12 +45,12 @@ export default function ShelfEditorScreen() {
   const current = useShelf();
   const creating = params.new === '1';
 
-  const title = creating ? 'New shelf' : 'Edit shelf';
+  const title = creating ? 'New shelf' : 'Edit routine';
   if (library.isPending || shelves.isPending) {
     return (
       <Screen bottomInset>
         <TopBar onBack={() => goBack()} icon="close" backLabel="Close" title={title} />
-        <LoadingState label="Loading your shelf" />
+        <LoadingState label="Loading your routine" />
       </Screen>
     );
   }
@@ -187,9 +187,9 @@ function Editor({
   };
   const askDelete = () => {
     if (process.env.EXPO_OS === 'web') return setConfirmDelete(true);
-    Alert.alert(`Delete “${shelf?.name}”?`, 'The products stay in your library. Only the shelf and its notes go.', [
+    Alert.alert('Clear your routine?', 'The products stay in your library. Only the routine and its notes go.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: doDelete },
+      { text: 'Clear', style: 'destructive', onPress: doDelete },
     ]);
   };
   const conflict = save.isError && toAppError(save.error).kind === 'conflict';
@@ -211,6 +211,8 @@ function Editor({
         right={<TextAction label="Save" onPress={onSave} disabled={!dirty || save.isPending || conflict} />}
       />
 
+      {/* One routine on Home (D30): the name only matters for an extra shelf made earlier. */}
+      {!shelf && !firstShelf ? (
       <TextField
         label="Shelf name"
         placeholder="Bathroom, Vanity, Travel…"
@@ -223,24 +225,25 @@ function Editor({
         maxLength={80}
         autoFocus={!shelf && !firstShelf}
       />
+      ) : null}
 
       {ledges.length ? (
-        <View style={styles.preview} accessibilityLabel="Preview of your shelf">
+        <View style={styles.preview} accessibilityLabel="Preview of your routine">
           {ledges.map((l, i) => (
             <ShelfLedge key={i} products={l} />
           ))}
         </View>
       ) : (
-        <EmptyState title="Nothing on the shelf" body="Add the products you use every day from Have, below." />
+        <EmptyState title="Nothing in your routine" body="Add the products you use every day from Have, below." />
       )}
 
       {save.isError ? <Notice>{toAppError(save.error).message}</Notice> : null}
-      {conflict ? <Button label="Reload shelf" variant="secondary" onPress={onReload} /> : null}
+      {conflict ? <Button label="Reload routine" variant="secondary" onPress={onReload} /> : null}
 
-      <Section label="On the shelf" right={`${placements.length} of ${SHELF_CAPACITY}`}>
+      <Section label="In your routine" right={`${placements.length} of ${SHELF_CAPACITY}`}>
         {swapIn ? (
           <View style={styles.swapBar} accessibilityRole="alert">
-            <AppText variant="body" style={styles.flex}>{`Your shelf is full. Tap the product ${swapName ?? 'it'} should replace.`}</AppText>
+            <AppText variant="body" style={styles.flex}>{`Your routine is full. Tap the product ${swapName ?? 'it'} should replace.`}</AppText>
             <TextAction label="Cancel" onPress={() => setSwapIn(null)} />
           </View>
         ) : placements.length > 1 ? (
@@ -283,7 +286,7 @@ function Editor({
                     iconSize={16}
                     tone="plain"
                     onPress={() => takeOff(i)}
-                    accessibilityLabel={`Take ${e.name} off the shelf`}
+                    accessibilityLabel={`Take ${e.name} out of your routine`}
                   />
                 )}
               </>
@@ -295,7 +298,7 @@ function Editor({
       {rest.length ? (
         <Section
           label="Add from Have"
-          footer={full ? `Your shelf holds ${SHELF_CAPACITY} products. Adding one more swaps it for one already there.` : undefined}
+          footer={full ? `Your routine holds ${SHELF_CAPACITY} products. Adding one more swaps it for one already there.` : undefined}
         >
           <View>
             {rest.map((e) => (
@@ -316,7 +319,7 @@ function Editor({
                   tone={swapIn === e.id ? 'ink' : 'tile'}
                   selected={swapIn === e.id}
                   onPress={() => add(e.id)}
-                  accessibilityLabel={full ? `Swap ${e.name} onto the shelf` : `Put ${e.name} on the shelf`}
+                  accessibilityLabel={full ? `Swap ${e.name} into your routine` : `Add ${e.name} to your routine`}
                 />
               </View>
             ))}
@@ -324,17 +327,17 @@ function Editor({
         </Section>
       ) : null}
 
-      <Button label="Save shelf" onPress={onSave} loading={save.isPending} disabled={!dirty || conflict} />
+      <Button label="Save routine" onPress={onSave} loading={save.isPending} disabled={!dirty || conflict} />
 
       {shelf ? (
         <Section>
-          <Row title={remove.isPending ? 'Deleting…' : 'Delete this shelf'} tone="danger" onPress={remove.isPending ? undefined : askDelete} />
+          <Row title={remove.isPending ? 'Clearing…' : 'Clear routine'} tone="danger" onPress={remove.isPending ? undefined : askDelete} />
           {remove.isError ? <Notice>{toAppError(remove.error).message}</Notice> : null}
           {confirmDelete ? (
             <View style={styles.confirm} accessibilityRole="alert">
-              <AppText variant="section">{`Delete “${shelf.name}”?`}</AppText>
-              <AppText variant="body">The products stay in your library. Only the shelf and its notes go.</AppText>
-              <Button label="Delete" variant="danger" onPress={doDelete} loading={remove.isPending} />
+              <AppText variant="section">Clear your routine?</AppText>
+              <AppText variant="body">The products stay in your library. Only the routine and its notes go.</AppText>
+              <Button label="Clear" variant="danger" onPress={doDelete} loading={remove.isPending} />
               <Button label="Cancel" variant="plain" onPress={() => setConfirmDelete(false)} disabled={remove.isPending} />
             </View>
           ) : null}
