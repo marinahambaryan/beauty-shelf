@@ -17,6 +17,10 @@ const COMPACT: Spot = [46, 18, 9];
 const PENCIL: Spot = [9, 74, 4];
 const MINITUBE: Spot = [20, 52, 6];
 
+/** The little shelf on the sign-in screens. */
+export const AUTH_SPOTS: readonly (readonly Spot[])[] = [[JAR, DROPPER, PUMP, STICK, COMPACT, TUBE]];
+export const SIGN_UP_SPOTS: readonly (readonly Spot[])[] = [[DROPPER, JAR, STICK, TUBE, COMPACT]];
+
 /** Home's empty shelf: two ledges, skincare on top, makeup below. */
 export const HOME_SPOTS: readonly (readonly Spot[])[] = [
   [JAR, DROPPER, PUMP, TUBE, BOTTLE],
@@ -41,12 +45,15 @@ export function EmptyShelf({
   note,
   notesUnder,
   width,
+  filled = false,
 }: {
   ledges: readonly (readonly Spot[])[];
   note?: string;
   notesUnder?: Record<number, string>;
   /** A short shelf (Profile) instead of the full width. */
   width?: number;
+  /** Plain grey products instead of dashed spots (the sign-in screens). */
+  filled?: boolean;
 }) {
   return (
     <View accessible={false} importantForAccessibility="no-hide-descendants" style={[styles.wrap, width ? { width } : null]}>
@@ -69,7 +76,7 @@ export function EmptyShelf({
         <View key={row}>
           <View style={[styles.row, width ? styles.rowShort : null]}>
             {spots.map(([w, h, r], i) => (
-              <View key={i} style={[styles.spot, { width: w, height: h, borderRadius: r }]} />
+              <View key={i} style={[styles.spot, filled && styles.spotFilled, { width: w, height: h, borderRadius: r }]} />
             ))}
           </View>
           <View style={styles.ledge} />
@@ -122,6 +129,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', paddingHorizontal: 2, minHeight: 96 },
   rowShort: { justifyContent: 'flex-start', gap: 10, paddingLeft: 6, minHeight: 0 },
   spot: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#CFCFCC' },
+  spotFilled: { borderWidth: 1, borderStyle: 'solid', backgroundColor: '#F1F1EF' },
   ledge: {
     ...LEDGE,
     backgroundColor: 'rgba(17, 17, 17, 0.04)',

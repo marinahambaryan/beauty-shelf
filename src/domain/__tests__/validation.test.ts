@@ -5,12 +5,12 @@ describe('auth validation', () => {
   it('normalises email', () => {
     expect(signInSchema.parse({ email: '  Me@Example.COM ', password: 'x' }).email).toBe('me@example.com');
   });
-  it('rejects bad email and short or mismatched passwords', () => {
+  it('rejects bad email and short passwords; the name is optional and trimmed', () => {
     expect(signInSchema.safeParse({ email: 'nope', password: 'x' }).success).toBe(false);
-    expect(signUpSchema.safeParse({ email: 'a@b.co', password: 'short', confirm: 'short' }).success).toBe(false);
-    const mismatch = signUpSchema.safeParse({ email: 'a@b.co', password: 'longenough', confirm: 'different' });
-    expect(mismatch.success).toBe(false);
-    expect(mismatch.error?.issues[0]?.path).toEqual(['confirm']);
+    expect(signUpSchema.safeParse({ name: '', email: 'a@b.co', password: 'short' }).success).toBe(false);
+    expect(signUpSchema.parse({ name: '  Marina ', email: 'a@b.co', password: 'longenough' }).name).toBe('Marina');
+    expect(signUpSchema.safeParse({ name: '', email: 'a@b.co', password: 'longenough' }).success).toBe(true);
+    expect(signUpSchema.safeParse({ name: 'x'.repeat(61), email: 'a@b.co', password: 'longenough' }).success).toBe(false);
   });
   it('turns a blank display name into null', () => {
     expect(displayNameSchema.parse('   ')).toBeNull();

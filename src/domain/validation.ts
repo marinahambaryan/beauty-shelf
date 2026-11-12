@@ -10,17 +10,19 @@ export const signInSchema = z.object({
 });
 export type SignInInput = z.infer<typeof signInSchema>;
 
-export const signUpSchema = z
-  .object({
-    email: emailSchema,
-    password: z
-      .string()
-      .min(8, 'Use at least 8 characters.')
-      .max(72, 'Use 72 characters or fewer.'),
-    confirm: z.string(),
-  })
-  .refine((v) => v.password === v.confirm, { path: ['confirm'], message: 'Passwords don’t match.' });
+export const signUpSchema = z.object({
+  /** What to call you on Profile: private, optional (your public review name is asked separately). */
+  name: z.string().trim().max(60, 'Keep it under 60 characters.'),
+  email: emailSchema,
+  password: z
+    .string()
+    .min(8, 'Use at least 8 characters.')
+    .max(72, 'Use 72 characters or fewer.'),
+});
 export type SignUpInput = z.infer<typeof signUpSchema>;
+
+export const newPasswordSchema = signUpSchema.pick({ password: true });
+export type NewPasswordInput = z.infer<typeof newPasswordSchema>;
 
 export const displayNameSchema = z
   .string()

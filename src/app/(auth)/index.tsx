@@ -4,16 +4,18 @@ import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 
-import { AuthFrame } from '@/components/auth-frame';
-import { AppText, Button, Notice, PageTitle, PasswordField, TextField } from '@/components/ui';
+import { AuthFrame, AuthMasthead, AuthSwitch } from '@/components/auth-frame';
+import { AUTH_SPOTS } from '@/components/empty-shelf';
+import { Button, Notice, PasswordField, TextAction, TextField } from '@/components/ui';
 import { signInSchema, type SignInInput } from '@/domain/validation';
 import { toAppError } from '@/lib/errors';
 import { requireSupabase } from '@/lib/supabase';
 import { space } from '@/theme/tokens';
 
+/** Sign in: the shelf from the first screen, email and password, and a way back in if you forgot. */
 export default function SignInScreen() {
   const [formError, setFormError] = useState<string | null>(null);
-  const { control, handleSubmit, formState } = useForm<SignInInput>({
+  const { control, handleSubmit, formState, getValues } = useForm<SignInInput>({
     resolver: zodResolver(signInSchema),
     defaultValues: { email: '', password: '' },
   });
@@ -26,13 +28,8 @@ export default function SignInScreen() {
   });
 
   return (
-    <AuthFrame>
-      <View style={styles.masthead}>
-        <PageTitle>{'Beauty\nshelf'}</PageTitle>
-        <AppText variant="bodySoft" style={styles.tagline}>
-          Keep track of what you own, what you want and what you’ve used up.
-        </AppText>
-      </View>
+    <AuthFrame footer={<AuthSwitch text="New here?" action="Create an account" onPress={() => router.push('/sign-up')} />}>
+      <AuthMasthead shelf={AUTH_SPOTS} note="your shelf, your notes" title="Welcome back" body="Sign in to see your shelf." />
       {formError ? <Notice>{formError}</Notice> : null}
       <Controller
         control={control}
@@ -69,16 +66,17 @@ export default function SignInScreen() {
           />
         )}
       />
-      <View style={styles.actions}>
-        <Button label="Sign in" onPress={onSubmit} loading={formState.isSubmitting} />
-        <Button label="Create an account" variant="plain" onPress={() => router.push('/sign-up')} />
+      <View style={styles.forgot}>
+        <TextAction
+          label="Forgot password?"
+          onPress={() => router.push({ pathname: '/forgot', params: { email: getValues('email').trim() } })}
+        />
       </View>
+      <Button label="Sign in" onPress={onSubmit} loading={formState.isSubmitting} />
     </AuthFrame>
   );
 }
 
 const styles = StyleSheet.create({
-  masthead: { gap: space.md, marginBottom: space.md },
-  tagline: { maxWidth: 320 },
-  actions: { gap: space.xs, marginTop: space.sm },
+  forgot: { alignItems: 'flex-end', marginTop: -space.md },
 });

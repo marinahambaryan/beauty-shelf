@@ -89,6 +89,8 @@ function RootNavigator() {
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
+      {/* Opened from the Forgot password email, signed in or not. */}
+      <Stack.Screen name="reset-password" />
     </Stack>
   );
 }

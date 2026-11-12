@@ -61,7 +61,9 @@ export default function ProfileScreen() {
   }
 
   const sort = prefs.sort[status];
-  const name = profile.data?.displayName?.trim() || session?.user.email?.split('@')[0] || 'You';
+  // Your public review name, else the name you gave when signing up (private), else your email's first part.
+  const signUpName = typeof session?.user.user_metadata?.name === 'string' ? session.user.user_metadata.name.trim() : '';
+  const name = profile.data?.displayName?.trim() || signUpName || session?.user.email?.split('@')[0] || 'You';
   const data = useMemo(() => library.data ?? [], [library.data]);
   const counts = useMemo(() => {
     const c: Record<OwnershipStatus, number> = { wishlist: 0, owned: 0, finished: 0 };

@@ -158,3 +158,14 @@ Three outcomes: a product already in the catalogue (same barcode, or same brand 
 
 The link is saved on the personal product (`source_url`), so the product page offers "Open the shop". The shop's photo is the shop's: it stays private to the person like any photo, is marked `image_from_shop`, and `submit_personal_product` leaves it out of catalogue submissions; replacing the photo clears the mark. No clipboard button for now: it needs a new native module, and the field's own Paste works.
 
+## D35 · Sign in and sign up, redesigned; forgot password
+*12 Nov 2026*
+
+The signed-out screens show the shelf from the first moment: the small wordmark, a grey ledge of products with a handwritten note, then a 28 pt title like the Home tabs. Switching between Sign in and Sign up is one line pinned at the bottom.
+
+**Forgot password?** sits under the password field. It emails a link (`resetPasswordForEmail`, redirect `beautyshelf://reset-password`) and always answers the same way, so it can't reveal who has an account. The link opens **Set a new password** (`app/reset-password.tsx`), outside both route groups because the link signs you in for that one change; it reads tokens from the fragment or a PKCE code (`domain/auth-link.ts`), and an expired link offers a new one.
+
+Sign up drops **Confirm password** (show/hide and the phone's strong passwords cover it) and asks, optionally, **What should we call you?**. That name is kept in the account's private metadata: Profile shows it until you choose a public review name, and the review form starts with it filled in; it is public only once you post. **Check your email** gains Open Mail (iPhone), Resend the link (then a 60-second wait) and change the email. Sign in with Apple and Google wait for their own step (developer accounts, Supabase and a new build).
+
+The hosted project's Auth settings must allow the redirect `beautyshelf://**` (local config already does).
+

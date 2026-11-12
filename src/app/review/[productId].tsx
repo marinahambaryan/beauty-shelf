@@ -8,6 +8,7 @@ import { useDeleteReview, useSaveReview, useUpdateItem } from '@/data/mutations'
 import { useLibraryItem, useMyReview, useProfile } from '@/data/queries';
 import type { MyReview } from '@/data/reviews';
 import { displayNameSchema, reviewBodySchema } from '@/domain/validation';
+import { useAuth } from '@/lib/auth';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
 import { colors, radius, space } from '@/theme/tokens';
@@ -59,7 +60,11 @@ function ReviewForm({
 }) {
   const [rating, setRating] = useState<number | null>(startRating);
   const [body, setBody] = useState(existing?.body ?? '');
-  const [name, setName] = useState('');
+  const { session } = useAuth();
+  // Start from the name given at sign-up; it only becomes public once you post.
+  const [name, setName] = useState(() =>
+    typeof session?.user.user_metadata?.name === 'string' ? session.user.user_metadata.name : '',
+  );
   const [errors, setErrors] = useState<{ body?: string; name?: string; rating?: string }>({});
   const [confirmDelete, setConfirmDelete] = useState(false);
   const save = useSaveReview();
