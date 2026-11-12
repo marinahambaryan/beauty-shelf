@@ -20,6 +20,10 @@ export type AttentionCard = {
   kind: 'expires' | 'buyAgain' | 'openIt';
   itemId: string;
   itemVersion: number;
+  /** The few words on the tag that hangs on the product: "3 wks", "opened?". */
+  short: string;
+  /** The small capitals above the title in the sheet: "EXPIRES SOON". */
+  kicker: string;
   title: string;
   body: string;
   action: { label: string; patch: ItemPatch };
@@ -35,6 +39,15 @@ export const JUST_BOUGHT_DAYS = 7;
 export const MAX_CARDS = 3;
 
 const DAY = 86_400_000;
+
+/** How long is left, in as few characters as fit on a tag. */
+export function tagFor(days: number): string {
+  if (days < 0) return 'expired';
+  if (days === 0) return 'today';
+  if (days === 1) return '1 day';
+  if (days < 14) return `${days} days`;
+  return `${Math.round(days / 7)} wks`;
+}
 
 /**
  * The needs-attention cards for Home, most urgent first, at most three:
@@ -77,6 +90,8 @@ export function attentionCards(
               kind: 'expires',
               itemId: e.id,
               itemVersion: e.version,
+              short: tagFor(days),
+              kicker: days < 0 ? 'EXPIRED' : 'EXPIRES SOON',
               title: days < 0 ? `${e.name} has expired` : `${e.name} expires soon`,
               body: `Best before ${dateLabel(best)} · ${timeLeftLabel(days)}`,
               action: { label: 'Mark used up', patch: { ownership_status: 'finished', usage_status: null } },
@@ -91,6 +106,8 @@ export function attentionCards(
           kind: 'openIt',
           itemId: e.id,
           itemVersion: e.version,
+          short: 'opened?',
+          kicker: bought ? 'JUST BOUGHT' : 'NO OPENING DATE',
           title: bought ? `${e.name} is here — opened it yet?` : `When did you open ${e.name}?`,
           body: 'Add the date to get a reminder before it expires.',
           action: { label: 'Opened today', patch: { opened_on: today } },
@@ -105,6 +122,8 @@ export function attentionCards(
           kind: 'buyAgain',
           itemId: e.id,
           itemVersion: e.version,
+          short: 'buy again?',
+          kicker: 'BUY AGAIN?',
           title: `Used up ${e.name} — buy it again?`,
           body: 'You said you would. Want puts it on your list.',
           action: { label: 'Add to Want', patch: { ownership_status: 'wishlist', usage_status: null } },

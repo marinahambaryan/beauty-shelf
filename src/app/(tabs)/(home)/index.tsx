@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { AttentionStrip } from '@/components/attention-strip';
+import { NeedsRow, NeedsSheet, NeedsSummary } from '@/components/needs-you';
 import { openItem } from '@/components/ProductRow';
 import { ledgesOf, ShelfLedge, type ShelfProduct } from '@/components/shelf';
 import { AppText, Button, ErrorState, IconButton, LoadingState, Screen } from '@/components/ui';
@@ -69,7 +69,31 @@ export default function HomeScreen() {
     });
   }, [events.data, data]);
 
-  const ledges = ledgesOf(products);
+  // Option D: reminders hang as tags on the products they're about; anything not on the
+  // shelf (a used-up product to buy again, say) gets a line below it.
+  const [sheetId, setSheetId] = useState<string | null>(null);
+  const { tagged, below } = useMemo(() => {
+    const onShelf = new Map(cards.filter((c) => c.kind !== 'buyAgain').map((c) => [c.itemId, c]));
+    const shown = new Set(products.map((p) => p.key));
+    const withTags = products.map((p) => {
+      const c = onShelf.get(p.key);
+      return c
+        ? {
+            ...p,
+            tag: {
+              label: c.short,
+              strong: c.kind === 'expires',
+              onPress: () => setSheetId(c.id),
+              accessibilityLabel: `${c.title}. Shows what you can do.`,
+            },
+          }
+        : p;
+    });
+    return { tagged: withTags, below: cards.filter((c) => !(onShelf.get(c.itemId) === c && shown.has(c.itemId))) };
+  }, [cards, products]);
+  const taggedCount = tagged.filter((p) => p.tag).length;
+  const sheetCard = cards.find((c) => c.id === sheetId) ?? null;
+  const ledges = ledgesOf(tagged);
   const editShelf = () =>
     router.push(shelf.shelf ? { pathname: '/shelf', params: { id: shelf.shelf.id } } : '/shelf');
   const name = shelf.shelf?.name ?? 'My shelf';
@@ -95,12 +119,19 @@ export default function HomeScreen() {
         </View>
       ) : (
         <>
-          <AttentionStrip cards={cards} onStale={() => void library.refetch()} />
+          <NeedsSummary onShelf={taggedCount} below={below} />
           <View style={styles.shelves} accessibilityLabel={arranged ? 'Your shelf' : 'Using now'}>
             {ledges.map((ledge, i) => (
               <ShelfLedge key={i} products={ledge} />
             ))}
           </View>
+          {below.length ? (
+            <View>
+              {below.map((c) => (
+                <NeedsRow key={c.id} card={c} />
+              ))}
+            </View>
+          ) : null}
           {!arranged ? (
             <Pressable onPress={editShelf} accessibilityRole="button" style={({ pressed }) => pressed && styles.pressed}>
               <Text style={styles.hint}>pick what you use every day & write on the glass →</Text>
@@ -145,6 +176,7 @@ export default function HomeScreen() {
           </View>
         </>
       )}
+      <NeedsSheet card={sheetCard} onClose={() => setSheetId(null)} />
     </Screen>
   );
 }

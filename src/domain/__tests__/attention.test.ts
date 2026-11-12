@@ -30,6 +30,8 @@ describe('attentionCards', () => {
     );
     expect(cards.map((c) => c.itemId)).toEqual(['b', 'a']);
     expect(cards[0]?.title).toBe('Serum C expires soon');
+    expect(cards[0]?.short).toBe('4 days');
+    expect(cards[1]?.short).toBe('3 wks');
     expect(cards[0]?.body).toBe('Best before 15 Nov 2026 · 4 days left');
     expect(cards[0]?.action.patch).toEqual({ ownership_status: 'finished', usage_status: null });
   });
@@ -76,5 +78,12 @@ describe('attentionCards', () => {
 
   test('Want items never need attention', () => {
     expect(attentionCards([entry({ ownershipStatus: 'wishlist', usageStatus: null, openedOn: '2025-01-01', lastsMonths: 3 })], [], none, now)).toEqual([]);
+  });
+});
+
+describe('tagFor', () => {
+  test('fits on a tag', () => {
+    const { tagFor } = jest.requireActual('../attention') as typeof import('../attention');
+    expect([tagFor(-3), tagFor(0), tagFor(1), tagFor(9), tagFor(21)]).toEqual(['expired', 'today', '1 day', '9 days', '3 wks']);
   });
 });

@@ -129,7 +129,14 @@ export type ShelfProduct = {
   /** What a screen reader says for the product. */
   label: string;
   onPress?: () => void;
+  /** A small tag hanging over the product when it needs you: "3 wks", "opened?". */
+  tag?: ShelfTag;
 };
+
+export type ShelfTag = { label: string; strong: boolean; onPress: () => void; accessibilityLabel: string };
+
+/** Room above the products for a hanging tag and its string. */
+const TAG_SPACE = 34;
 
 /** Draws one product's column yourself (e.g. to make it draggable); gets the photo height the ledge chose. */
 export type RenderShelfItem = (product: ShelfProduct, photoHeight: number) => ReactNode;
@@ -153,27 +160,45 @@ export function ShelfLedge({ products, renderItem }: { products: readonly ShelfP
   const byCount = n >= 6 ? 78 : n === 5 ? 92 : n === 4 ? 112 : n === 3 ? 132 : 146;
   const photoHeight = width > 0 ? Math.min(146, Math.floor((column - 6) / 0.7)) : byCount;
   const noteWidth = Math.min(column + 28, 150);
+  const hasTags = !renderItem && products.some((p) => p.tag);
 
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {hasNotes ? <View style={styles.noteZone} /> : <View style={styles.noNotes} />}
-      <View style={[styles.row, { height: photoHeight + 6 }]}>
+      <View style={[styles.row, { height: photoHeight + 6 + (hasTags ? TAG_SPACE : 0) }]}>
         {products.map((p) =>
           renderItem ? (
             <View key={p.key} style={styles.column}>
               {renderItem(p, photoHeight)}
             </View>
           ) : (
-          <Pressable
-            key={p.key}
-            onPress={p.onPress}
-            disabled={!p.onPress}
-            accessibilityRole={p.onPress ? 'button' : undefined}
-            accessibilityLabel={p.note ? `${p.label}. Note: ${p.note}` : p.label}
-            style={({ pressed }) => [styles.column, pressed && styles.pressed]}
-          >
-            <Bottle uri={p.uri} category={p.category} name={p.name} sub={p.sub} photoHeight={photoHeight} />
-          </Pressable>
+          <View key={p.key} style={styles.column}>
+            {p.tag ? (
+              <Pressable
+                onPress={p.tag.onPress}
+                accessibilityRole="button"
+                accessibilityLabel={p.tag.accessibilityLabel}
+                hitSlop={8}
+                style={({ pressed }) => [styles.tagWrap, pressed && styles.pressed]}
+              >
+                <View style={[styles.tag, p.tag.strong ? styles.tagStrong : styles.tagLight]}>
+                  <Text style={[styles.tagText, p.tag.strong && styles.tagTextStrong]} numberOfLines={1}>
+                    {p.tag.label}
+                  </Text>
+                </View>
+                <View style={styles.tagString} />
+              </Pressable>
+            ) : null}
+            <Pressable
+              onPress={p.onPress}
+              disabled={!p.onPress}
+              accessibilityRole={p.onPress ? 'button' : undefined}
+              accessibilityLabel={p.note ? `${p.label}. Note: ${p.note}` : p.label}
+              style={({ pressed }) => [styles.product, pressed && styles.pressed]}
+            >
+              <Bottle uri={p.uri} category={p.category} name={p.name} sub={p.sub} photoHeight={photoHeight} />
+            </Pressable>
+          </View>
           ),
         )}
       </View>
@@ -238,6 +263,14 @@ const styles = StyleSheet.create({
   labelSub: { fontFamily: fonts.regular, lineHeight: 6, color: colors.inkSoft },
   row: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', paddingHorizontal: space.xs },
   column: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
+  product: { alignItems: 'center', justifyContent: 'flex-end' },
+  tagWrap: { alignItems: 'center', marginBottom: -1 },
+  tag: { height: 22, minWidth: 34, paddingHorizontal: 7, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  tagStrong: { backgroundColor: colors.ink },
+  tagLight: { backgroundColor: colors.ground, borderWidth: 1.5, borderColor: colors.ink },
+  tagText: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.2, color: colors.ink },
+  tagTextStrong: { color: colors.ground },
+  tagString: { width: 1, height: 11, backgroundColor: colors.ink },
   pressed: { opacity: 0.6 },
   glass: { height: 5, backgroundColor: colors.glass, borderRadius: 1, marginTop: 1 },
   glassShadow: { height: 5, backgroundColor: colors.glassShadow },

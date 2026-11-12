@@ -28,7 +28,8 @@ export type IconName =
   | 'list'
   | 'sort'
   | 'sliders'
-  | 'jar';
+  | 'jar'
+  | 'repeat';
 
 /**
  * Line icons drawn on a 24-unit grid, matching the design canvas. Decorative: the
@@ -139,6 +140,8 @@ export function Icon({
           <Circle {...stroke} cx={9} cy={12} r={2} />
           <Circle {...stroke} cx={17} cy={18} r={2} />
         </>
+      ) : name === 'repeat' ? (
+        <Path {...stroke} d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4" />
       ) : name === 'jar' ? (
         <>
           <Path {...stroke} d="M5 9h14v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" />
