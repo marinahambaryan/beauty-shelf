@@ -1,37 +1,61 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import { ActivityIndicator, Keyboard, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { CatalogSearchResult } from '@/data/catalog';
 import type { LibraryEntry } from '@/data/library';
 import { useAddVariant } from '@/data/mutations';
-import { useCatalogSearch, useLibrary } from '@/data/queries';
+import { useCatalogSearch, useLibrary, useTopRated } from '@/data/queries';
+import type { TopRated } from '@/data/reviews';
 import { CATEGORIES, categoryLabel, ownershipLabel, type ProductCategory } from '@/domain/library';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
 import { useRecentSearches } from '@/lib/recent-searches';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 import { Icon } from './icons';
-import { statusText } from './ProductRow';
 import { Bottle } from './shelf';
-import { AppText, Button, Chips, EmptyState, ErrorState, IconButton, LoadingState, Notice, Screen, SearchField, TopBar } from './ui';
+import { AppText, Button, Chips, EmptyState, ErrorState, LoadingState, Notice, Screen, TextAction, TopBar } from './ui';
 
-const TILE_HEIGHTS = [236, 196, 216, 206];
+/** The categories Search lets you browse, with what each holds. */
+const BROWSE: readonly { category: ProductCategory; hint: string }[] = [
+  { category: 'skincare', hint: 'Cleansers, serums, SPF' },
+  { category: 'makeup', hint: 'Face, eyes, lips' },
+  { category: 'fragrance', hint: 'Perfume, mists' },
+  { category: 'haircare', hint: 'Shampoo, oils' },
+  { category: 'body', hint: 'Lotions, scrubs' },
+  { category: 'tools', hint: 'Brushes, sponges' },
+];
+
+const BAR_HEIGHT = 52;
+/** The floating tab bar: 48 pt buttons plus its padding (components/app-tabs.tsx). */
+const TAB_BAR_HEIGHT = 60;
+
+const webNoOutline = process.env.EXPO_OS === 'web' ? ({ outlineStyle: 'none' } as unknown as ViewStyle) : null;
 
 /**
  * Search the catalogue and add what you find: the Search tab, and the Add product page.
- * Results are a two-column photo board; each tile's button adds it, or shows where it
- * already is in your library.
+ * The search bar sits at the bottom, in reach of your thumb, and rides up with the
+ * keyboard. Idle, the page offers recent searches, categories to browse and the
+ * best-rated products. Searching lists brands, then products; + adds one to Have,
+ * and anything already in your library shows where it is instead.
  */
 export function CatalogSearch({ modal = false }: { modal?: boolean }) {
+  const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardHeight();
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<ProductCategory | null>(null);
+  const [focused, setFocused] = useState(modal);
   const settled = useDebouncedValue(query.trim(), 250);
-  const search = useCatalogSearch(settled, category);
+  const showResults = query.trim() !== '' || category !== null;
+  const search = useCatalogSearch(settled, category, showResults);
   const library = useLibrary();
-  const { recent, remember, forget } = useRecentSearches();
-  const results = useMemo(() => search.data ?? [], [search.data]);
+  const topRated = useTopRated();
+  const { recent, remember, clear } = useRecentSearches();
+  const results = useMemo(() => (showResults ? (search.data ?? []) : []), [search.data, showResults]);
   const typing = query.trim() !== settled;
 
   // Which catalogue products are already in the library, and how.
@@ -41,236 +65,409 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
     return byProduct;
   }, [library.data]);
 
+  // Brands whose name matches what you typed, with how many of their products came up.
+  const brands = useMemo(() => {
+    const q = settled.toLowerCase();
+    if (!q) return [];
+    const counts = new Map<string, number>();
+    for (const r of results) if (r.brand.toLowerCase().includes(q)) counts.set(r.brand, (counts.get(r.brand) ?? 0) + 1);
+    return [...counts].filter(([b]) => b.toLowerCase() !== q).slice(0, 3);
+  }, [results, settled]);
+
   const addManually = () => router.push({ pathname: '/add/manual', params: query.trim() ? { name: query.trim() } : {} });
   const quickAdd = useAddVariant();
-  // + adds a single-shade product straight away as Owned; with shades or sizes, pick one first.
+  // + adds a single-shade product straight away to Have; with shades or sizes, pick one first.
   const add = (r: CatalogSearchResult) => {
     if (settled) remember(settled);
     if (r.defaultVariantId) quickAdd.mutate({ variantId: r.defaultVariantId, status: 'owned', notes: null });
     else router.push({ pathname: '/add/[productId]', params: { productId: r.productId } });
   };
-  const open = (r: CatalogSearchResult) => {
+  const open = (productId: string) => {
     if (settled) remember(settled);
-    const existing = inLibrary.get(r.productId);
+    const existing = inLibrary.get(productId);
     if (existing) router.push({ pathname: '/item/[id]', params: { id: existing.id } });
-    else router.push({ pathname: '/add/[productId]', params: { productId: r.productId } });
+    else router.push({ pathname: '/add/[productId]', params: { productId } });
+  };
+  const browse = (c: ProductCategory) => {
+    Keyboard.dismiss();
+    setCategory(c);
+  };
+  const cancel = () => {
+    setQuery('');
+    setCategory(null);
+    input.current?.blur();
+    Keyboard.dismiss();
   };
 
-  const columns: CatalogSearchResult[][] = [[], []];
-  results.forEach((r, i) => columns[i % 2]?.push(r));
+  // Above the tab bar; above the keyboard while typing; above the home indicator in the Add page.
+  const barBottom =
+    keyboard > 0
+      ? keyboard + space.sm
+      : modal
+        ? insets.bottom + space.md
+        : Math.max(insets.bottom, space.lg) + space.sm + TAB_BAR_HEIGHT + space.md;
+  const showCancel = focused || showResults;
 
   return (
-    <Screen bottomInset={modal}>
-      {modal ? <TopBar onBack={() => goBack()} icon="close" backLabel="Close" title="Add product" /> : null}
-      <SearchField
-        label="Search products and brands"
-        placeholder="Search products and brands"
-        value={query}
-        onChangeText={setQuery}
-        autoFocus={modal}
-        onSubmitEditing={() => remember(query)}
-        trailing={
-          <Pressable
-            onPress={addManually}
-            accessibilityRole="button"
-            accessibilityLabel="Add a product with your own photo"
-            hitSlop={6}
-            style={({ pressed }) => [styles.camera, pressed && styles.pressed]}
-          >
-            <Icon name="camera" size={24} />
-          </Pressable>
-        }
-      />
-
-      {!query && recent.length ? (
-        <View style={styles.recent}>
-          <AppText variant="section" accessibilityRole="header" style={styles.recentHead}>
-            Recent searches
-          </AppText>
-          {recent.map((q) => (
-            <View key={q} style={styles.recentRow}>
-              <Icon name="clock" size={20} />
-              <Pressable
-                onPress={() => setQuery(q)}
-                accessibilityRole="button"
-                accessibilityLabel={`Search for ${q}`}
-                style={({ pressed }) => [styles.recentText, pressed && styles.pressed]}
-              >
-                <Text style={styles.recentLabel} numberOfLines={1}>
-                  {q}
-                </Text>
-              </Pressable>
-              <IconButton icon="close" tone="plain" size={36} iconSize={16} onPress={() => forget(q)} accessibilityLabel={`Remove ${q}`} />
-            </View>
-          ))}
-        </View>
-      ) : null}
-
-      <Chips
-        scroll
-        options={CATEGORIES.map((c) => ({ value: c, label: categoryLabel[c] }))}
-        value={category}
-        onChange={setCategory}
-        onClear={() => setCategory(null)}
-        accessibilityLabel="Category"
-      />
-
-      <Pressable
-        onPress={addManually}
-        accessibilityRole="button"
-        style={({ pressed }) => [styles.manual, pressed && styles.pressed]}
+    <View style={styles.root}>
+      <Screen
+        bottomInset={modal}
+        contentStyle={{ paddingBottom: barBottom + BAR_HEIGHT + space.xxl }}
       >
-        <View style={styles.manualIcon}>
-          <Icon name="camera" size={20} strokeWidth={2} />
-        </View>
-        <View style={styles.flex}>
-          <Text style={styles.manualTitle}>Can’t find it? Add it manually</Text>
-          <AppText variant="bodySoft">With your own photo. Only you can see it.</AppText>
-        </View>
-        <Icon name="chevronRight" size={18} strokeWidth={2} />
-      </Pressable>
+        {modal ? <TopBar onBack={() => goBack()} icon="close" backLabel="Close" title="Add product" /> : null}
 
-      {search.isPending || (typing && !results.length) ? (
-        <LoadingState label="Searching the catalogue" />
-      ) : search.isError ? (
-        <ErrorState message={toAppError(search.error).message} onRetry={() => search.refetch()} />
-      ) : results.length === 0 ? (
-        <EmptyState
-          title={settled ? `No matches for “${settled}”` : 'Nothing in this category yet'}
-          body="The catalogue is small for now. Anything you add manually stays private to you."
-          action={<Button label="Add it manually" variant="secondary" onPress={addManually} />}
-        />
-      ) : (
-        <View style={styles.results}>
-          {quickAdd.isError ? <Notice>{toAppError(quickAdd.error).message}</Notice> : null}
-          <Text style={styles.count}>
-            {settled ? `${results.length} ${results.length === 1 ? 'result' : 'results'}` : 'In the catalogue'}
-          </Text>
-          <View style={styles.board}>
-            {columns.map((col, c) => (
-              <View key={c} style={styles.boardColumn}>
-                {col.map((r, i) => (
-                  <ResultTile
-                    key={r.productId}
-                    result={r}
-                    height={TILE_HEIGHTS[(i * 2 + c) % TILE_HEIGHTS.length] ?? 210}
-                    existing={inLibrary.get(r.productId)}
-                    onPress={() => open(r)}
-                    onAdd={() => add(r)}
-                    adding={quickAdd.isPending && quickAdd.variables?.variantId === r.defaultVariantId}
-                  />
+        {!showResults ? (
+          <>
+            {modal ? null : (
+              <AppText variant="title" accessibilityRole="header">
+                Search
+              </AppText>
+            )}
+
+            {recent.length ? (
+              <View style={styles.group}>
+                <View style={styles.kickerRow}>
+                  <Text style={styles.kicker} accessibilityRole="header">
+                    RECENT
+                  </Text>
+                  <TextAction label="Clear" onPress={clear} />
+                </View>
+                <View style={styles.recentChips}>
+                  {recent.map((q) => (
+                    <Pressable
+                      key={q}
+                      onPress={() => setQuery(q)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Search for ${q}`}
+                      style={({ pressed }) => [styles.recentChip, pressed && styles.pressed]}
+                    >
+                      <Icon name="clock" size={14} color={colors.inkSoft} strokeWidth={2} />
+                      <Text style={styles.recentLabel} numberOfLines={1}>
+                        {q}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            <View style={styles.group}>
+              <Text style={styles.kicker} accessibilityRole="header">
+                BROWSE
+              </Text>
+              <View style={styles.browseGrid}>
+                {BROWSE.map((b) => (
+                  <Pressable
+                    key={b.category}
+                    onPress={() => browse(b.category)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Browse ${categoryLabel[b.category]}: ${b.hint}`}
+                    style={({ pressed }) => [styles.browseTile, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.browseName}>{categoryLabel[b.category]}</Text>
+                    <Text style={styles.browseHint} numberOfLines={1}>
+                      {b.hint}
+                    </Text>
+                  </Pressable>
                 ))}
               </View>
-            ))}
-          </View>
+            </View>
+
+            {topRated.data?.length ? (
+              <View style={styles.group}>
+                <Text style={styles.kicker} accessibilityRole="header">
+                  TOP RATED
+                </Text>
+                {topRated.data.map((p) => (
+                  <TopRatedRow key={p.productId} product={p} existing={inLibrary.get(p.productId)} onPress={() => open(p.productId)} />
+                ))}
+              </View>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <Chips
+              scroll
+              options={CATEGORIES.map((c) => ({ value: c, label: categoryLabel[c] }))}
+              value={category}
+              onChange={setCategory}
+              onClear={() => setCategory(null)}
+              accessibilityLabel="Category"
+            />
+
+            {search.isPending || (typing && !results.length) ? (
+              <LoadingState label="Searching the catalogue" />
+            ) : search.isError ? (
+              <ErrorState message={toAppError(search.error).message} onRetry={() => search.refetch()} />
+            ) : results.length === 0 ? (
+              <EmptyState
+                title={settled ? `No matches for “${settled}”` : `Nothing in ${category ? categoryLabel[category] : 'the catalogue'} yet`}
+                body="The catalogue is small for now. Anything you add yourself stays private to you."
+                action={<Button label="Add it yourself" variant="secondary" onPress={addManually} />}
+              />
+            ) : (
+              <>
+                {brands.length ? (
+                  <View style={styles.group}>
+                    <Text style={styles.kicker} accessibilityRole="header">
+                      BRANDS
+                    </Text>
+                    {brands.map(([brand, count]) => (
+                      <Pressable
+                        key={brand}
+                        onPress={() => setQuery(brand)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${brand}, ${count} ${count === 1 ? 'product' : 'products'}`}
+                        style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+                      >
+                        <View style={styles.brandMark}>
+                          <Text style={styles.brandLetter}>{brand.charAt(0).toUpperCase()}</Text>
+                        </View>
+                        <View style={styles.flex}>
+                          <Text style={styles.rowName}>{brand}</Text>
+                          <Text style={styles.rowMeta}>{`${count} ${count === 1 ? 'product' : 'products'}`}</Text>
+                        </View>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
+
+                <View style={styles.group}>
+                  <Text style={styles.kicker} accessibilityRole="header">
+                    {settled ? `PRODUCTS · ${results.length}` : `${(category ? categoryLabel[category] : 'Products').toUpperCase()} · ${results.length}`}
+                  </Text>
+                  {quickAdd.isError ? <Notice>{toAppError(quickAdd.error).message}</Notice> : null}
+                  {results.map((r) => (
+                    <ResultRow
+                      key={r.productId}
+                      result={r}
+                      existing={inLibrary.get(r.productId)}
+                      onPress={() => open(r.productId)}
+                      onAdd={() => add(r)}
+                      adding={quickAdd.isPending && quickAdd.variables?.variantId === r.defaultVariantId}
+                    />
+                  ))}
+                </View>
+                <TextAction label="Can’t find it? Add it yourself" onPress={addManually} />
+              </>
+            )}
+          </>
+        )}
+      </Screen>
+
+      <View pointerEvents="none" style={[styles.barBackdrop, { height: barBottom + BAR_HEIGHT + space.md }]} />
+      <View style={[styles.barRow, { bottom: barBottom }]}>
+        <View style={[styles.bar, focused && styles.barFocused]}>
+          <Icon name="search" size={19} strokeWidth={1.9} />
+          <TextInput
+            ref={input}
+            value={query}
+            onChangeText={setQuery}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            onSubmitEditing={() => remember(query)}
+            placeholder="Products, brands, shades"
+            placeholderTextColor={colors.inkMuted}
+            accessibilityLabel="Search products, brands and shades"
+            autoFocus={modal}
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="search"
+            style={[styles.input, webNoOutline]}
+          />
+          {query ? (
+            <Pressable
+              onPress={() => setQuery('')}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              hitSlop={10}
+              style={({ pressed }) => [styles.clear, pressed && styles.pressed]}
+            >
+              <Icon name="close" size={12} color={colors.ground} strokeWidth={3} />
+            </Pressable>
+          ) : (
+            <Pressable
+              onPress={addManually}
+              accessibilityRole="button"
+              accessibilityLabel="Add a product yourself, with your own photo"
+              hitSlop={8}
+              style={({ pressed }) => [styles.camera, pressed && styles.pressed]}
+            >
+              <Icon name="camera" size={22} />
+            </Pressable>
+          )}
         </View>
-      )}
-    </Screen>
+        {showCancel ? (
+          <Pressable onPress={cancel} accessibilityRole="button" hitSlop={6} style={({ pressed }) => [styles.cancel, pressed && styles.pressed]}>
+            <Text style={styles.cancelLabel}>Cancel</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
   );
 }
 
-function ResultTile({
+function Thumb({ uri, category, name }: { uri: string | null; category: ProductCategory; name: string }) {
+  return (
+    <View style={styles.thumb} accessible={false} importantForAccessibility="no-hide-descendants">
+      <Bottle uri={uri} category={category} name={name} scale={0.55} photoHeight={40} />
+    </View>
+  );
+}
+
+function ResultRow({
   result,
-  height,
   existing,
   onPress,
   onAdd,
   adding,
 }: {
   result: CatalogSearchResult;
-  height: number;
   existing: LibraryEntry | undefined;
   onPress: () => void;
   onAdd: () => void;
   adding: boolean;
 }) {
-  const label = [result.brand, result.name, existing ? `in your library, ${ownershipLabel[existing.ownershipStatus]}` : null]
-    .filter(Boolean)
-    .join(', ');
-  // The + sits beside the photo button, not inside it: a button can't contain a button.
+  const where = existing ? ownershipLabel[existing.ownershipStatus] : null;
+  // The + sits beside the row's button, not inside it: a button can't contain a button.
   return (
-    <View style={styles.tileWrap}>
+    <View style={styles.resultRow}>
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityLabel={[result.brand, result.name, where ? `in your library, ${where}` : null].filter(Boolean).join(', ')}
         accessibilityHint={existing ? 'Opens it in your library' : 'Opens the product'}
-        style={({ pressed }) => [styles.tileWrap, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.row, styles.flex, pressed && styles.pressed]}
       >
-        <View style={[styles.tile, { height }]}>
-          <Bottle uri={result.imageUrl} category={result.category} name={result.name} scale={1.4} photoHeight={height - 34} />
-          {existing ? (
-            <View style={styles.tileStatus}>
-              <Text style={styles.tileStatusLabel}>{statusText(existing)}</Text>
-            </View>
-          ) : null}
-        </View>
-        <View style={styles.tileText}>
-          <AppText variant="name" numberOfLines={2}>
+        <Thumb uri={result.imageUrl} category={result.category} name={result.name} />
+        <View style={styles.flex}>
+          <Text style={styles.rowMeta} numberOfLines={1}>
+            {result.brand}
+          </Text>
+          <Text style={styles.rowName} numberOfLines={2}>
             {result.name}
-          </AppText>
-          <AppText variant="small" numberOfLines={1}>
-            {existing ? `${result.brand} · in your library` : result.brand}
-          </AppText>
+          </Text>
         </View>
       </Pressable>
-      {existing ? null : (
+      {where ? (
+        <View style={styles.status}>
+          <Text style={styles.statusLabel}>{where}</Text>
+        </View>
+      ) : (
         <Pressable
           onPress={onAdd}
           disabled={adding}
           accessibilityRole="button"
-          accessibilityLabel={`Add ${result.name} to your library`}
+          accessibilityLabel={`Add ${result.name}`}
           accessibilityHint={result.defaultVariantId ? 'Adds it to Have' : 'Choose a shade or size first'}
-          hitSlop={6}
-          style={({ pressed }) => [styles.tileAdd, { top: height - 50 }, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.add, pressed && styles.pressed]}
         >
-          {adding ? <ActivityIndicator color={colors.ink} /> : <Icon name="plus" size={18} strokeWidth={2.6} />}
+          {adding ? <ActivityIndicator color={colors.ink} /> : <Icon name="plus" size={18} strokeWidth={2.4} />}
         </Pressable>
       )}
     </View>
   );
 }
 
+function TopRatedRow({ product, existing, onPress }: { product: TopRated; existing: LibraryEntry | undefined; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${product.brand}, ${product.name}, rated ${product.average} by ${product.ratings} people${existing ? `, in your library, ${ownershipLabel[existing.ownershipStatus]}` : ''}`}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
+      <Thumb uri={product.imageUrl} category={product.category} name={product.name} />
+      <View style={styles.flex}>
+        <Text style={styles.rowMeta} numberOfLines={1}>
+          {product.brand}
+        </Text>
+        <Text style={styles.rowName} numberOfLines={1}>
+          {product.name}
+        </Text>
+      </View>
+      <View style={styles.score}>
+        <Icon name="star" size={13} filled />
+        <Text style={styles.scoreValue}>{product.average.toFixed(1)}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.ground },
   flex: { flex: 1 },
   pressed: { opacity: 0.55 },
-  camera: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  recent: { gap: 2 },
-  recentHead: { marginBottom: space.xs },
-  recentRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 },
-  recentText: { flex: 1, minHeight: 44, justifyContent: 'center' },
-  recentLabel: { fontFamily: fonts.regular, fontSize: 16, color: colors.ink },
-  manual: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.xs },
-  manualIcon: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center' },
-  manualTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ink },
-  results: { gap: space.md },
-  count: { fontFamily: fonts.semibold, fontSize: 13, color: colors.inkSoft },
-  board: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
-  boardColumn: { flex: 1, gap: space.lg },
-  tileWrap: { gap: 6 },
-  tile: { borderRadius: radius.lg, backgroundColor: colors.tile, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  tileAdd: {
-    position: 'absolute',
-    right: 10,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.ground,
+  group: { gap: space.sm },
+  kickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  kicker: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1, color: colors.inkSoft },
+  recentChips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  recentChip: {
+    minHeight: 40,
+    maxWidth: '100%',
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.12)',
-  },
-  tileStatus: {
-    position: 'absolute',
-    right: 10,
-    bottom: 10,
-    height: 32,
+    gap: 6,
     paddingHorizontal: space.md,
-    borderRadius: 16,
-    backgroundColor: colors.ground,
-    justifyContent: 'center',
-    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.12)',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.rule,
   },
-  tileStatusLabel: { fontFamily: fonts.semibold, fontSize: 12, color: colors.ink },
-  tileText: { gap: 1, paddingHorizontal: 2 },
+  recentLabel: { fontFamily: fonts.regular, fontSize: 14, color: colors.ink, flexShrink: 1 },
+  browseGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  browseTile: {
+    width: '48.5%',
+    minHeight: 64,
+    justifyContent: 'center',
+    gap: 2,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.rule,
+    backgroundColor: '#FAFAFA',
+  },
+  browseName: { fontFamily: fonts.medium, fontSize: 15, color: colors.ink },
+  browseHint: { fontFamily: fonts.regular, fontSize: 12, color: colors.inkSoft },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.xs },
+  resultRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderBottomWidth: 1, borderColor: colors.rule },
+  thumb: { width: 46, height: 46, borderRadius: 10, backgroundColor: colors.tile, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  rowName: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20, color: colors.ink },
+  rowMeta: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colors.inkSoft },
+  brandMark: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: colors.rule, alignItems: 'center', justifyContent: 'center' },
+  brandLetter: { fontFamily: fonts.semibold, fontSize: 14, color: colors.ink },
+  status: { height: 30, paddingHorizontal: space.md, borderRadius: 15, backgroundColor: colors.ink, justifyContent: 'center' },
+  statusLabel: { fontFamily: fonts.semibold, fontSize: 12, color: colors.ground },
+  add: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
+  score: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  scoreValue: { fontFamily: fonts.semibold, fontSize: 14, color: colors.ink },
+  barBackdrop: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(255, 255, 255, 0.94)',
+    borderTopWidth: 1,
+    borderColor: colors.rule,
+  },
+  barRow: { position: 'absolute', left: space.xl, right: space.lg, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  bar: {
+    flex: 1,
+    height: BAR_HEIGHT,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingLeft: space.lg,
+    paddingRight: space.md,
+    borderRadius: BAR_HEIGHT / 2,
+    borderWidth: 1,
+    borderColor: colors.rule,
+    backgroundColor: colors.tile,
+    boxShadow: '0 6px 18px rgba(0, 0, 0, 0.08)',
+  },
+  barFocused: { borderWidth: 1.5, borderColor: colors.ink },
+  input: { flex: 1, height: BAR_HEIGHT, fontFamily: fonts.regular, fontSize: 16, color: colors.ink },
+  clear: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.inkMuted, alignItems: 'center', justifyContent: 'center' },
+  camera: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  cancel: { minHeight: 44, justifyContent: 'center', paddingHorizontal: space.xs },
+  cancelLabel: { fontFamily: fonts.medium, fontSize: 15, color: colors.ink },
 });

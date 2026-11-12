@@ -37,5 +37,6 @@ export function useRecentSearches() {
     recent,
     remember: (query: string) => write(pushRecent(recent, query)),
     forget: (query: string) => write(recent.filter((x) => x !== query)),
+    clear: () => write([]),
   };
 }

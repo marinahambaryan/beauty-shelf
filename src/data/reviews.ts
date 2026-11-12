@@ -1,4 +1,6 @@
+import type { ProductCategory } from '@/domain/library';
 import type { Supabase } from '@/lib/supabase';
+import { catalogImageUrl } from './images';
 
 /** Your own public review of a catalogue product, as stored. */
 export type MyReview = { id: string; productId: string; rating: number; body: string | null; updatedAt: string; version: number };
@@ -86,4 +88,30 @@ export async function saveReview(
 export async function deleteReview(db: Supabase, id: string) {
   const { error } = await db.from('product_reviews').delete().eq('id', id);
   if (error) throw error;
+}
+
+/** A well-rated catalogue product for Search's idle screen. */
+export type TopRated = {
+  productId: string;
+  name: string;
+  brand: string;
+  category: ProductCategory;
+  imageUrl: string | null;
+  average: number;
+  ratings: number;
+};
+
+/** The best-rated products that at least three people rated (D26). */
+export async function listTopRated(db: Supabase, limit = 5): Promise<TopRated[]> {
+  const { data, error } = await db.rpc('top_rated_products', { p_limit: limit, p_min_ratings: 3 });
+  if (error) throw error;
+  return (data ?? []).map((r) => ({
+    productId: r.product_id,
+    name: r.product_name,
+    brand: r.brand_name,
+    category: r.category,
+    imageUrl: catalogImageUrl(r.image_url),
+    average: Number(r.average),
+    ratings: r.ratings,
+  }));
 }

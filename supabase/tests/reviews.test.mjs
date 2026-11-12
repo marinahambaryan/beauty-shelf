@@ -111,3 +111,26 @@ describe('public reviews', () => {
     assert.equal(s.ratings, 0);
   });
 });
+
+describe('top rated', () => {
+  const SERUM = 'a0000000-0000-4000-8000-000000000010';
+  test('lists products with enough ratings, best first; anon sees nothing', async () => {
+    const raters = [];
+    for (const [i, stars] of [5, 5, 4].entries()) {
+      const u = await createUser(`top-${i}`);
+      await named(u, `Rater ${i}`);
+      await review(u, SERUM, stars);
+      raters.push(u);
+    }
+    const top = await as(raters[0], (q) => q('select * from top_rated_products(5, 3)'));
+    const serum = top.find((r) => r.product_id === SERUM);
+    assert.ok(serum, 'three ratings is enough');
+    assert.equal(Number(serum.average), 4.7);
+    assert.equal(serum.ratings, 3);
+    assert.deepEqual(Object.keys(serum).sort(),
+      ['average', 'brand_name', 'category', 'image_url', 'product_id', 'product_name', 'ratings']);
+    const stricter = await as(raters[0], (q) => q('select * from top_rated_products(5, 4)'));
+    assert.equal(stricter.some((r) => r.product_id === SERUM), false);
+    await expectDenied(null, (q) => q('select * from top_rated_products()'), /permission denied/);
+  });
+});

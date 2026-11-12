@@ -7,7 +7,7 @@ import { requireSupabase } from '@/lib/supabase';
 import { supabaseCatalog } from './catalog';
 import { listCollections } from './collections';
 import { listRecentEvents } from './events';
-import { getMyReview, getRatingSummary, listReviews } from './reviews';
+import { getMyReview, getRatingSummary, listReviews, listTopRated } from './reviews';
 import { libraryCounts, listLibrary } from './library';
 import { getProfile } from './profile';
 import { getSubmission } from './submissions';
@@ -28,6 +28,7 @@ export const keys = {
   myReview: (productId: string) => ['reviews', productId, 'mine'] as const,
   ratingSummary: (productId: string) => ['reviews', productId, 'summary'] as const,
   reviewList: (productId: string) => ['reviews', productId, 'list'] as const,
+  topRated: ['reviews', 'top'] as const,
 };
 
 export const useLibrary = () => useQuery({ queryKey: keys.library, queryFn: () => listLibrary(requireSupabase()) });
@@ -67,9 +68,10 @@ export const useSubmission = (personalProductId: string) =>
   });
 
 /** Catalogue search. Keeps the previous results on screen while the next query loads. */
-export const useCatalogSearch = (query: string, category: ProductCategory | null) =>
+export const useCatalogSearch = (query: string, category: ProductCategory | null, enabled = true) =>
   useQuery({
     queryKey: keys.catalogSearch(query, category),
+    enabled,
     queryFn: () => supabaseCatalog(requireSupabase()).search({ query, category: category ?? undefined }),
     placeholderData: keepPreviousData,
     staleTime: 5 * 60_000,
@@ -103,3 +105,7 @@ export const useReviews = (productId: string | null | undefined, limit = 3) =>
     queryFn: () => listReviews(requireSupabase(), productId as string, limit),
     enabled: Boolean(productId),
   });
+
+/** Search's "Top rated": public ratings only, never what people keep in their libraries. */
+export const useTopRated = () =>
+  useQuery({ queryKey: keys.topRated, queryFn: () => listTopRated(requireSupabase(), 5), staleTime: 10 * 60_000 });
