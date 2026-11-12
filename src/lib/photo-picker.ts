@@ -43,3 +43,13 @@ async function preparePhoto(asset: { uri: string; width: number; height: number 
   const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.82 });
   return { uri: saved.uri, width: saved.width, height: saved.height };
 }
+
+/**
+ * The shop's photo from Add from a link, made into the same kind of JPEG as a picked photo,
+ * so it uploads to the person's private folder like any other. Throws if it can't be loaded.
+ */
+export async function photoFromUrl(url: string): Promise<PickedPhoto> {
+  const image = await ImageManipulator.manipulate(url).renderAsync();
+  const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.9 });
+  return Math.max(saved.width, saved.height) > MAX_EDGE ? preparePhoto(saved) : saved;
+}

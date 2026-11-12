@@ -28,6 +28,8 @@ export type LibraryEntry = {
   photoPath: string | null;
   /** The photo given when a product was added manually, in the same bucket. */
   imagePath: string | null;
+  /** The shop page a manually added product came from (Add from a link). */
+  sourceUrl: string | null;
   ownershipStatus: OwnershipStatus;
   usageStatus: UsageStatus | null;
   rating: number | null;
@@ -47,7 +49,7 @@ const LIBRARY_SELECT = `
   id, catalog_variant_id, personal_product_id, photo_path, ownership_status, usage_status, rating, notes, repurchase_intent,
   finished_at, opened_on, lasts_months, position, created_at, updated_at, version,
   product_variants(label, image_url, product_id, products(name, category, image_url, brands(name))),
-  personal_products(brand_name, name, category, variant_label, image_path)
+  personal_products(brand_name, name, category, variant_label, image_path, source_url)
 ` as const;
 
 export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
@@ -88,6 +90,7 @@ export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
         category: v.products.category,
         imageUrl: catalogImageUrl(v.image_url ?? v.products.image_url),
         imagePath: null,
+        sourceUrl: null,
       };
     }
     const p = row.personal_products;
@@ -103,6 +106,7 @@ export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
       category: p?.category ?? 'other',
       imageUrl: null,
       imagePath: p?.image_path ?? null,
+      sourceUrl: p?.source_url ?? null,
     };
   });
   return withPhotos(db, entries);
@@ -167,6 +171,8 @@ export async function createPersonalProduct(
     variantLabel?: string | null;
     notes?: string | null;
     imagePath?: string | null;
+    sourceUrl?: string | null;
+    imageFromShop?: boolean;
   },
 ): Promise<string> {
   const { data, error } = await db.rpc('create_personal_product', {
@@ -177,6 +183,8 @@ export async function createPersonalProduct(
     p_variant_label: input.variantLabel ?? undefined,
     p_notes: input.notes ?? undefined,
     p_image_path: input.imagePath ?? undefined,
+    p_source_url: input.sourceUrl ?? undefined,
+    p_image_from_shop: input.imageFromShop ?? undefined,
   });
   if (error) throw error;
   return data;
@@ -214,7 +222,7 @@ export async function deleteLibraryItem(db: Supabase, id: string) {
 export async function addManually(
   db: Supabase,
   userId: string,
-  input: PersonalProductInput & { photoUri: string | null },
+  input: PersonalProductInput & { photoUri: string | null; sourceUrl?: string | null; imageFromShop?: boolean },
 ): Promise<string> {
   const imagePath = input.photoUri ? await uploadPhoto(db, userId, input.photoUri) : null;
   try {

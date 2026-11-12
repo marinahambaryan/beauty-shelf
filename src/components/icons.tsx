@@ -29,7 +29,9 @@ export type IconName =
   | 'sort'
   | 'sliders'
   | 'jar'
-  | 'repeat';
+  | 'repeat'
+  | 'link'
+  | 'external';
 
 /**
  * Line icons drawn on a 24-unit grid, matching the design canvas. Decorative: the
@@ -140,6 +142,13 @@ export function Icon({
           <Circle {...stroke} cx={9} cy={12} r={2} />
           <Circle {...stroke} cx={17} cy={18} r={2} />
         </>
+      ) : name === 'link' ? (
+        <>
+          <Path {...stroke} d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+          <Path {...stroke} d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+        </>
+      ) : name === 'external' ? (
+        <Path {...stroke} d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
       ) : name === 'repeat' ? (
         <Path {...stroke} d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4" />
       ) : name === 'jar' ? (

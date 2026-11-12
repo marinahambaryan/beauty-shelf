@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icons';
@@ -386,6 +386,17 @@ function Editor({
               onClear={() => set('repurchaseIntent', null)}
               accessibilityLabel="Would you buy it again?"
             />
+            {entry.sourceUrl ? (
+              <Pressable
+                onPress={() => Linking.openURL(entry.sourceUrl!).catch(() => undefined)}
+                accessibilityRole="link"
+                accessibilityLabel={`Open the shop, ${hostOf(entry.sourceUrl)}`}
+                style={({ pressed }) => [styles.shopLink, pressed && styles.pressed]}
+              >
+                <Icon name="external" size={16} />
+                <Text style={styles.shopLinkLabel}>{`Open the shop · ${hostOf(entry.sourceUrl)}`}</Text>
+              </Pressable>
+            ) : null}
           </View>
 
           {/* Catalogue products are rated for everyone below; ones added manually keep a private rating. */}
@@ -436,7 +447,18 @@ function Editor({
 const SOFT = '#626262';
 const LINE = '#E5E5E3';
 
+/** "glowmart.com" from the saved link. */
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return 'the shop';
+  }
+};
+
 const styles = StyleSheet.create({
+  shopLink: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44 },
+  shopLinkLabel: { fontFamily: fonts.regular, fontSize: 14, color: colors.ink, textDecorationLine: 'underline' },
   root: { flex: 1, backgroundColor: colors.ground },
   flex: { flex: 1 },
   content: { gap: space.xl },

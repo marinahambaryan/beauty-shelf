@@ -1,0 +1,173 @@
+// The page reader that runs in the product-from-link server function, tested on made-up pages.
+import {
+  decodeEntities,
+  fromShopifyJson,
+  guessCategory,
+  isPrivateAddress,
+  mergeProducts,
+  missingOf,
+  normaliseLink,
+  parseProductPage,
+  shopifyJsonUrl,
+  tidyName,
+} from '../../../supabase/functions/_shared/product-page';
+
+const ld = (data: unknown) => `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
+
+describe('parseProductPage', () => {
+  it('reads schema.org Product data', () => {
+    const html = `<html><head><title>Selin Dew Drops Toner | Glowmart</title>${ld({
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: 'Dew Drops Toner',
+      brand: { '@type': 'Brand', name: 'Selin' },
+      image: ['/img/dew.jpg'],
+      gtin13: '0123456789012',
+      size: '150 ml',
+      description: 'A watery toner.',
+    })}</head></html>`;
+    expect(parseProductPage(html, 'https://www.glowmart.example/p/dew-drops')).toEqual({
+      brand: 'Selin',
+      name: 'Dew Drops Toner',
+      variant: '150 ml',
+      variants: [],
+      category: 'skincare',
+      imageUrl: 'https://www.glowmart.example/img/dew.jpg',
+      barcode: '0123456789012',
+      site: 'glowmart.example',
+    });
+  });
+
+  it('finds the product inside @graph and picks the variant in the link', () => {
+    const html = ld({
+      '@context': 'https://schema.org',
+      '@graph': [
+        { '@type': 'WebSite', name: 'Glowmart' },
+        {
+          '@type': 'ProductGroup',
+          name: 'Velvet Lip',
+          brand: 'Haro',
+          image: { url: 'https://cdn.example/lip.jpg' },
+          hasVariant: [
+            { '@type': 'Product', name: 'Velvet Lip - 03 Rosewood', color: '03 Rosewood', gtin12: '012345678905', url: 'https://haro.example/products/velvet-lip?variant=11' },
+            { '@type': 'Product', name: 'Velvet Lip - 05 Cinema', color: '05 Cinema', gtin12: '012345678912', url: 'https://haro.example/products/velvet-lip?variant=12' },
+          ],
+        },
+      ],
+    });
+    const p = parseProductPage(html, 'https://haro.example/products/velvet-lip?variant=12');
+    expect(p).toMatchObject({ brand: 'Haro', name: 'Velvet Lip', variant: '05 Cinema', barcode: '012345678912', category: 'makeup' });
+    expect(p.variants).toEqual(['03 Rosewood', '05 Cinema']);
+  });
+
+  it('falls back to share-preview tags and tidies the title', () => {
+    const html = `<head>
+      <meta property="og:title" content="Selin Dew Drops Toner &amp; Mist | Glowmart">
+      <meta property="og:image" content="//cdn.glowmart.example/dew.jpg">
+      <meta property="product:brand" content="Selin">
+    </head>`;
+    expect(parseProductPage(html, 'https://glowmart.example/p/1')).toMatchObject({
+      brand: 'Selin',
+      name: 'Dew Drops Toner & Mist',
+      imageUrl: 'https://cdn.glowmart.example/dew.jpg',
+      category: 'skincare',
+    });
+  });
+
+  it('copes with a page that says almost nothing', () => {
+    const p = parseProductPage('<title>Item 4471</title>', 'https://shop.example/x');
+    expect(p).toMatchObject({ brand: null, name: 'Item 4471', imageUrl: null, category: null });
+    expect(missingOf(p)).toEqual(['brand', 'photo']);
+  });
+
+  it('ignores broken JSON-LD', () => {
+    const html = `<script type="application/ld+json">{ not json</script><meta property="og:title" content="Rose Balm">`;
+    expect(parseProductPage(html, 'https://a.example/b').name).toBe('Rose Balm');
+  });
+});
+
+describe('Shopify product JSON', () => {
+  const data = {
+    title: 'Cloud Cream',
+    vendor: 'Haro',
+    type: 'Moisturiser',
+    featured_image: '//cdn.shopify.example/cloud.jpg',
+    variants: [
+      { id: 1, title: '50 ml', barcode: '1234567890128' },
+      { id: 2, title: '100 ml', barcode: '1234567890135' },
+    ],
+  };
+  it('reads vendor, variants and the variant in the link', () => {
+    expect(fromShopifyJson(data, 'https://haro.example/products/cloud-cream?variant=2')).toMatchObject({
+      brand: 'Haro',
+      name: 'Cloud Cream',
+      variant: '100 ml',
+      variants: ['50 ml', '100 ml'],
+      barcode: '1234567890135',
+      imageUrl: 'https://cdn.shopify.example/cloud.jpg',
+      category: 'skincare',
+    });
+  });
+  it('treats "Default Title" as no variant', () => {
+    const one = fromShopifyJson({ title: 'Rose Balm', vendor: 'Fenwick', variants: [{ id: 9, title: 'Default Title' }] }, 'https://f.example/products/rose-balm');
+    expect(one).toMatchObject({ variant: null, variants: [] });
+  });
+  it('knows where the JSON lives', () => {
+    expect(shopifyJsonUrl('https://haro.example/products/cloud-cream?variant=2#x')).toBe('https://haro.example/products/cloud-cream.js');
+    expect(shopifyJsonUrl('https://haro.example/collections/all')).toBeNull();
+  });
+  it('fills gaps from the page', () => {
+    const a = fromShopifyJson({ title: 'Mist', vendor: 'Selin', variants: [] }, 'https://s.example/products/mist')!;
+    const merged = mergeProducts(a, { ...a, brand: 'X', imageUrl: 'https://s.example/m.jpg', variants: [] });
+    expect(merged).toMatchObject({ brand: 'Selin', imageUrl: 'https://s.example/m.jpg' });
+  });
+});
+
+describe('helpers', () => {
+  it('decodes entities', () => {
+    expect(decodeEntities('Kiehl&#39;s &amp; Co &#x2014; &quot;x&quot;')).toBe('Kiehl\'s & Co — "x"');
+  });
+  it('tidies names', () => {
+    expect(tidyName('Selin Dew Drops Toner - Glowmart', 'Selin', 'glowmart.com')).toBe('Dew Drops Toner');
+    expect(tidyName('Lip - Night Edition', null, 'glowmart.com')).toBe('Lip - Night Edition');
+  });
+  it('guesses categories', () => {
+    expect(guessCategory('Black Saffron Eau de Parfum')).toBe('fragrance');
+    expect(guessCategory('Curl Defining Shampoo')).toBe('haircare');
+    expect(guessCategory('Soft Pinch Liquid Blush')).toBe('makeup');
+    expect(guessCategory('Resurrection Hand Balm')).toBe('body');
+    expect(guessCategory('Something')).toBeNull();
+  });
+});
+
+describe('which links may be read', () => {
+  it('accepts web pages, adding https:// when it is missing', () => {
+    expect(normaliseLink('  glowmart.com/p/1 ')?.toString()).toBe('https://glowmart.com/p/1');
+    expect(normaliseLink('Look: https://glowmart.com/p/1#reviews')?.toString()).toBe('https://glowmart.com/p/1');
+  });
+  it('refuses anything that is not a public web page', () => {
+    for (const bad of [
+      'javascript:alert(1)',
+      'file:///etc/passwd',
+      'http://localhost/x',
+      'http://127.0.0.1/x',
+      'http://10.0.0.5/x',
+      'http://169.254.169.254/latest',
+      'http://[::1]/x',
+      'https://user:pw@shop.example/x',
+      'https://shop.example:8443/x',
+      'http://printer.local/',
+      'not a link',
+    ]) {
+      expect(normaliseLink(bad)).toBeNull();
+    }
+  });
+  it('knows private addresses', () => {
+    expect(isPrivateAddress('192.168.1.2')).toBe(true);
+    expect(isPrivateAddress('100.64.0.1')).toBe(true);
+    expect(isPrivateAddress('::ffff:10.0.0.1')).toBe(true);
+    expect(isPrivateAddress('fd00::1')).toBe(true);
+    expect(isPrivateAddress('93.184.216.34')).toBe(false);
+    expect(isPrivateAddress('2606:4700::1')).toBe(false);
+  });
+});

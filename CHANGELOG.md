@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Add from a link**: when Search finds nothing, Paste a link from any shop or brand site. Beauty Shelf reads the page and opens the form filled in (brand, name, shade or size, category, the shop's photo), or offers the catalogue product if it's already there. The link is saved, so the product page can open the shop. The shop's photo stays private and is never sent to the catalogue. Needs the new `product-from-link` server function deployed. (D34)
 - **Empty states show the empty shelf**: dashed outlines on the ledge and a handwritten note, then a short title, a line and a small Find products button. Home with products in Have but no routine shows a peek at them and Choose from Have. Each Profile tab has its own message; Used up has no button. The count boxes are gone from Home. (D33)
 - **Home: Routine · Diary tabs.** Home's title is now two tabs. Routine is your shelf, what needs you and the counts; Diary is everything you did, newest first, grouped by Today, Yesterday, This week and Earlier. The tab bar shows the current tab in a black circle, and Home's icon is a shelf. (D32)
 - Statuses read **Want, Have, Used up** everywhere (labels only; the database keeps `wishlist / owned / finished`). They are listed in life order: want it, have it, used it up.

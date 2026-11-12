@@ -72,6 +72,7 @@ const entry = (over: Partial<LibraryEntry> = {}): LibraryEntry => ({
   imageUrl: null,
   photoPath: null,
   imagePath: null,
+  sourceUrl: null,
   ownershipStatus: 'owned',
   usageStatus: null,
   rating: null,

@@ -57,7 +57,7 @@ export function useAddManually() {
   const userId = useUserId();
   const refresh = useRefreshLibrary();
   return useMutation({
-    mutationFn: (input: PersonalProductInput & { photoUri: string | null }) =>
+    mutationFn: (input: PersonalProductInput & { photoUri: string | null; sourceUrl?: string | null; imageFromShop?: boolean }) =>
       addManually(requireSupabase(), userId, input),
     onSuccess: () => refresh(),
   });

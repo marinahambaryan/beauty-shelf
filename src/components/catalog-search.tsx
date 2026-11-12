@@ -17,7 +17,7 @@ import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 import { Icon } from './icons';
 import { Bottle } from './shelf';
-import { AppText, Button, Chips, EmptyState, ErrorState, LoadingState, Notice, Screen, TextAction, TopBar } from './ui';
+import { AppText, Chips, ErrorState, LoadingState, Notice, Screen, TextAction, TopBar } from './ui';
 
 /** The categories Search lets you browse, with what each holds. */
 const BROWSE: readonly { category: ProductCategory; hint: string }[] = [
@@ -75,6 +75,7 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
   }, [results, settled]);
 
   const addManually = () => router.push({ pathname: '/add/manual', params: query.trim() ? { name: query.trim() } : {} });
+  const addFromLink = () => router.push('/add/link');
   const quickAdd = useAddVariant();
   // + adds a single-shade product straight away to Have; with shades or sizes, pick one first.
   const add = (r: CatalogSearchResult) => {
@@ -200,11 +201,13 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
             ) : search.isError ? (
               <ErrorState message={toAppError(search.error).message} onRetry={() => search.refetch()} />
             ) : results.length === 0 ? (
-              <EmptyState
-                title={settled ? `No matches for “${settled}”` : `Nothing in ${category ? categoryLabel[category] : 'the catalogue'} yet`}
-                body="The catalogue is small for now. Anything you add yourself stays private to you."
-                action={<Button label="Add it yourself" variant="secondary" onPress={addManually} />}
-              />
+              <View style={styles.noResults}>
+                <Text style={styles.noResultsTitle} accessibilityRole="header">
+                  {settled ? `No results for “${settled}”` : `Nothing in ${category ? categoryLabel[category] : 'the catalogue'} yet`}
+                </Text>
+                <Text style={styles.noResultsBody}>It’s not in Beauty Shelf yet. Add it from a shop’s page, or yourself.</Text>
+                <AddElsewhere onLink={addFromLink} onManual={addManually} />
+              </View>
             ) : (
               <>
                 {brands.length ? (
@@ -248,7 +251,10 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
                     />
                   ))}
                 </View>
-                <TextAction label="Can’t find it? Add it yourself" onPress={addManually} />
+                <View style={styles.cantFind}>
+                  <Text style={styles.kicker}>CAN’T FIND IT?</Text>
+                  <AddElsewhere onLink={addFromLink} onManual={addManually} />
+                </View>
               </>
             )}
           </>
@@ -394,7 +400,46 @@ function TopRatedRow({ product, existing, onPress }: { product: TopRated; existi
   );
 }
 
+/** The two ways to add something the catalogue doesn't have: a shop link, or by hand. */
+function AddElsewhere({ onLink, onManual }: { onLink: () => void; onManual: () => void }) {
+  const rows = [
+    { icon: 'link' as const, title: 'Paste a link', sub: 'From any shop or brand site. We fill in the details.', onPress: onLink },
+    { icon: 'camera' as const, title: 'Add it yourself', sub: 'Take a photo and type the name.', onPress: onManual },
+  ];
+  return (
+    <View style={styles.elsewhere}>
+      {rows.map((r) => (
+        <Pressable
+          key={r.title}
+          onPress={r.onPress}
+          accessibilityRole="button"
+          accessibilityLabel={`${r.title}. ${r.sub}`}
+          style={({ pressed }) => [styles.elsewhereRow, pressed && styles.pressed]}
+        >
+          <View style={styles.elsewhereIcon}>
+            <Icon name={r.icon} size={18} />
+          </View>
+          <View style={styles.flex}>
+            <Text style={styles.elsewhereTitle}>{r.title}</Text>
+            <Text style={styles.elsewhereSub}>{r.sub}</Text>
+          </View>
+          <Icon name="chevronRight" size={16} />
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  noResults: { gap: 6, paddingTop: space.sm },
+  noResultsTitle: { fontFamily: fonts.semibold, fontSize: 20, lineHeight: 26, color: colors.ink },
+  noResultsBody: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: '#626262', marginBottom: space.md },
+  cantFind: { gap: space.sm, marginTop: space.md },
+  elsewhere: { borderTopWidth: 1, borderColor: '#EDEDEB' },
+  elsewhereRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: space.md, borderBottomWidth: 1, borderColor: '#EDEDEB', paddingVertical: space.sm },
+  elsewhereIcon: { width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
+  elsewhereTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ink },
+  elsewhereSub: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: '#626262' },
   root: { flex: 1, backgroundColor: colors.ground },
   flex: { flex: 1 },
   pressed: { opacity: 0.55 },

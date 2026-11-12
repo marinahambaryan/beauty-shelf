@@ -147,3 +147,14 @@ Home knows two cases. With nothing in Have: "Nothing on your shelf yet" and Find
 
 The Want · Have · Used up count boxes leave Home; Profile's tabs show the same counts.
 
+## D34 · Add a product from a shop link
+*12 Nov 2026*
+
+When Search finds nothing (and under every result list), people can **Paste a link** from any shop or brand site, or **Add it yourself**. The link is read by the `product-from-link` Edge Function, never by the app: shops block apps, and the server can be locked down. It reads, best first, the schema.org Product data shops publish for search engines, Shopify's product JSON (every variant and barcode), then the share-preview tags and the page title. The reader is plain code in `supabase/functions/_shared/product-page.ts`, tested in the app's Jest suite on made-up pages.
+
+Safety: signed-in callers only; 30 lookups an hour per person (`claim_link_lookup`); only http(s) on ports 80/443, no user:password, no local names; every host is resolved and refused if any address is private, loopback, link-local or similar, on every redirect (followed by hand, at most 4); an 8-second time limit and 3 MB size limit. The page is read and dropped, never stored.
+
+Three outcomes: a product already in the catalogue (same barcode, or same brand and name) is offered first, so ratings stay together; otherwise the manual form opens filled in (brand, name, the shade or size in the link with the page's other options as chips, a guessed category, the shop's photo); missing parts are pointed out. Blocked or unreadable pages offer Add it yourself with the link kept.
+
+The link is saved on the personal product (`source_url`), so the product page offers "Open the shop". The shop's photo is the shop's: it stays private to the person like any photo, is marked `image_from_shop`, and `submit_personal_product` leaves it out of catalogue submissions; replacing the photo clears the mark. No clipboard button for now: it needs a new native module, and the field's own Paste works.
+
