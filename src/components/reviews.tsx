@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
+import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useMyReview, useRatingSummary, useReviews } from '@/data/queries';
 import type { PublicReview } from '@/data/reviews';
 import { whenLabel } from '@/domain/events';
-import { colors, fonts, radius, space } from '@/theme/tokens';
+import { colors, fonts, space } from '@/theme/tokens';
 import { Icon } from './icons';
-import { AppText, Button, Section, TextAction } from './ui';
+import { AppText, Button, TextAction } from './ui';
 
 /** Five small stars, filled up to the rating; read as one value. */
 export function Stars({ value, size = 14 }: { value: number; size?: number }) {
@@ -20,12 +21,13 @@ export function Stars({ value, size = 14 }: { value: number; size?: number }) {
 }
 
 /** "★ 4.3 (128)" beside a product's name; nothing until someone has rated it. */
-export function RatingLine({ productId }: { productId: string | null }) {
+export function RatingLine({ productId, separator = false }: { productId: string | null; separator?: boolean }) {
   const summary = useRatingSummary(productId);
   const s = summary.data;
   if (!s || !s.ratings || s.average === null) return null;
   return (
     <View style={styles.line} accessible accessibilityLabel={`Rated ${s.average} out of 5 by ${s.ratings} ${s.ratings === 1 ? 'person' : 'people'}`}>
+      {separator ? <Text style={styles.lineCount}>·</Text> : null}
       <Icon name="star" size={14} filled />
       <Text style={styles.lineValue}>{s.average.toFixed(1)}</Text>
       <Text style={styles.lineCount}>{`(${s.ratings})`}</Text>
@@ -58,8 +60,8 @@ export function YourReview({
   const open = () => router.push(reviewHref(productId, productName, entryId, review?.rating ?? privateRating));
 
   return (
-    <Section
-      label="Your rating"
+    <Block
+      title="Your rating"
       right={
         <View style={styles.publicTag}>
           <Icon name="globe" size={14} strokeWidth={2} />
@@ -94,7 +96,22 @@ export function YourReview({
           )}
         </View>
       )}
-    </Section>
+    </Block>
+  );
+}
+
+/** A section as the product page draws it: an 18 pt title, something on the right, then the content. */
+function Block({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
+  return (
+    <View style={styles.block}>
+      <View style={styles.blockHead}>
+        <Text style={styles.blockTitle} accessibilityRole="header">
+          {title}
+        </Text>
+        {right}
+      </View>
+      {children}
+    </View>
   );
 }
 
@@ -125,7 +142,7 @@ export function FromEveryone({ productId, productName }: { productId: string; pr
   if (summary.isPending || !s) return null;
 
   return (
-    <Section label="From everyone">
+    <Block title="From everyone">
       {!s.ratings || s.average === null ? (
         <AppText variant="bodySoft">No ratings yet — be the first.</AppText>
       ) : (
@@ -165,7 +182,7 @@ export function FromEveryone({ productId, productName }: { productId: string; pr
           ) : null}
         </>
       )}
-    </Section>
+    </Block>
   );
 }
 
@@ -176,11 +193,14 @@ const styles = StyleSheet.create({
   lineValue: { fontFamily: fonts.semibold, fontSize: 14, color: colors.ink },
   lineCount: { fontFamily: fonts.regular, fontSize: 14, color: colors.inkSoft },
   publicTag: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  publicLabel: { fontFamily: fonts.regular, fontSize: 12, color: colors.inkSoft },
-  mine: { gap: space.sm, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.tile },
+  publicLabel: { fontFamily: fonts.regular, fontSize: 12, color: '#626262' },
+  block: { gap: space.md },
+  blockHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.md },
+  blockTitle: { fontFamily: fonts.semibold, fontSize: 18, lineHeight: 24, color: colors.ink },
+  mine: { gap: space.sm, padding: space.lg, borderRadius: 16, backgroundColor: '#F6F6F4' },
   mineHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   prompt: { gap: space.md },
-  summary: { flexDirection: 'row', gap: space.xl, alignItems: 'center', padding: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.rule },
+  summary: { flexDirection: 'row', gap: space.xl, alignItems: 'center', padding: 18, borderRadius: 18, borderWidth: 1, borderColor: '#E5E5E3' },
   average: { width: 96, gap: 4 },
   averageValue: { fontFamily: fonts.semibold, fontSize: 40, lineHeight: 44, letterSpacing: -1, color: colors.ink },
   bars: { flex: 1, gap: 5 },

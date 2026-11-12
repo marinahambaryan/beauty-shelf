@@ -546,7 +546,7 @@ export function Segmented<T extends string>({
             accessibilityLabel={o.label}
             style={({ pressed }) => [styles.segment, selected && styles.chipSelected, pressed && styles.pressed]}
           >
-            <Text style={[styles.chipLabel, selected && styles.chipLabelSelected]} numberOfLines={1}>
+            <Text style={[styles.segmentLabel, selected && styles.segmentLabelSelected]} numberOfLines={1}>
               {o.label}
             </Text>
           </Pressable>
@@ -696,7 +696,9 @@ const styles = StyleSheet.create({
   chipSelected: { backgroundColor: colors.ink },
   chipLabel: { fontFamily: fonts.semibold, fontSize: 14, color: colors.ink },
   chipLabelSelected: { color: colors.ground },
-  segmented: { flexDirection: 'row', padding: 4, borderRadius: 26, borderWidth: 1, borderColor: colors.chip },
+  segmented: { flexDirection: 'row', padding: 4, borderRadius: 26, borderWidth: 1, borderColor: '#E5E5E3' },
+  segmentLabel: { fontFamily: fonts.regular, fontSize: 15, color: colors.ink },
+  segmentLabelSelected: { fontFamily: fonts.semibold, color: colors.ground },
   segment: { flex: 1, minHeight: touchTarget, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   underlineTabs: { flexDirection: 'row', justifyContent: 'center', gap: space.xxl },
   underlineTab: { minHeight: touchTarget, justifyContent: 'center', borderBottomWidth: 3, borderColor: 'transparent' },
