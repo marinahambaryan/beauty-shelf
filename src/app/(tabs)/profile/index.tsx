@@ -15,7 +15,7 @@ import { listLine, moveId, PROFILE_SORTS, profileSortHint, profileSortLabel, she
 import { useAuth } from '@/lib/auth';
 import { toAppError } from '@/lib/errors';
 import { setProfileSort, setProfileView, useProfilePrefs, type ProfileView } from '@/lib/profile-prefs';
-import { colors, fonts, radius, space } from '@/theme/tokens';
+import { colors, fonts, space } from '@/theme/tokens';
 
 const ROW_HEIGHT = 72;
 /** Profile reads like the wireframe: Used · Have · Want. */
@@ -23,6 +23,7 @@ const TAB_ORDER: readonly OwnershipStatus[] = ['finished', 'owned', 'wishlist'];
 /** The wireframe's greys for this section. */
 const SOFT = '#626262';
 const LINE = '#E5E5E3';
+const MENU_ON = '#F1F1EF';
 const isStatus = (v: unknown): v is OwnershipStatus => typeof v === 'string' && (OWNERSHIP_STATUSES as readonly string[]).includes(v);
 
 const EMPTY: Record<OwnershipStatus, { title: string; body: string }> = {
@@ -138,6 +139,7 @@ export default function ProfileScreen() {
       </View>
 
       {data.length ? (
+        <View style={styles.toolbarWrap}>
         <View style={styles.toolbar}>
           <View style={styles.toolbarLeft}>
             <Pressable
@@ -159,31 +161,35 @@ export default function ProfileScreen() {
             <ViewButton view="shelf" icon="shelf" label="Shelf view" current={prefs.view} />
           </View>
         </View>
-      ) : null}
-
-      {sortOpen ? (
-        <View style={styles.menu} accessibilityRole="menu" accessibilityLabel="Sort">
-          {PROFILE_SORTS.map((s) => {
-            const on = s === sort;
-            return (
-              <Pressable
-                key={s}
-                onPress={() => {
-                  setProfileSort(status, s);
-                  setSortOpen(false);
-                }}
-                accessibilityRole="menuitem"
-                accessibilityState={{ checked: on }}
-                style={({ pressed }) => [styles.menuItem, on && styles.menuItemOn, pressed && styles.pressed]}
-              >
-                <View style={styles.flex}>
-                  <Text style={styles.menuLabel}>{profileSortLabel[s]}</Text>
-                  {profileSortHint[s] ? <Text style={styles.menuHint}>{profileSortHint[s]}</Text> : null}
-                </View>
-                {on ? <Icon name="check" size={16} strokeWidth={2.4} /> : null}
-              </Pressable>
-            );
-          })}
+        {sortOpen ? (
+          <>
+            {/* A tap anywhere outside the menu closes it. */}
+            <Pressable onPress={() => setSortOpen(false)} accessible={false} style={styles.dismiss} />
+            <View style={styles.menu} accessibilityRole="menu" accessibilityLabel="Sort">
+              {PROFILE_SORTS.map((s) => {
+                const on = s === sort;
+                return (
+                  <Pressable
+                    key={s}
+                    onPress={() => {
+                      setProfileSort(status, s);
+                      setSortOpen(false);
+                    }}
+                    accessibilityRole="menuitem"
+                    accessibilityState={{ checked: on }}
+                    style={({ pressed }) => [styles.menuItem, on && styles.menuItemOn, pressed && styles.pressed]}
+                  >
+                    <View style={styles.flex}>
+                      <Text style={styles.menuLabel}>{profileSortLabel[s]}</Text>
+                      {profileSortHint[s] ? <Text style={styles.menuHint}>{profileSortHint[s]}</Text> : null}
+                    </View>
+                    {on ? <Icon name="check" size={16} strokeWidth={2.2} /> : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          </>
+        ) : null}
         </View>
       ) : null}
 
@@ -294,34 +300,42 @@ const styles = StyleSheet.create({
   tabCount: { fontFamily: fonts.regular, fontSize: 12, color: SOFT },
   tabCountOn: { fontFamily: fonts.medium, color: colors.ink },
   // Toolbar: sort and Arrange at the left, the list / shelf switch at the right.
+  // The sort menu floats over the content below, so the toolbar sits above it.
+  toolbarWrap: { zIndex: 10, marginTop: -6 },
   toolbar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: space.sm,
-    marginTop: -6,
     marginLeft: -space.sm,
     marginRight: -space.xs,
   },
   toolbarLeft: { flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1 },
-  sortButton: { height: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.sm, borderRadius: 22 },
-  sortButtonOpen: { backgroundColor: colors.tile },
+  sortButton: { height: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.sm, borderRadius: 999 },
+  sortButtonOpen: { backgroundColor: MENU_ON, paddingHorizontal: 10 },
   sortLabel: { fontFamily: fonts.medium, fontSize: 14, color: colors.ink },
   flip: { transform: [{ rotate: '180deg' }] },
   viewToggle: { flexDirection: 'row', gap: 2, padding: 3, borderRadius: 999, borderWidth: 1, borderColor: LINE },
   viewButton: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   viewButtonOn: { backgroundColor: colors.ink },
+  // Sort menu: a 250 pt card just under the sort button, over whatever is below.
+  dismiss: { position: 'absolute', top: -2000, left: -100, right: -100, height: 6000 },
   menu: {
-    marginTop: -space.sm,
+    position: 'absolute',
+    top: 48,
+    left: 0,
+    width: 250,
     padding: 6,
-    borderRadius: radius.lg,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E2E2DF',
     backgroundColor: colors.ground,
-    boxShadow: '0 10px 30px rgba(0, 0, 0, 0.14), 0 1px 3px rgba(0, 0, 0, 0.08)',
+    boxShadow: '0 16px 40px rgba(0, 0, 0, 0.16)',
   },
-  menuItem: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, borderRadius: 10 },
-  menuItemOn: { backgroundColor: colors.tile },
-  menuLabel: { fontFamily: fonts.medium, fontSize: 15, color: colors.ink },
-  menuHint: { fontFamily: fonts.regular, fontSize: 12, color: colors.inkSoft },
+  menuItem: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md, borderRadius: 10 },
+  menuItemOn: { backgroundColor: MENU_ON },
+  menuLabel: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 19, color: colors.ink },
+  menuHint: { fontFamily: fonts.regular, fontSize: 11, lineHeight: 14, color: SOFT },
   row: { minHeight: ROW_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: space.md, borderBottomWidth: 1, borderColor: colors.rule },
   thumb: { width: 48, height: 48, borderRadius: 10, backgroundColor: colors.tile, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   brand: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colors.inkSoft },

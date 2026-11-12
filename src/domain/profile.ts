@@ -12,7 +12,7 @@ export const profileSortLabel: Record<ProfileSort, string> = {
   rating: 'My rating',
 };
 export const profileSortHint: Partial<Record<ProfileSort, string>> = {
-  custom: 'Your own order',
+  custom: 'Your drag-and-drop order',
   expiring: 'Opened products first',
 };
 
