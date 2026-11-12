@@ -133,14 +133,14 @@ isOneToOne: false
                   ]
                 },"library_items": {
                   Row: {
-                    "catalog_variant_id": string | null,"created_at": string,"finished_at": string | null,"id": string,"lasts_months": number | null,"notes": string | null,"opened_on": string | null,"ownership_status": Database["public"]['Enums']["ownership_status"],"personal_product_id": string | null,"photo_path": string | null,"rating": number | null,"repurchase_intent": Database["public"]['Enums']["repurchase_intent"] | null,"updated_at": string,"usage_status": Database["public"]['Enums']["usage_status"] | null,"user_id": string,"version": number
+                    "catalog_variant_id": string | null,"created_at": string,"finished_at": string | null,"id": string,"lasts_months": number | null,"notes": string | null,"opened_on": string | null,"ownership_status": Database["public"]['Enums']["ownership_status"],"personal_product_id": string | null,"photo_path": string | null,"position": number | null,"rating": number | null,"repurchase_intent": Database["public"]['Enums']["repurchase_intent"] | null,"updated_at": string,"usage_status": Database["public"]['Enums']["usage_status"] | null,"user_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "catalog_variant_id"?: string | null,"created_at"?: string,"finished_at"?: string | null,"id"?: string,"lasts_months"?: number | null,"notes"?: string | null,"opened_on"?: string | null,"ownership_status": Database["public"]['Enums']["ownership_status"],"personal_product_id"?: string | null,"photo_path"?: string | null,"rating"?: number | null,"repurchase_intent"?: Database["public"]['Enums']["repurchase_intent"] | null,"updated_at"?: string,"usage_status"?: Database["public"]['Enums']["usage_status"] | null,"user_id"?: string,"version"?: number
+                    "catalog_variant_id"?: string | null,"created_at"?: string,"finished_at"?: string | null,"id"?: string,"lasts_months"?: number | null,"notes"?: string | null,"opened_on"?: string | null,"ownership_status": Database["public"]['Enums']["ownership_status"],"personal_product_id"?: string | null,"photo_path"?: string | null,"position"?: number | null,"rating"?: number | null,"repurchase_intent"?: Database["public"]['Enums']["repurchase_intent"] | null,"updated_at"?: string,"usage_status"?: Database["public"]['Enums']["usage_status"] | null,"user_id"?: string,"version"?: number
                   }
                   Update: {
-                    "catalog_variant_id"?: string | null,"created_at"?: string,"finished_at"?: string | null,"id"?: string,"lasts_months"?: number | null,"notes"?: string | null,"opened_on"?: string | null,"ownership_status"?: Database["public"]['Enums']["ownership_status"],"personal_product_id"?: string | null,"photo_path"?: string | null,"rating"?: number | null,"repurchase_intent"?: Database["public"]['Enums']["repurchase_intent"] | null,"updated_at"?: string,"usage_status"?: Database["public"]['Enums']["usage_status"] | null,"user_id"?: string,"version"?: number
+                    "catalog_variant_id"?: string | null,"created_at"?: string,"finished_at"?: string | null,"id"?: string,"lasts_months"?: number | null,"notes"?: string | null,"opened_on"?: string | null,"ownership_status"?: Database["public"]['Enums']["ownership_status"],"personal_product_id"?: string | null,"photo_path"?: string | null,"position"?: number | null,"rating"?: number | null,"repurchase_intent"?: Database["public"]['Enums']["repurchase_intent"] | null,"updated_at"?: string,"usage_status"?: Database["public"]['Enums']["usage_status"] | null,"user_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -424,6 +424,9 @@ isOneToOne: false
 { Args: { "p_limit"?: number,"p_offset"?: number,"p_product_id": string }; Returns: {
               "author_name": string,"body": string,"created_at": string,"id": string,"is_mine": boolean,"rating": number,"updated_at": string
             }[]
+                           },
+"set_library_order":
+{ Args: { "p_item_ids": (string)[],"p_status": Database["public"]['Enums']["ownership_status"] }; Returns: undefined
                            },
 "top_rated_products":
 { Args: { "p_limit"?: number,"p_min_ratings"?: number }; Returns: {

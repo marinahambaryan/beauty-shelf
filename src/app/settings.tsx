@@ -14,7 +14,7 @@ import { requireSupabase } from '@/lib/supabase';
 import { colors, radius, space } from '@/theme/tokens';
 
 const DELETE_TITLE = 'Delete your account?';
-const DELETE_BODY = 'This permanently deletes your account, library, notes, collections and photos. This can’t be undone.';
+const DELETE_BODY = 'This permanently deletes your account, library, notes, photos and the reviews you shared. This can’t be undone.';
 
 /** Settings: your name and your account. */
 export default function SettingsScreen() {
@@ -72,7 +72,7 @@ export default function SettingsScreen() {
     <Screen bottomInset>
       <TopBar onBack={() => goBack('/profile')} title="Settings" />
 
-      <Section label="Your name" footer="Shown on your profile. Only you can see it.">
+      <Section label="Your name" footer="Shown on your profile and next to ratings and reviews you share.">
         <TextField
           label="Display name"
           placeholder="What should we call you?"
@@ -92,7 +92,7 @@ export default function SettingsScreen() {
         {dirty ? <Button label="Save name" onPress={onSaveName} loading={saveName.isPending} /> : null}
       </Section>
 
-      <Section label="Account" footer="Your library, notes and collections are private. Nothing is shared or published.">
+      <Section label="Account" footer="Your library, statuses, notes and dates are private. Only ratings and reviews you choose to share are public.">
         <View>
           <Row
             title={session?.user.email ?? 'Signed in'}

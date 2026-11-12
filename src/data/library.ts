@@ -36,13 +36,16 @@ export type LibraryEntry = {
   finishedAt: string | null;
   openedOn: string | null;
   lastsMonths: number | null;
+  /** Where it sits in your own order for its tab on Profile; null until you arrange it. */
+  position: number | null;
+  createdAt: string;
   updatedAt: string;
   version: number;
 };
 
 const LIBRARY_SELECT = `
   id, catalog_variant_id, personal_product_id, photo_path, ownership_status, usage_status, rating, notes, repurchase_intent,
-  finished_at, opened_on, lasts_months, updated_at, version,
+  finished_at, opened_on, lasts_months, position, created_at, updated_at, version,
   product_variants(label, image_url, product_id, products(name, category, image_url, brands(name))),
   personal_products(brand_name, name, category, variant_label, image_path)
 ` as const;
@@ -66,6 +69,8 @@ export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
       finishedAt: row.finished_at,
       openedOn: row.opened_on,
       lastsMonths: row.lasts_months,
+      position: row.position,
+      createdAt: row.created_at,
       updatedAt: row.updated_at,
       version: row.version,
     };
@@ -239,4 +244,10 @@ export async function setPhoto(db: Supabase, userId: string, entry: LibraryEntry
     throw error;
   }
   await removePhotos(db, [entry.personalProductId ? entry.imagePath : entry.photoPath]);
+}
+
+/** Saves your own order for one Profile tab, first to last (D27). Not an edit: versions stay. */
+export async function setLibraryOrder(db: Supabase, status: OwnershipStatus, ids: readonly string[]) {
+  const { error } = await db.rpc('set_library_order', { p_status: status, p_item_ids: [...ids] });
+  if (error) throw error;
 }

@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import { RatingInput } from '@/components/rating';
 import { FromEveryone, RatingLine, YourReview } from '@/components/reviews';
@@ -161,8 +161,8 @@ function Editor({
   const hasExperience = Boolean(entry.notes || entry.rating);
   const deleteTitle = `Delete ${entry.name}?`;
   const deleteBody = hasExperience
-    ? 'Your notes and rating will be deleted too. It will also leave your shelf and collections. Items on your shopping list stay.'
-    : 'It will also leave your shelf and collections. Items on your shopping list stay.';
+    ? 'Your notes and rating will be deleted too, and it leaves your shelf. A review you shared stays.'
+    : 'It will also leave your shelf. A review you shared stays.';
   const doDelete = () => remove.mutate(entry, { onSuccess: () => goBack() });
   const askDelete = () => {
     if (process.env.EXPO_OS === 'web') return setConfirmInline(true);
@@ -199,14 +199,6 @@ function Editor({
           </AppText>
           {entry.productId ? <RatingLine productId={entry.productId} /> : null}
         </View>
-        <Pressable
-          onPress={() => router.push({ pathname: '/collection/pick', params: { entry: entry.id } })}
-          accessibilityRole="button"
-          accessibilityLabel="Save to a collection or the shopping list"
-          style={({ pressed }) => [styles.save, pressed && styles.pressed]}
-        >
-          <Text style={styles.saveLabel}>Save</Text>
-        </Pressable>
       </View>
 
       <Section label="Status">
@@ -375,8 +367,6 @@ const styles = StyleSheet.create({
   heroArt: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', margin: space.xl },
   heroBack: { position: 'absolute', top: 12, left: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
-  save: { height: 44, paddingHorizontal: 20, borderRadius: 22, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
-  saveLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ground },
   actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
   actionsLeft: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexShrink: 1 },
   shelfToggle: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexShrink: 1, flexWrap: 'wrap' },

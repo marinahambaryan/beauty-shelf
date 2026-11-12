@@ -8,6 +8,7 @@ import {
   addManually,
   addVariantToLibrary,
   deleteLibraryItem,
+  setLibraryOrder,
   setPhoto,
   updateLibraryItem,
   type LibraryEntry,
@@ -257,5 +258,24 @@ export function useDeleteReview() {
   return useMutation({
     mutationFn: (input: { id: string; productId: string }) => deleteReview(requireSupabase(), input.id),
     onSettled: (_d, _e, input) => queryClient.invalidateQueries({ queryKey: keys.reviews(input.productId) }),
+  });
+}
+
+/**
+ * Saves a tab's custom order. The list updates on screen at once (optimistic) and is
+ * refreshed from the server afterwards, so a failed save puts the old order back.
+ */
+export function useSetLibraryOrder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ status, ids }: { status: OwnershipStatus; ids: string[] }) => setLibraryOrder(requireSupabase(), status, ids),
+    onMutate: async ({ ids }) => {
+      await queryClient.cancelQueries({ queryKey: keys.library });
+      const position = new Map(ids.map((id, i) => [id, i]));
+      queryClient.setQueryData<LibraryEntry[]>(keys.library, (old) =>
+        old?.map((e) => (position.has(e.id) ? { ...e, position: position.get(e.id) ?? null } : e)),
+      );
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.library, exact: true }),
   });
 }

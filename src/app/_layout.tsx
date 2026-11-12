@@ -79,6 +79,7 @@ function RootNavigator() {
         <Stack.Screen name="review/[productId]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="reviews/[productId]" />
         <Stack.Screen name="shelf" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="arrange" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings" />
         <Stack.Screen name="collection/[id]" />
         <Stack.Screen name="collection/new" options={{ presentation: 'modal' }} />

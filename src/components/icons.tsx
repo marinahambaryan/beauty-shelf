@@ -24,7 +24,10 @@ export type IconName =
   | 'up'
   | 'down'
   | 'star'
-  | 'globe';
+  | 'globe'
+  | 'list'
+  | 'sort'
+  | 'sliders';
 
 /**
  * Line icons drawn on a 24-unit grid, matching the design canvas. Decorative: the
@@ -124,6 +127,17 @@ export function Icon({
           fill={filled ? color : 'none'}
           d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"
         />
+      ) : name === 'list' ? (
+        <Path {...stroke} d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01" />
+      ) : name === 'sort' ? (
+        <Path {...stroke} d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4" />
+      ) : name === 'sliders' ? (
+        <>
+          <Path {...stroke} d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" />
+          <Circle {...stroke} cx={15} cy={6} r={2} />
+          <Circle {...stroke} cx={9} cy={12} r={2} />
+          <Circle {...stroke} cx={17} cy={18} r={2} />
+        </>
       ) : name === 'globe' ? (
         <>
           <Circle {...stroke} cx={12} cy={12} r={9} />
