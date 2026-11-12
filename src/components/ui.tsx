@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -7,6 +7,7 @@ import {
   Text,
   TextInput,
   View,
+  type ScrollViewInstance,
   type ScrollViewProps,
   type StyleProp,
   type TextInputProps,
@@ -41,6 +42,7 @@ export function Screen({
   bottomInset = false,
   ...rest
 }: ScrollViewProps & {
+  ref?: Ref<ScrollViewInstance>;
   children: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
   /** Pages pushed over the tabs (no tab bar below) only clear the home indicator. */

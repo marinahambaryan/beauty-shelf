@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { Diary } from '@/components/diary';
 import { DraggableShelf } from '@/components/draggable-shelf';
@@ -53,8 +53,12 @@ export default function HomeScreen() {
   // Edit mode, like an iPhone home screen: the routine jiggles, products drag at a touch and show −.
   const [editing, setEditing] = useState(false);
   const [tab, setTab] = useState<HomeTab>('routine');
+  const scroller = useRef<ScrollViewInstance>(null);
+  // Switching tabs starts each one from the top, so the tabs stay where your finger is.
   const showTab = (next: HomeTab) => {
     setEditing(false);
+    if (next === tab) return;
+    scroller.current?.scrollTo({ y: 0, animated: false });
     setTab(next);
   };
   // Leaving Home ends edit mode, as leaving the home screen does on a phone.
@@ -115,7 +119,7 @@ export default function HomeScreen() {
         : p;
     });
     return { tagged: withTags, below: cards.filter((c) => !(onShelf.get(c.itemId) === c && shown.has(c.itemId))) };
-  }, [cards, products]);
+  }, [cards, products, setSheetId]);
   const taggedCount = tagged.filter((p) => p.tag).length;
   const sheetCard = cards.find((c) => c.id === sheetId) ?? null;
   const ledges = ledgesOf(tagged);
@@ -151,7 +155,7 @@ export default function HomeScreen() {
   };
 
   return (
-    <Screen scrollEnabled={!dragging}>
+    <Screen ref={scroller} scrollEnabled={!dragging}>
       <View style={styles.titleRow}>
         <View style={styles.tabs} accessibilityRole="tablist">
           {(['routine', 'diary'] as const).map((t) => (
@@ -167,19 +171,20 @@ export default function HomeScreen() {
             </Pressable>
           ))}
         </View>
-        {tab === 'diary' ? null : editing ? (
-          <Pressable
-            onPress={() => setEditing(false)}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.done, pressed && styles.pressed]}
-          >
-            <Text style={styles.doneLabel}>Done</Text>
-          </Pressable>
-        ) : data.length ? (
-          <View style={styles.edit}>
+        {/* A fixed slot on the right, so the pencil, Done or nothing never changes the row's height. */}
+        <View style={styles.action}>
+          {tab === 'diary' ? null : editing ? (
+            <Pressable
+              onPress={() => setEditing(false)}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.done, pressed && styles.pressed]}
+            >
+              <Text style={styles.doneLabel}>Done</Text>
+            </Pressable>
+          ) : data.length ? (
             <IconButton icon="edit" onPress={editShelf} accessibilityLabel="Edit routine" />
-          </View>
-        ) : null}
+          ) : null}
+        </View>
       </View>
       {tab === 'diary' ? (
         <Text style={styles.subtitle}>Everything you did, newest first</Text>
@@ -268,14 +273,14 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  titleRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md, minHeight: 44 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md, height: 52 },
+  action: { height: 52, justifyContent: 'center' },
   tabs: { flexDirection: 'row', alignItems: 'flex-end', gap: 24 },
   tab: { paddingBottom: space.sm, borderBottomWidth: 3, borderColor: 'transparent' },
   tabOn: { borderColor: colors.ink },
   tabLabel: { fontFamily: fonts.extrabold, fontSize: 28, lineHeight: 32, letterSpacing: -0.8, color: '#9A9A97' },
   tabLabelOn: { color: colors.ink },
-  edit: { marginBottom: 6 },
-  done: { height: 40, paddingHorizontal: space.lg, borderRadius: 20, backgroundColor: colors.ink, justifyContent: 'center', marginBottom: 8 },
+  done: { height: 40, paddingHorizontal: space.lg, borderRadius: 20, backgroundColor: colors.ink, justifyContent: 'center' },
   doneLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ground },
   editHint: { fontFamily: fonts.regular, fontSize: 13, color: '#626262', marginTop: -space.sm },
   subtitle: { fontFamily: fonts.regular, fontSize: 14, color: '#626262', marginTop: -space.md },
