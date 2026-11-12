@@ -138,3 +138,12 @@ Home had the routine shelf and your activity log on one long page, so the log go
 
 The tab bar keeps its white pill, but the current tab now sits in a black circle with a white icon (it was only a thicker line), and Home is drawn as a shelf instead of a house.
 
+## D33 · Empty states show the empty shelf
+*12 Nov 2026*
+
+Empty screens used to describe the shelf ("They'll stand here on the glass") with a large title and a full-width button. Now they show it: dashed outlines where products will stand on the grey ledge, and a handwritten note with an arrow. Underneath, one quiet style everywhere: a 20 pt title, 15 pt grey text and a pill button that fits its label, worded "Find products" wherever the action is the same.
+
+Home knows two cases. With nothing in Have: "Nothing on your shelf yet" and Find products. With products in Have but no routine: a peek at up to five of them, "Pick what you use every day" and Choose from Have. Home no longer fills an unarranged shelf with products in use (the old fallback), so what's on the shelf is always your choice. Profile has a message and a small empty shelf per tab; Used up has no button, and the sort and view controls hide while a tab is empty. Example products were considered and left out: on a private shelf they blur what is yours.
+
+The Want · Have · Used up count boxes leave Home; Profile's tabs show the same counts.
+

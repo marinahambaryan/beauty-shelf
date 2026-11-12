@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Empty states show the empty shelf**: dashed outlines on the ledge and a handwritten note, then a short title, a line and a small Find products button. Home with products in Have but no routine shows a peek at them and Choose from Have. Each Profile tab has its own message; Used up has no button. The count boxes are gone from Home. (D33)
 - **Home: Routine · Diary tabs.** Home's title is now two tabs. Routine is your shelf, what needs you and the counts; Diary is everything you did, newest first, grouped by Today, Yesterday, This week and Earlier. The tab bar shows the current tab in a black circle, and Home's icon is a shelf. (D32)
 - Statuses read **Want, Have, Used up** everywhere (labels only; the database keeps `wishlist / owned / finished`). They are listed in life order: want it, have it, used it up.
 - Profile shows three tabs, Want · Have · Used up, opening on Have. "All" is gone from Profile.

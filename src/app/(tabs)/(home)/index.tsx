@@ -7,22 +7,22 @@ import { Diary } from '@/components/diary';
 import { DraggableShelf } from '@/components/draggable-shelf';
 import { NeedsRow, NeedsSheet, NeedsSummary } from '@/components/needs-you';
 import { openItem } from '@/components/ProductRow';
-import { ledgesOf, ShelfLedge, type ShelfProduct } from '@/components/shelf';
-import { AppText, Button, ErrorState, IconButton, LoadingState, Notice, Screen } from '@/components/ui';
+import { EmptyShelf, EmptyWords, HOME_SPOTS, PillButton } from '@/components/empty-shelf';
+import { Bottle, type ShelfProduct } from '@/components/shelf';
+import { ErrorState, IconButton, LoadingState, Notice, Screen } from '@/components/ui';
 import { SHELF_CAPACITY } from '@/data/collections';
 import type { LibraryEntry } from '@/data/library';
 import { useSaveShelf } from '@/data/mutations';
 import { useLibrary, useRecentEvents, useShelf } from '@/data/queries';
 import { attentionCards } from '@/domain/attention';
 import { diaryGroups } from '@/domain/events';
-import { OWNERSHIP_STATUSES, ownershipLabel, type OwnershipStatus } from '@/domain/library';
 import { moveId } from '@/domain/profile';
 import { useDismissedCards } from '@/lib/dismissed-cards';
 import { toAppError } from '@/lib/errors';
-import { colors, fonts, radius, space } from '@/theme/tokens';
+import { colors, fonts, space } from '@/theme/tokens';
 
-/** Until the shelf is arranged, Home shows what's in use so it is never bare. */
-const FALLBACK_COUNT = 6;
+/** How many of your Have products the empty routine shows as a peek. */
+const PEEK_COUNT = 5;
 
 const describeEntry = (e: LibraryEntry) => [e.brand, e.name, e.variant].filter(Boolean).join(', ');
 
@@ -42,11 +42,7 @@ export default function HomeScreen() {
   const data = useMemo(() => library.data ?? [], [library.data]);
   const cards = useMemo(() => attentionCards(data, events.data ?? [], dismissed), [data, events.data, dismissed]);
 
-  const counts = useMemo(() => {
-    const c: Record<OwnershipStatus, number> = { owned: 0, wishlist: 0, finished: 0 };
-    for (const e of data) c[e.ownershipStatus] += 1;
-    return c;
-  }, [data]);
+  const owned = useMemo(() => data.filter((e) => e.ownershipStatus === 'owned'), [data]);
 
   // Your routine's order while a drag is being saved, so the shelf doesn't jump back.
   const [moved, setMoved] = useState<{ version: number; ids: string[] } | null>(null);
@@ -93,9 +89,7 @@ export default function HomeScreen() {
         return { arranged: true, products: placed };
       }
     }
-    const owned = data.filter((e) => e.ownershipStatus === 'owned');
-    const using = owned.filter((e) => e.usageStatus === 'using');
-    return { arranged: false, products: (using.length ? using : owned).slice(0, FALLBACK_COUNT).map((e) => toProduct(e, null)) };
+    return { arranged: false, products: [] as ShelfProduct[] };
   }, [data, shelf.shelf, moved]);
 
   const diary = useMemo(() => diaryGroups(events.data ?? [], new Map(data.map((e) => [e.id, e.name]))), [events.data, data]);
@@ -124,7 +118,6 @@ export default function HomeScreen() {
   }, [cards, products, setSheetId]);
   const taggedCount = tagged.filter((p) => p.tag).length;
   const sheetCard = cards.find((c) => c.id === sheetId) ?? null;
-  const ledges = ledgesOf(tagged);
   const editShelf = () =>
     router.push(shelf.shelf ? { pathname: '/shelf', params: { id: shelf.shelf.id } } : '/shelf');
 
@@ -184,7 +177,7 @@ export default function HomeScreen() {
               >
                 <Text style={styles.doneLabel}>Done</Text>
               </Pressable>
-            ) : data.length ? (
+            ) : arranged ? (
               <IconButton icon="edit" iconSize={20} onPress={editShelf} accessibilityLabel="Edit routine" />
             ) : null}
           </View>
@@ -197,10 +190,8 @@ export default function HomeScreen() {
       >
         {tab === 'diary' ? (
           <Text style={styles.subtitle}>Everything you did, newest first</Text>
-        ) : data.length ? (
-          <Text style={styles.subtitle}>
-            {arranged ? `What you use now · ${products.length} of ${SHELF_CAPACITY}` : 'What you use now'}
-          </Text>
+        ) : arranged ? (
+          <Text style={styles.subtitle}>{`What you use now · ${products.length} of ${SHELF_CAPACITY}`}</Text>
         ) : null}
 
         {library.isPending || shelf.isPending ? (
@@ -215,12 +206,48 @@ export default function HomeScreen() {
           ) : (
             <Diary groups={diary} />
           )
-        ) : data.length === 0 ? (
-          <View style={styles.empty}>
-            <AppText variant="title">Your routine is empty</AppText>
-            <AppText variant="bodySoft">Add the products you use every day. They’ll stand here on the glass, with your notes.</AppText>
-            <Button label="Add your first product" onPress={() => router.push('/search')} />
-          </View>
+        ) : !arranged ? (
+          // No routine yet: an empty shelf, then what to do. With products in Have, a peek at them.
+          <>
+            <EmptyShelf
+              ledges={HOME_SPOTS}
+              note={owned.length ? 'pick from what you have' : 'your everyday products go here'}
+              notesUnder={{ 1: 'your note here' }}
+            />
+            {owned.length ? (
+              <>
+                <View style={styles.peek} accessibilityLabel={`In Have: ${owned.map((e) => e.name).join(', ')}`}>
+                  {owned.slice(0, PEEK_COUNT).map((e) => (
+                    <View key={e.id} style={styles.peekItem}>
+                      <Bottle uri={e.imageUrl} category={e.category} name={e.name} sub={e.variant} photoHeight={54} />
+                      <Text style={styles.peekName} numberOfLines={1}>
+                        {e.name}
+                      </Text>
+                    </View>
+                  ))}
+                  {owned.length > PEEK_COUNT ? <Text style={styles.peekMore}>{`+${owned.length - PEEK_COUNT}`}</Text> : null}
+                </View>
+                <EmptyWords
+                  title="Pick what you use every day"
+                  body={`You have ${owned.length} ${owned.length === 1 ? 'product' : 'products'} in Have. Choose up to ${SHELF_CAPACITY} for your shelf, then drag them into place.`}
+                  action={<PillButton label="Choose from Have" onPress={editShelf} />}
+                />
+              </>
+            ) : (
+              <EmptyWords
+                title="Nothing on your shelf yet"
+                body="Add what you use every day. It’ll stand here with your notes."
+                action={<PillButton label="Find products" onPress={() => router.push('/search')} />}
+              />
+            )}
+            {below.length ? (
+              <View>
+                {below.map((c) => (
+                  <NeedsRow key={c.id} card={c} />
+                ))}
+              </View>
+            ) : null}
+          </>
         ) : (
           <>
             {editing ? (
@@ -228,24 +255,16 @@ export default function HomeScreen() {
             ) : (
               <NeedsSummary onShelf={taggedCount} below={below} />
             )}
-            {arranged && routine ? (
-              <View accessibilityLabel="Your routine" style={styles.shelfStart}>
-                <DraggableShelf
-                  products={tagged}
-                  onMove={moveOnRoutine}
-                  onRemove={removeFromRoutine}
-                  editing={editing}
-                  onEditingChange={setEditing}
-                  onDragChange={setDragging}
-                />
-              </View>
-            ) : (
-              <View style={[styles.shelves, styles.shelfStart]} accessibilityLabel="Using now">
-                {ledges.map((ledge, i) => (
-                  <ShelfLedge key={i} routine products={ledge} />
-                ))}
-              </View>
-            )}
+            <View accessibilityLabel="Your routine" style={styles.shelfStart}>
+              <DraggableShelf
+                products={tagged}
+                onMove={moveOnRoutine}
+                onRemove={removeFromRoutine}
+                editing={editing}
+                onEditingChange={setEditing}
+                onDragChange={setDragging}
+              />
+            </View>
             {saveRoutine.isError ? <Notice>{toAppError(saveRoutine.error).message}</Notice> : null}
             {below.length ? (
               <View style={styles.belowShelf}>
@@ -254,26 +273,6 @@ export default function HomeScreen() {
                 ))}
               </View>
             ) : null}
-            {!arranged ? (
-              <Pressable onPress={editShelf} accessibilityRole="button" style={({ pressed }) => pressed && styles.pressed}>
-                <Text style={styles.hint}>pick what you use every day, then drag them into place →</Text>
-              </Pressable>
-            ) : null}
-
-            <View style={styles.counts}>
-              {OWNERSHIP_STATUSES.map((s) => (
-                <Pressable
-                  key={s}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${counts[s]} ${ownershipLabel[s].toLowerCase()}. Opens your products.`}
-                  onPress={() => router.navigate({ pathname: '/profile', params: { tab: 'products', view: s } })}
-                  style={({ pressed }) => [styles.countBox, pressed && styles.pressed]}
-                >
-                  <Text style={styles.countNumber}>{counts[s]}</Text>
-                  <Text style={styles.countLabel}>{ownershipLabel[s].toLowerCase()}</Text>
-                </Pressable>
-              ))}
-            </View>
           </>
         )}
       </Screen>
@@ -303,24 +302,12 @@ const styles = StyleSheet.create({
   doneLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ground },
   editHint: { fontFamily: fonts.regular, fontSize: 13, color: '#626262', marginTop: -space.sm },
   subtitle: { fontFamily: fonts.regular, fontSize: 14, color: '#626262', marginTop: -space.md },
-  shelves: { gap: space.sm },
   belowShelf: { marginTop: 6 - space.xl },
   // The wireframe puts the shelf 4 pt under the "needs you" line; the page's gap is 20.
   shelfStart: { marginTop: 4 - space.xl },
-  empty: { gap: space.md },
-  hint: { fontFamily: fonts.hand, fontSize: 22, color: colors.inkSoft, transform: [{ rotate: '-1.5deg' }] },
-  counts: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
-  countBox: {
-    flex: 1,
-    minHeight: 60,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.rule,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: space.sm,
-  },
-  countNumber: { fontFamily: fonts.semibold, fontSize: 18, color: colors.ink },
-  countLabel: { fontFamily: fonts.regular, fontSize: 13, color: colors.inkSoft },
+  peek: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginTop: space.xs },
+  peekItem: { width: 58, alignItems: 'center', gap: 4 },
+  peekName: { fontFamily: fonts.regular, fontSize: 10, color: '#626262', maxWidth: 58 },
+  peekMore: { fontFamily: fonts.regular, fontSize: 13, color: '#626262', paddingBottom: 18 },
   pressed: { opacity: 0.5 },
 });

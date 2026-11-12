@@ -5,7 +5,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon, type IconName } from '@/components/icons';
 import { openItem } from '@/components/ProductRow';
 import { Bottle, ledgesOf, ShelfLedge, type ShelfProduct } from '@/components/shelf';
-import { Button, EmptyState, ErrorState, LoadingState, Screen } from '@/components/ui';
+import { EmptyShelf, EmptyWords, PillButton, TAB_SPOTS } from '@/components/empty-shelf';
+import { ErrorState, LoadingState, Screen } from '@/components/ui';
 import type { LibraryEntry } from '@/data/library';
 import { useLibrary, useProfile, useShelf } from '@/data/queries';
 import { OWNERSHIP_STATUSES, ownershipLabel, type OwnershipStatus } from '@/domain/library';
@@ -24,10 +25,15 @@ const LINE = '#E5E5E3';
 const MENU_ON = '#F1F1EF';
 const isStatus = (v: unknown): v is OwnershipStatus => typeof v === 'string' && (OWNERSHIP_STATUSES as readonly string[]).includes(v);
 
-const EMPTY: Record<OwnershipStatus, { title: string; body: string }> = {
-  wishlist: { title: 'Nothing in Want yet', body: 'Products you’d like to try live here. Find them in Search.' },
-  owned: { title: 'Nothing in Have yet', body: 'Add what you own from Search, and it stands here.' },
-  finished: { title: 'Nothing used up yet', body: 'When you finish something, mark it Used up. It moves here with your notes and rating.' },
+/** Each tab's empty state, as on the wireframe. Used up has no button: there's nothing to do yet. */
+const EMPTY: Record<OwnershipStatus, { title: string; body: string; find: boolean }> = {
+  finished: {
+    title: 'Nothing used up yet',
+    body: 'Finish a product and it lands here, with the date, so you know how long it lasted.',
+    find: false,
+  },
+  owned: { title: 'Nothing here yet', body: 'Products you own live here. Add one and it can go on your shelf.', find: true },
+  wishlist: { title: 'Your wishlist is empty', body: 'Save products you’d like to try.', find: true },
 };
 
 const describeEntry = (e: LibraryEntry) => [e.brand, e.name, e.variant].filter(Boolean).join(', ');
@@ -95,7 +101,7 @@ export default function ProfileScreen() {
             <Text style={styles.name} numberOfLines={1} accessibilityRole="header">
               {name}
             </Text>
-            <Text style={styles.meta}>{`${data.length} ${data.length === 1 ? 'product' : 'products'}`}</Text>
+            <Text style={styles.meta}>{data.length ? `${data.length} ${data.length === 1 ? 'product' : 'products'}` : 'No products yet'}</Text>
           </View>
         </View>
         <Pressable
@@ -131,7 +137,7 @@ export default function ProfileScreen() {
         })}
       </View>
 
-      {data.length ? (
+      {items.length ? (
         <View style={styles.toolbarWrap}>
         <View style={styles.toolbar}>
           <View style={styles.toolbarLeft}>
@@ -191,14 +197,15 @@ export default function ProfileScreen() {
         <LoadingState label="Loading your products" />
       ) : library.isError ? (
         <ErrorState message={toAppError(library.error).message} onRetry={() => library.refetch()} />
-      ) : data.length === 0 ? (
-        <EmptyState
-          title="Your library is empty"
-          body="Everything you want, have and use up lives here."
-          action={<Button label="Find products" onPress={() => router.navigate('/search')} />}
-        />
       ) : items.length === 0 ? (
-        <EmptyState title={EMPTY[status].title} body={EMPTY[status].body} />
+        <View style={styles.empty}>
+          <EmptyShelf ledges={[TAB_SPOTS[status]]} width={180} />
+          <EmptyWords
+            title={EMPTY[status].title}
+            body={EMPTY[status].body}
+            action={EMPTY[status].find ? <PillButton label="Find products" onPress={() => router.navigate('/search')} /> : undefined}
+          />
+        </View>
       ) : prefs.view === 'shelf' ? (
         <View style={styles.shelves} accessibilityLabel={`${ownershipLabel[status]}, shelf view`}>
           {ledgesOf(shelfProducts).map((ledge, i) => (
@@ -268,6 +275,7 @@ function ListRow({ entry, inRoutine }: { entry: LibraryEntry; inRoutine: boolean
 }
 
 const styles = StyleSheet.create({
+  empty: { gap: space.xl, paddingTop: space.xl },
   flex: { flex: 1 },
   pressed: { opacity: 0.55 },
   content: { gap: space.lg },
