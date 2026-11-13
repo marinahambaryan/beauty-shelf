@@ -2,16 +2,18 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { DiaryGroup, ProductEventType } from '@/domain/events';
 import { colors, fonts, space } from '@/theme/tokens';
+import { EmptyWords } from './empty-shelf';
 import { Icon, type IconName } from './icons';
 import { openItem } from './ProductRow';
 
+/** The wireframe's icons: + added, open jar opened, empty tub used up, arrow moved. */
 const ICON: Record<ProductEventType, IconName> = {
   added: 'plus',
-  finished: 'jar',
+  finished: 'usedUp',
   repurchased: 'repeat',
   purchased: 'check',
-  opened: 'clock',
-  status_changed: 'chevronRight',
+  opened: 'jar',
+  status_changed: 'arrowRight',
 };
 
 /** The diary on Home: everything you did, newest first, under Today, Yesterday, This week and Earlier. */
@@ -19,8 +21,7 @@ export function Diary({ groups }: { groups: DiaryGroup[] }) {
   if (!groups.length) {
     return (
       <View style={styles.empty}>
-        <Text style={styles.emptyTitle}>Nothing here yet</Text>
-        <Text style={styles.emptyBody}>When you add, open or use up a product, it’s written down here.</Text>
+        <EmptyWords title="Nothing here yet" body="When you add, open or use up a product, it’s written down here." />
       </View>
     );
   }
@@ -80,8 +81,6 @@ const styles = StyleSheet.create({
   text: { flex: 1, fontFamily: fonts.regular, fontSize: 14, lineHeight: 19, color: colors.ink },
   product: { fontFamily: fonts.semibold },
   time: { fontFamily: fonts.regular, fontSize: 12, color: '#626262' },
-  empty: { gap: space.sm, paddingTop: space.lg },
-  emptyTitle: { fontFamily: fonts.semibold, fontSize: 18, color: colors.ink },
-  emptyBody: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: colors.inkSoft },
+  empty: { paddingTop: space.sm },
   pressed: { opacity: 0.5 },
 });

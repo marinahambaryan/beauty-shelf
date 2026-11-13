@@ -31,7 +31,9 @@ export type IconName =
   | 'jar'
   | 'repeat'
   | 'link'
-  | 'external';
+  | 'external'
+  | 'arrowRight'
+  | 'usedUp';
 
 /**
  * Line icons drawn on a 24-unit grid, matching the design canvas. Decorative: the
@@ -142,6 +144,10 @@ export function Icon({
           <Circle {...stroke} cx={9} cy={12} r={2} />
           <Circle {...stroke} cx={17} cy={18} r={2} />
         </>
+      ) : name === 'arrowRight' ? (
+        <Path {...stroke} d="M5 12h14M13 6l6 6-6 6" />
+      ) : name === 'usedUp' ? (
+        <Path {...stroke} d="M4 7h16M6 7l1 13h10l1-13M9 7V4h6v3" />
       ) : name === 'link' ? (
         <>
           <Path {...stroke} d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
