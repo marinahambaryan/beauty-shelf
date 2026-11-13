@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **"Needs you", one at a time**: Home's reminders are now one black card above the shelf, with the answer and Later; the next one follows, then "All caught up". No more tags on the shelf, and buy-again reminders live in the card. (D36)
 - **Sign in and sign up, redesigned**: the shelf shows from the first screen, with Welcome back / Make your shelf. **Forgot password?** emails a link that opens Set a new password in the app. Sign up asks what to call you (optional, private) and no longer asks to confirm the password. Check your email has Open Mail, Resend the link and Change the email. (D35)
 - **Add from a link**: when Search finds nothing, Paste a link from any shop or brand site. Beauty Shelf reads the page and opens the form filled in (brand, name, shade or size, category, the shop's photo), or offers the catalogue product if it's already there. The link is saved, so the product page can open the shop. The shop's photo stays private and is never sent to the catalogue. Needs the new `product-from-link` server function deployed. (D34)
 - **Empty states show the empty shelf**: dashed outlines on the ledge and a handwritten note, then a short title, a line and a small Find products button. Home with products in Have but no routine shows a peek at them and Choose from Have. Each Profile tab has its own message; Used up has no button. The count boxes are gone from Home. (D33)

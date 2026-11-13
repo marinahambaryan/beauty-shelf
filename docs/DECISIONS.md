@@ -169,3 +169,10 @@ Sign up drops **Confirm password** (show/hide and the phone's strong passwords c
 
 The hosted project's Auth settings must allow the redirect `beautyshelf://**` (local config already does).
 
+## D36 · "Needs you" one at a time (option E) replaces the tags
+*13 Nov 2026*
+
+Home's reminders move from tags on the products (D29, option D) to one black card under the "What you use now" line: a small label (EXPIRES SOON, BUY AGAIN?, OPENED?), the reminder, its one-tap answer and Later, with "1 of 3" and dots when there are more. Answering saves straight away and the next reminder takes its place; Later hides it on this device until its situation changes, as before. After clearing the last one, "All caught up" shows until you leave Home; with nothing waiting, there is no card at all. Tapping the words opens the product. The shelf itself carries no tags, and used-up products to buy again are in the card instead of a line below the shelf. In edit mode the card steps aside for the editing hint.
+
+Why: the tags were easy to overlook and the "opened?" tag looked like admin on the glass. One card is hard to miss and keeps the shelf calm. The cost is about 130 pt above the shelf while something is waiting.
+

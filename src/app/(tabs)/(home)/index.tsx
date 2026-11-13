@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Diary } from '@/components/diary';
 import { DraggableShelf } from '@/components/draggable-shelf';
-import { NeedsRow, NeedsSheet, NeedsSummary } from '@/components/needs-you';
+import { NeedsCard } from '@/components/needs-you';
 import { openItem } from '@/components/ProductRow';
 import { EmptyShelf, EmptyWords, HOME_SPOTS, PillButton } from '@/components/empty-shelf';
 import { Bottle, type ShelfProduct } from '@/components/shelf';
@@ -94,30 +94,6 @@ export default function HomeScreen() {
 
   const diary = useMemo(() => diaryGroups(events.data ?? [], new Map(data.map((e) => [e.id, e.name]))), [events.data, data]);
 
-  // Option D: reminders hang as tags on the products they're about; anything not on the
-  // shelf (a used-up product to buy again, say) gets a line below it.
-  const [sheetId, setSheetId] = useState<string | null>(null);
-  const { tagged, below } = useMemo(() => {
-    const onShelf = new Map(cards.filter((c) => c.kind !== 'buyAgain').map((c) => [c.itemId, c]));
-    const shown = new Set(products.map((p) => p.key));
-    const withTags = products.map((p) => {
-      const c = onShelf.get(p.key);
-      return c
-        ? {
-            ...p,
-            tag: {
-              label: c.short,
-              strong: c.kind === 'expires',
-              onPress: () => setSheetId(c.id),
-              accessibilityLabel: `${c.title}. Shows what you can do.`,
-            },
-          }
-        : p;
-    });
-    return { tagged: withTags, below: cards.filter((c) => !(onShelf.get(c.itemId) === c && shown.has(c.itemId))) };
-  }, [cards, products, setSheetId]);
-  const taggedCount = tagged.filter((p) => p.tag).length;
-  const sheetCard = cards.find((c) => c.id === sheetId) ?? null;
   const editShelf = () =>
     router.push(shelf.shelf ? { pathname: '/shelf', params: { id: shelf.shelf.id } } : '/shelf');
 
@@ -240,24 +216,21 @@ export default function HomeScreen() {
                 action={<PillButton label="Find products" onPress={() => router.push('/search')} />}
               />
             )}
-            {below.length ? (
-              <View>
-                {below.map((c) => (
-                  <NeedsRow key={c.id} card={c} />
-                ))}
-              </View>
-            ) : null}
+            <NeedsCard cards={cards} />
           </>
         ) : (
           <>
             {editing ? (
               <Text style={styles.editHint}>Drag to rearrange · − takes a product out (it stays in Have)</Text>
             ) : (
-              <NeedsSummary onShelf={taggedCount} below={below} />
+              // Option E: what needs you, one at a time, above the shelf (DECISIONS.md D36).
+              <View style={styles.needs}>
+                <NeedsCard cards={cards} />
+              </View>
             )}
             <View accessibilityLabel="Your routine" style={styles.shelfStart}>
               <DraggableShelf
-                products={tagged}
+                products={products}
                 onMove={moveOnRoutine}
                 onRemove={removeFromRoutine}
                 editing={editing}
@@ -266,17 +239,9 @@ export default function HomeScreen() {
               />
             </View>
             {saveRoutine.isError ? <Notice>{toAppError(saveRoutine.error).message}</Notice> : null}
-            {below.length ? (
-              <View style={styles.belowShelf}>
-                {below.map((c) => (
-                  <NeedsRow key={c.id} card={c} />
-                ))}
-              </View>
-            ) : null}
           </>
         )}
       </Screen>
-      <NeedsSheet card={sheetCard} onClose={() => setSheetId(null)} />
     </View>
   );
 }
@@ -302,9 +267,10 @@ const styles = StyleSheet.create({
   doneLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ground },
   editHint: { fontFamily: fonts.regular, fontSize: 13, color: '#626262', marginTop: -space.sm },
   subtitle: { fontFamily: fonts.regular, fontSize: 14, color: '#626262', marginTop: -space.md },
-  belowShelf: { marginTop: 6 - space.xl },
   // The wireframe puts the shelf 4 pt under the "needs you" line; the page's gap is 20.
-  shelfStart: { marginTop: 4 - space.xl },
+  // As on the wireframe: the card 14 pt under the subtitle, the shelf close under the card.
+  needs: { marginTop: 14 - space.xl },
+  shelfStart: { marginTop: 10 - space.xl },
   peek: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginTop: space.xs },
   peekItem: { width: 58, alignItems: 'center', gap: 4 },
   peekName: { fontFamily: fonts.regular, fontSize: 10, color: '#626262', maxWidth: 58 },

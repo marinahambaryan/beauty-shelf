@@ -1,179 +1,121 @@
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useUpdateItem } from '@/data/mutations';
 import type { AttentionCard } from '@/domain/attention';
 import { dismissCard } from '@/lib/dismissed-cards';
 import { toAppError } from '@/lib/errors';
-import { colors, fonts, radius, space } from '@/theme/tokens';
+import { colors, fonts, space } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
 import { openItem } from './ProductRow';
 import { Notice } from './ui';
 
 const ICON: Record<AttentionCard['kind'], IconName> = { expires: 'clock', openIt: 'jar', buyAgain: 'repeat' };
-
-/** Saves a card's one-tap answer (mark used up, add to Want, opened today). */
-function useAct(card: AttentionCard | null, onDone?: () => void) {
-  const update = useUpdateItem();
-  const act = () => {
-    if (!card) return;
-    update.mutate({ id: card.itemId, version: card.itemVersion, patch: card.action.patch }, { onSuccess: () => onDone?.() });
-  };
-  return { act, busy: update.isPending, error: update.isError ? toAppError(update.error).message : null };
-}
+const SOFT = 'rgba(255, 255, 255, 0.72)';
 
 /**
- * What a tag on the shelf opens: what's up, the one-tap answer, and Later (which hides
- * it on this device until its situation changes). "Open product" goes to the full page.
+ * "Needs you", one at a time (option E): a black card above the shelf with the most
+ * pressing reminder, its one-tap answer and Later. Answering saves at once; Later hides
+ * it on this device until its situation changes. The next one takes its place; after
+ * the last, "All caught up" shows until you leave Home. Tapping the words opens the product.
  */
-export function NeedsSheet({ card, onClose }: { card: AttentionCard | null; onClose: () => void }) {
-  const insets = useSafeAreaInsets();
-  const { act, busy, error } = useAct(card, onClose);
+export function NeedsCard({ cards }: { cards: readonly AttentionCard[] }) {
+  const update = useUpdateItem();
+  // Whether something was cleared on this visit, so "All caught up" only follows real work.
+  const [cleared, setCleared] = useState(false);
+  const card = cards[0];
+
+  if (!card) {
+    return cleared ? (
+      <View style={styles.caughtUp} accessibilityLiveRegion="polite">
+        <Icon name="check" size={18} strokeWidth={2} />
+        <Text style={styles.caughtUpText}>All caught up</Text>
+      </View>
+    ) : null;
+  }
+
+  const act = () =>
+    update.mutate(
+      { id: card.itemId, version: card.itemVersion, patch: card.action.patch },
+      { onSuccess: () => setCleared(true) },
+    );
+  const later = () => {
+    dismissCard(card.id);
+    setCleared(true);
+  };
+  const busy = update.isPending && update.variables?.id === card.itemId;
+
   return (
-    <Modal visible={Boolean(card)} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
-        {card ? (
-          <View style={[styles.sheet, { paddingBottom: insets.bottom + space.xl }]} accessibilityViewIsModal>
-            <View style={styles.grabber} />
-            <Text style={styles.kicker}>{card.kicker}</Text>
-            <Text style={styles.sheetTitle} accessibilityRole="header">
-              {card.title}
-            </Text>
-            <Text style={styles.sheetBody}>{card.body}</Text>
-            {error ? <Notice>{error}</Notice> : null}
-            <View style={styles.sheetButtons}>
-              <Pressable
-                onPress={act}
-                disabled={busy}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.bigButton, styles.bigPrimary, pressed && styles.pressed]}
-              >
-                {busy ? <ActivityIndicator color={colors.ground} /> : <Text style={[styles.bigLabel, styles.bigLabelPrimary]}>{card.action.label}</Text>}
-              </Pressable>
-              <Pressable
-                onPress={() => {
-                  dismissCard(card.id);
-                  onClose();
-                }}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.bigButton, styles.bigSecondary, pressed && styles.pressed]}
-              >
-                <Text style={styles.bigLabel}>{card.laterLabel}</Text>
-              </Pressable>
+    <View style={styles.wrap}>
+      <View style={styles.card} accessibilityLabel={`Needs you, ${cards.length === 1 ? 'one thing' : `1 of ${cards.length}`}`}>
+        <View style={styles.iconBox}>
+          <Icon name={ICON[card.kind]} size={22} strokeWidth={1.8} color={colors.ground} />
+        </View>
+        <View style={styles.flex}>
+          <Pressable
+            onPress={() => openItem(card.itemId)}
+            accessibilityRole="button"
+            accessibilityLabel={`${card.title}. ${card.body}. Opens the product.`}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
+            <View style={styles.headRow}>
+              <Text style={styles.kicker}>{card.kicker}</Text>
+              {cards.length > 1 ? <Text style={styles.pager}>{`1 of ${cards.length}`}</Text> : null}
             </View>
+            <Text style={styles.title}>{card.title}</Text>
+            <Text style={styles.body}>{card.body}</Text>
+          </Pressable>
+          <View style={styles.actions}>
             <Pressable
-              onPress={() => {
-                onClose();
-                openItem(card.itemId);
-              }}
-              accessibilityRole="link"
-              style={({ pressed }) => [styles.openLink, pressed && styles.pressed]}
+              onPress={act}
+              disabled={busy}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
             >
-              <Text style={styles.openLabel}>Open product</Text>
+              {busy ? <ActivityIndicator color={colors.ink} /> : <Text style={styles.primaryLabel}>{card.action.label}</Text>}
+            </Pressable>
+            <Pressable
+              onPress={later}
+              accessibilityRole="button"
+              accessibilityLabel={`${card.laterLabel}: ${card.title}`}
+              style={({ pressed }) => [styles.later, pressed && styles.pressed]}
+            >
+              <Text style={styles.laterLabel}>{card.laterLabel}</Text>
             </Pressable>
           </View>
-        ) : null}
+        </View>
       </View>
-    </Modal>
-  );
-}
-
-/** A reminder about something that isn't on the shelf (a used-up product, say): one line below it. */
-export function NeedsRow({ card }: { card: AttentionCard }) {
-  const { act, busy, error } = useAct(card);
-  return (
-    <View style={styles.rowWrap}>
-      <View style={styles.row}>
-        <Pressable
-          onPress={() => openItem(card.itemId)}
-          accessibilityRole="button"
-          accessibilityLabel={`${card.title}. ${card.body}`}
-          style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}
-        >
-          <View style={styles.rowIcon}>
-            <Icon name={ICON[card.kind]} size={18} strokeWidth={1.8} />
-          </View>
-          <View style={styles.flex}>
-            <Text style={styles.rowTitle} numberOfLines={2}>
-              {card.title}
-            </Text>
-            <Text style={styles.rowBody} numberOfLines={1}>
-              {card.body}
-            </Text>
-          </View>
-        </Pressable>
-        <Pressable onPress={act} disabled={busy} accessibilityRole="button" style={({ pressed }) => [styles.rowAction, pressed && styles.pressed]}>
-          {busy ? <ActivityIndicator color={colors.ink} /> : <Text style={styles.rowActionLabel}>{card.action.label}</Text>}
-        </Pressable>
-        <Pressable
-          onPress={() => dismissCard(card.id)}
-          accessibilityRole="button"
-          accessibilityLabel={`${card.laterLabel}: ${card.title}`}
-          hitSlop={6}
-          style={({ pressed }) => [styles.rowClose, pressed && styles.pressed]}
-        >
-          <Icon name="close" size={14} strokeWidth={2.4} color={colors.inkMuted} />
-        </Pressable>
-      </View>
-      {error ? <Notice>{error}</Notice> : null}
-    </View>
-  );
-}
-
-/** "2 products need you · 1 to buy again", with a dot: the line under the title. */
-export function NeedsSummary({ onShelf, below }: { onShelf: number; below: readonly AttentionCard[] }) {
-  const again = below.filter((c) => c.kind === 'buyAgain').length;
-  const other = below.length - again;
-  const parts = [
-    onShelf ? `${onShelf} ${onShelf === 1 ? 'product needs' : 'products need'} you` : null,
-    again ? `${again} to buy again` : null,
-    other ? `${other} more below` : null,
-  ].filter(Boolean);
-  if (!parts.length) return null;
-  return (
-    <View style={styles.summary} accessible accessibilityRole="text">
-      <View style={styles.dot} />
-      <Text style={styles.summaryText}>{parts.join(' · ')}</Text>
+      {cards.length > 1 ? (
+        <View style={styles.dots} accessible={false} importantForAccessibility="no-hide-descendants">
+          {cards.map((c, i) => (
+            <View key={c.id} style={[styles.dot, i === 0 && styles.dotOn]} />
+          ))}
+        </View>
+      ) : null}
+      {update.isError ? <Notice>{toAppError(update.error).message}</Notice> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  pressed: { opacity: 0.55 },
-  summary: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: -space.sm },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.ink },
-  summaryText: { fontFamily: fonts.regular, fontSize: 14, color: colors.ink },
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(17, 17, 17, 0.28)' },
-  sheet: {
-    backgroundColor: colors.ground,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingTop: 10,
-    paddingHorizontal: space.xl,
-    gap: space.xs,
-    boxShadow: '0 -10px 30px rgba(0, 0, 0, 0.12)',
-  },
-  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: '#D6D6D3', marginBottom: space.md },
-  kicker: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1, color: '#626262' },
-  sheetTitle: { fontFamily: fonts.semibold, fontSize: 20, lineHeight: 26, color: colors.ink },
-  sheetBody: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: '#626262' },
-  sheetButtons: { flexDirection: 'row', gap: space.sm, marginTop: space.lg },
-  bigButton: { flex: 1, height: 48, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
-  bigPrimary: { backgroundColor: colors.ink },
-  bigSecondary: { borderWidth: 1.5, borderColor: colors.ink },
-  bigLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ink },
-  bigLabelPrimary: { color: colors.ground },
-  openLink: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', marginTop: space.xs },
-  openLabel: { fontFamily: fonts.regular, fontSize: 14, color: colors.ink, textDecorationLine: 'underline' },
-  rowWrap: { gap: space.xs },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 58, borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#EDEDEB' },
-  rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
-  rowIcon: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
-  rowTitle: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 19, color: colors.ink },
-  rowBody: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: '#626262' },
-  rowAction: { height: 36, paddingHorizontal: space.md, borderRadius: 18, borderWidth: 1, borderColor: colors.ink, justifyContent: 'center' },
-  rowActionLabel: { fontFamily: fonts.medium, fontSize: 13, color: colors.ink },
-  rowClose: { width: 28, height: 44, alignItems: 'center', justifyContent: 'center' },
+  flex: { flex: 1, minWidth: 0 },
+  pressed: { opacity: 0.6 },
+  wrap: { gap: 10 },
+  card: { flexDirection: 'row', gap: 14, borderRadius: 20, backgroundColor: colors.ink, paddingTop: 18, paddingHorizontal: 18, paddingBottom: 14 },
+  iconBox: { width: 46, height: 46, borderRadius: 12, backgroundColor: 'rgba(255, 255, 255, 0.1)', alignItems: 'center', justifyContent: 'center' },
+  headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: space.sm },
+  kicker: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.9, color: SOFT },
+  pager: { fontFamily: fonts.regular, fontSize: 12, color: SOFT },
+  title: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 22, color: colors.ground, marginTop: 4 },
+  body: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: SOFT, marginTop: 2 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14 },
+  primary: { minHeight: 38, paddingHorizontal: space.lg, borderRadius: 19, backgroundColor: colors.ground, justifyContent: 'center' },
+  primaryLabel: { fontFamily: fonts.semibold, fontSize: 13, color: colors.ink },
+  later: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center' },
+  laterLabel: { fontFamily: fonts.regular, fontSize: 13, color: colors.ground },
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#D6D6D3' },
+  dotOn: { width: 18, backgroundColor: colors.ink },
+  caughtUp: { minHeight: 56, borderRadius: 16, backgroundColor: '#F6F6F4', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: space.lg },
+  caughtUpText: { fontFamily: fonts.regular, fontSize: 14, color: '#333333' },
 });
