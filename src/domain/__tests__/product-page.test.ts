@@ -33,6 +33,7 @@ describe('parseProductPage', () => {
       variants: [],
       category: 'skincare',
       imageUrl: 'https://www.glowmart.example/img/dew.jpg',
+      images: ['https://www.glowmart.example/img/dew.jpg'],
       barcode: '0123456789012',
       site: 'glowmart.example',
     });
@@ -118,8 +119,8 @@ describe('Shopify product JSON', () => {
   });
   it('fills gaps from the page', () => {
     const a = fromShopifyJson({ title: 'Mist', vendor: 'Selin', variants: [] }, 'https://s.example/products/mist')!;
-    const merged = mergeProducts(a, { ...a, brand: 'X', imageUrl: 'https://s.example/m.jpg', variants: [] });
-    expect(merged).toMatchObject({ brand: 'Selin', imageUrl: 'https://s.example/m.jpg' });
+    const merged = mergeProducts(a, { ...a, brand: 'X', imageUrl: 'https://s.example/m.jpg', images: ['https://s.example/m.jpg'], variants: [] });
+    expect(merged).toMatchObject({ brand: 'Selin', imageUrl: 'https://s.example/m.jpg', images: ['https://s.example/m.jpg'] });
   });
 });
 
@@ -169,5 +170,20 @@ describe('which links may be read', () => {
     expect(isPrivateAddress('fd00::1')).toBe(true);
     expect(isPrivateAddress('93.184.216.34')).toBe(false);
     expect(isPrivateAddress('2606:4700::1')).toBe(false);
+  });
+});
+
+describe('page photos for the reviewer (D38)', () => {
+  it('collects up to six distinct photos from every source', () => {
+    const imgs = Array.from({ length: 8 }, (_, i) => `/img/${i}.jpg`);
+    const html = `<meta property="og:image" content="https://cdn.example/og.jpg">${ld({ '@type': 'Product', name: 'Mist', image: imgs })}`;
+    const p = parseProductPage(html, 'https://shop.example/p/mist');
+    expect(p.images).toHaveLength(6);
+    expect(p.images[0]).toBe('https://shop.example/img/0.jpg');
+    expect(new Set(p.images).size).toBe(6);
+  });
+  it('reads Shopify’s image list', () => {
+    const p = fromShopifyJson({ title: 'Balm', vendor: 'Haro', images: ['//cdn.shop.example/a.jpg', '//cdn.shop.example/a.jpg', '//cdn.shop.example/b.jpg'], variants: [] }, 'https://haro.example/products/balm');
+    expect(p?.images).toEqual(['https://cdn.shop.example/a.jpg', 'https://cdn.shop.example/b.jpg']);
   });
 });

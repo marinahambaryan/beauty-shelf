@@ -100,3 +100,9 @@ describe('archiveLine', () => {
     expect(archiveLine({ archiveReason: null, archivedAt: new Date(2026, 10, 14, 9).toISOString(), archiveNote: null, lentTo: null }, now)).toBe('Archived · yesterday');
   });
 });
+
+describe('catalogued line (D38)', () => {
+  it('reads naturally', () => {
+    expect(describeEvent({ type: 'catalogued', from: null, to: 'owned' }, 'Dew Drops Toner')).toBe('Dew Drops Toner joined the catalogue');
+  });
+});

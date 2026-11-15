@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text } from 'react-native';
+import { useState } from 'react';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 
 import { Icon } from '@/components/icons';
@@ -14,7 +14,8 @@ import { CATEGORIES, categoryLabel, OWNERSHIP_STATUSES, ownershipLabel, type Pro
 import { personalProductSchema, type PersonalProductForm, type PersonalProductInput } from '@/domain/validation';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
-import { photoFromUrl } from '@/lib/photo-picker';
+import { suggestFromLink } from '@/data/submissions';
+import { requireSupabase } from '@/lib/supabase';
 import { colors, fonts, space } from '@/theme/tokens';
 
 type Params = {
@@ -27,7 +28,9 @@ type Params = {
   variant?: string;
   variants?: string;
   category?: string;
-  photo?: string;
+  /** The page's photo addresses (JSON), only sent to the catalogue reviewer (D38). */
+  images?: string;
+  barcode?: string;
   missing?: string;
 };
 
@@ -50,26 +53,13 @@ export default function AddManuallyScreen() {
   const fromLink = params.from === 'link';
   const add = useAddManually();
   const [photo, setPhoto] = useState<string | null>(null);
-  const [shopPhoto, setShopPhoto] = useState<'loading' | 'shown' | 'failed' | null>(params.photo ? 'loading' : null);
+  // From a link the shop's photo is never used (D38): a drawing stands in until the
+  // catalogue has its own photo. Suggesting it for the catalogue is on by default.
+  const [suggest, setSuggest] = useState(fromLink);
+  const [saving, setSaving] = useState(false);
   const variants = parseList(params.variants);
   const missing = new Set((params.missing ?? '').split(',').filter(Boolean));
   const startCategory = (CATEGORIES as readonly string[]).includes(params.category ?? '') ? (params.category as ProductCategory) : null;
-
-  // The shop's photo becomes a local JPEG, so it uploads to the private folder like any other.
-  useEffect(() => {
-    if (!params.photo) return;
-    let live = true;
-    photoFromUrl(params.photo)
-      .then((p) => {
-        if (!live) return;
-        setPhoto((current) => current ?? p.uri);
-        setShopPhoto('shown');
-      })
-      .catch(() => live && setShopPhoto('failed'));
-    return () => {
-      live = false;
-    };
-  }, [params.photo]);
 
   const { control, handleSubmit } = useForm<PersonalProductForm, unknown, PersonalProductInput>({
     resolver: zodResolver(personalProductSchema),
@@ -90,9 +80,17 @@ export default function AddManuallyScreen() {
         ...values,
         photoUri: photo,
         sourceUrl: fromLink && params.source ? params.source : null,
-        imageFromShop: shopPhoto === 'shown',
       },
-      { onSuccess: (id) => router.replace({ pathname: '/item/[id]', params: { id, added: '1' } }) },
+      {
+        onSuccess: async (id) => {
+          if (fromLink && suggest) {
+            setSaving(true);
+            await suggestFromLink(requireSupabase(), id, { pageImages: parseList(params.images).slice(0, 6), barcode: params.barcode ?? null });
+            setSaving(false);
+          }
+          router.replace({ pathname: '/item/[id]', params: { id, added: '1' } });
+        },
+      },
     ),
   );
 
@@ -113,7 +111,7 @@ export default function AddManuallyScreen() {
             </Pressable>
           ) : null}
           {missing.size ? (
-            <Notice>{`This shop only shared part of the details. Fill in the rest${missing.has('photo') ? ', and add a photo if you like' : ''}.`}</Notice>
+            <Notice>{'This shop only shared part of the details. Fill in the rest.'}</Notice>
           ) : (
             <AppText variant="bodySoft">Check the details, then add it. Only you can see it.</AppText>
           )}
@@ -124,16 +122,16 @@ export default function AddManuallyScreen() {
 
       <PhotoField
         uri={photo}
-        onChange={(uri) => {
-          setPhoto(uri);
-          setShopPhoto(null);
-        }}
+        onChange={setPhoto}
         busy={add.isPending && Boolean(photo)}
         placeholder={<Bottle uri={null} category={category} name={name || 'Product'} scale={1.6} />}
       />
-      {shopPhoto === 'shown' ? <Text style={styles.small}>Photo from the shop. Only you see it.</Text> : null}
-      {shopPhoto === 'loading' ? <Text style={styles.small}>Getting the shop’s photo…</Text> : null}
-      {shopPhoto === 'failed' ? <Text style={styles.small}>The shop’s photo didn’t load. Add your own if you like.</Text> : null}
+      {fromLink && !photo ? (
+        <View style={styles.soon}>
+          <Text style={styles.soonTitle}>Photo coming soon</Text>
+          <Text style={styles.small}>We don’t use shop photos. Until it’s in the catalogue, it stands on your shelf as a drawing. You can add your own photo above.</Text>
+        </View>
+      ) : null}
 
       <Controller
         control={control}
@@ -248,12 +246,32 @@ export default function AddManuallyScreen() {
       />
 
       {add.isError ? <Notice>{toAppError(add.error).message}</Notice> : null}
-      <Button label="Add to library" onPress={onSubmit} loading={add.isPending} />
+      {fromLink ? (
+        <Pressable
+          onPress={() => setSuggest((v) => !v)}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: suggest }}
+          style={({ pressed }) => [styles.suggest, pressed && styles.pressed]}
+        >
+          <View style={[styles.check, suggest && styles.checkOn]}>{suggest ? <Icon name="check" size={14} color={colors.ground} strokeWidth={3} /> : null}</View>
+          <View style={styles.flex}>
+            <Text style={styles.soonTitle}>Suggest it for the catalogue</Text>
+            <Text style={styles.small}>So others can find it and rate it. We send the brand, name, size and the link — never your notes.</Text>
+          </View>
+        </Pressable>
+      ) : null}
+      <Button label="Add to library" onPress={onSubmit} loading={add.isPending || saving} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  soon: { gap: 2, marginTop: -space.sm },
+  soonTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ink },
+  suggest: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start', padding: 14, borderRadius: 16, borderWidth: 1, borderColor: '#E5E5E3' },
+  check: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, borderColor: '#9A9A97', alignItems: 'center', justifyContent: 'center' },
+  checkOn: { backgroundColor: colors.ink, borderColor: colors.ink },
   source: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: space.md, borderRadius: 16, backgroundColor: '#F6F6F4' },
   sourceLabel: { fontFamily: fonts.regular, fontSize: 13, color: colors.ink },
   small: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: '#626262', marginTop: -space.sm },

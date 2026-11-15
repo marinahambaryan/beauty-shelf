@@ -59,7 +59,8 @@ const LIBRARY_SELECT = `
   finished_at, opened_on, lasts_months, position, created_at, updated_at, version,
   archived_at, archive_reason, archive_note, lent_to, remind_on,
   product_variants(label, image_url, product_id, products(name, category, image_url, brands(name))),
-  personal_products(brand_name, name, category, variant_label, image_path, source_url)
+  personal_products(brand_name, name, category, variant_label, image_path, source_url, linked_variant_id,
+    linked:product_variants(image_url, product_id, products(image_url)))
 ` as const;
 
 export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
@@ -109,17 +110,20 @@ export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
       };
     }
     const p = row.personal_products;
+    // Once the catalogue has it (D38), it shows the catalogue photo and everyone's ratings;
+    // your own photo, if you gave one, still wins (withPhotos).
+    const linked = p?.linked ?? null;
     return {
       ...base,
       source: 'personal' as const,
       variantId: null,
-      productId: null,
+      productId: linked?.product_id ?? null,
       personalProductId: row.personal_product_id,
       brand: p?.brand_name ?? '',
       name: p?.name ?? '',
       variant: p?.variant_label ?? null,
       category: p?.category ?? 'other',
-      imageUrl: null,
+      imageUrl: linked ? catalogImageUrl(linked.image_url ?? linked.products?.image_url ?? null) : null,
       imagePath: p?.image_path ?? null,
       sourceUrl: p?.source_url ?? null,
     };

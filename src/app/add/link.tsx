@@ -33,7 +33,8 @@ function openForm(result: LinkLookup | null, link: string) {
       ...(p?.variant ? { variant: p.variant } : {}),
       ...(p?.variants.length ? { variants: JSON.stringify(p.variants) } : {}),
       ...(p?.category ? { category: p.category } : {}),
-      ...(p?.imageUrl ? { photo: p.imageUrl } : {}),
+      ...(p?.images.length ? { images: JSON.stringify(p.images.slice(0, 6)) } : {}),
+      ...(p?.barcode ? { barcode: p.barcode } : {}),
       ...(result?.missing.length ? { missing: result.missing.join(',') } : {}),
     },
   });

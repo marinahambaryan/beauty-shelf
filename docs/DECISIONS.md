@@ -188,3 +188,14 @@ Not everything gets used up. A product can now be **archived**: expired, didn't 
 
 Data: `library_items.archived_at`, `archive_reason`, `archive_note`, `lent_to`, `remind_on`, with checks; events `archived` (reason in metadata) and `restored`.
 
+
+## D38 · Products from a link stand as a drawing until the catalogue has a photo
+*15 Nov 2026*
+
+D34 put the shop's photo on the shelf, but shop photos are often lifestyle shots, cropped or on a coloured background, and we may not have the right to show them. Now a product added from a link stands on the shelf as the usual drawing, with **Photo coming soon** on its page ("· In review" while a suggestion waits). You can still add your own photo.
+
+- **Suggest it for the catalogue** is ticked by default on the link form. It sends the brand, name, shade or size, category, the link, the barcode if the page had one, and the addresses of up to six photos on the page. Never notes, ratings or dates.
+- **Admin** sees the link, the barcode and the page photos (for reference, not stored) and chooses the catalogue image: upload one, use a page photo (only with the brand's permission; the console fetches it, checks it is a JPEG, PNG or WebP up to 2 MB, and stores its own copy), or keep the drawing.
+- **Approving** (or linking to an existing product) links the person's entry to the catalogue product, so its photo replaces the drawing everywhere, and records a `catalogued` event: the Diary says "X joined the catalogue" and Needs you shows it for two weeks with **See it**.
+
+Data: `catalog_submissions.source_url`, `page_image_urls` (≤ 6), `barcode`; `submit_personal_product(…, p_page_image_urls, p_barcode)`; `admin_approve_submission(…, p_image_url)`; event `catalogued`. The edge function now returns `images` (up to six) instead of one photo.

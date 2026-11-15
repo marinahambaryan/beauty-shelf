@@ -49,7 +49,7 @@ export type Database = {
                   ]
                 },"catalog_submissions": {
                   Row: {
-                    "brand_name": string,"category": Database["public"]['Enums']["product_category"],"created_at": string,"id": string,"image_path": string | null,"name": string,"note": string | null,"personal_product_id": string,"product_id": string | null,"review_note": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": Database["public"]['Enums']["submission_status"],"user_id": string,"variant_id": string | null,"variant_label": string | null
+                    "barcode": string | null,"brand_name": string,"category": Database["public"]['Enums']["product_category"],"created_at": string,"id": string,"image_path": string | null,"name": string,"note": string | null,"page_image_urls": string[] | null,"personal_product_id": string,"product_id": string | null,"review_note": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"source_url": string | null,"status": Database["public"]['Enums']["submission_status"],"user_id": string,"variant_id": string | null,"variant_label": string | null
                   }
                   ComputedFields: never
                   Insert: {
@@ -463,11 +463,11 @@ isOneToOne: false
 { Args: { "p_name": string }; Returns: boolean
                            },
 "submit_personal_product":
-{ Args: { "p_note"?: string,"p_personal_product_id": string }; Returns: string
+{ Args: { "p_barcode"?: string,"p_note"?: string,"p_page_image_urls"?: string[],"p_personal_product_id": string }; Returns: string
                            }
           }
           Enums: {
-            "catalog_status": "active"|"archived","collection_look": "board"|"mini_shelf"|"pouch"|"basket","collection_type": "custom"|"shopping"|"shelf","ownership_status": "owned"|"wishlist"|"finished","product_category": "makeup"|"skincare"|"fragrance"|"haircare"|"body"|"tools"|"other","product_event_type": "added"|"status_changed"|"finished"|"repurchased"|"purchased"|"opened"|"archived"|"restored","repurchase_intent": "yes"|"no"|"unsure","submission_status": "pending"|"approved"|"rejected","usage_status": "unopened"|"using"|"paused"
+            "catalog_status": "active"|"archived","collection_look": "board"|"mini_shelf"|"pouch"|"basket","collection_type": "custom"|"shopping"|"shelf","ownership_status": "owned"|"wishlist"|"finished","product_category": "makeup"|"skincare"|"fragrance"|"haircare"|"body"|"tools"|"other","product_event_type": "added"|"status_changed"|"finished"|"repurchased"|"purchased"|"opened"|"archived"|"restored"|"catalogued","repurchase_intent": "yes"|"no"|"unsure","submission_status": "pending"|"approved"|"rejected","usage_status": "unopened"|"using"|"paused"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -583,7 +583,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "catalog_status": ["active", "archived"],"collection_look": ["board", "mini_shelf", "pouch", "basket"],"collection_type": ["custom", "shopping", "shelf"],"ownership_status": ["owned", "wishlist", "finished"],"product_category": ["makeup", "skincare", "fragrance", "haircare", "body", "tools", "other"],"product_event_type": ["added", "status_changed", "finished", "repurchased", "purchased", "opened", "archived", "restored"],"repurchase_intent": ["yes", "no", "unsure"],"submission_status": ["pending", "approved", "rejected"],"usage_status": ["unopened", "using", "paused"]
+            "catalog_status": ["active", "archived"],"collection_look": ["board", "mini_shelf", "pouch", "basket"],"collection_type": ["custom", "shopping", "shelf"],"ownership_status": ["owned", "wishlist", "finished"],"product_category": ["makeup", "skincare", "fragrance", "haircare", "body", "tools", "other"],"product_event_type": ["added", "status_changed", "finished", "repurchased", "purchased", "opened", "archived", "restored", "catalogued"],"repurchase_intent": ["yes", "no", "unsure"],"submission_status": ["pending", "approved", "rejected"],"usage_status": ["unopened", "using", "paused"]
           }
         }
 } as const

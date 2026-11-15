@@ -44,6 +44,8 @@ export function eventParts(e: Pick<ProductEvent, 'type' | 'from' | 'to' | 'reaso
       };
     case 'restored':
       return { before: 'Brought back ', product: name, after: '' };
+    case 'catalogued':
+      return { before: '', product: name, after: ' joined the catalogue' };
   }
 }
 

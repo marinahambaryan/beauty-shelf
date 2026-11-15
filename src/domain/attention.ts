@@ -22,7 +22,7 @@ export type AttentionEntry = {
 export type AttentionCard = {
   /** Stable for one situation: a dismissed card returns only when its situation changes. */
   id: string;
-  kind: 'expires' | 'buyAgain' | 'openIt' | 'lent';
+  kind: 'expires' | 'buyAgain' | 'openIt' | 'lent' | 'catalogued';
   itemId: string;
   itemVersion: number;
   /** The few words on the tag that hangs on the product: "3 wks", "opened?". */
@@ -31,7 +31,8 @@ export type AttentionCard = {
   kicker: string;
   title: string;
   body: string;
-  action: { label: string; patch: ItemPatch };
+  /** What the main button does: save a patch, or (open) go to the product. */
+  action: { label: string; patch: ItemPatch; open?: boolean };
   /** A second answer that also saves (lent: "They can keep it"); otherwise Later only hides the card. */
   second?: { label: string; patch: ItemPatch };
   laterLabel: string;
@@ -44,6 +45,8 @@ export const BUY_AGAIN_DAYS = 30;
 /** "Just bought" means moved from Want to Have in the last week. */
 export const JUST_BOUGHT_DAYS = 7;
 export const MAX_CARDS = 3;
+/** "Now in the catalogue" shows for two weeks after approval. */
+export const CATALOGUED_DAYS = 14;
 
 const DAY = 86_400_000;
 
@@ -73,6 +76,7 @@ export function attentionCards(
   const buyAgain: AttentionCard[] = [];
   const openIt: AttentionCard[] = [];
   const lent: AttentionCard[] = [];
+  const catalogued: AttentionCard[] = [];
 
   const justBought = new Set(
     recentEvents
@@ -84,6 +88,26 @@ export function attentionCards(
       )
       .map((e) => e.libraryItemId),
   );
+
+  // A product you added yourself is now in the catalogue (D38): say so once.
+  const names = new Map(entries.map((e) => [e.id, e]));
+  for (const ev of recentEvents) {
+    const e = names.get(ev.libraryItemId);
+    if (ev.type !== 'catalogued' || !e || e.archivedAt) continue;
+    if (now.getTime() - new Date(ev.at).getTime() > CATALOGUED_DAYS * DAY) continue;
+    catalogued.push({
+      id: `catalogued:${e.id}:${ev.id}`,
+      kind: 'catalogued',
+      itemId: e.id,
+      itemVersion: e.version,
+      short: 'new',
+      kicker: 'NOW IN THE CATALOGUE',
+      title: `${e.name} is in the catalogue`,
+      body: 'Thanks for suggesting it. It has its photo and everyone’s ratings now.',
+      action: { label: 'See it', patch: {}, open: true },
+      laterLabel: 'Later',
+    });
+  }
 
   for (const e of entries) {
     if (e.archivedAt) {
@@ -165,5 +189,5 @@ export function attentionCards(
   }
 
   expiring.sort((a, b) => a.days - b.days);
-  return [...expiring.map((x) => x.card), ...lent, ...buyAgain, ...openIt].filter((c) => !dismissed.has(c.id)).slice(0, MAX_CARDS);
+  return [...expiring.map((x) => x.card), ...catalogued, ...lent, ...buyAgain, ...openIt].filter((c) => !dismissed.has(c.id)).slice(0, MAX_CARDS);
 }

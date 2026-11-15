@@ -16,11 +16,33 @@ export async function getSubmission(db: Supabase, personalProductId: string): Pr
 
 export async function sendToCatalogue(
   db: Supabase,
-  input: { personalProductId: string; note: string | null },
+  input: { personalProductId: string; note: string | null; pageImages?: string[]; barcode?: string | null },
 ): Promise<void> {
   const { error } = await db.rpc('submit_personal_product', {
     p_personal_product_id: input.personalProductId,
     p_note: input.note ?? undefined,
+    p_page_image_urls: input.pageImages?.length ? input.pageImages : undefined,
+    p_barcode: input.barcode ?? undefined,
   });
   if (error) throw error;
+}
+
+/**
+ * Add from a link, "Suggest it for the catalogue" (D38): sends the new product with the
+ * page's photo addresses and barcode, for the reviewer to look at. Best effort: the
+ * product is already in the library, so a failed suggestion never undoes that.
+ */
+export async function suggestFromLink(
+  db: Supabase,
+  libraryItemId: string,
+  extra: { pageImages: string[]; barcode: string | null },
+): Promise<boolean> {
+  const { data } = await db.from('library_items').select('personal_product_id').eq('id', libraryItemId).maybeSingle();
+  if (!data?.personal_product_id) return false;
+  try {
+    await sendToCatalogue(db, { personalProductId: data.personal_product_id, note: null, ...extra });
+    return true;
+  } catch {
+    return false;
+  }
 }

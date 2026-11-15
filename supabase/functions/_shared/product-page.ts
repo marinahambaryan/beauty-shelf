@@ -15,6 +15,8 @@ export type LinkProduct = {
   /** A guess from the page's words; the person confirms it. */
   category: Category | null;
   imageUrl: string | null;
+  /** Every product photo on the page (at most 6), for the catalogue reviewer to look at. */
+  images: string[];
   barcode: string | null;
   /** The shop's address, e.g. "glowmart.com". */
   site: string;
@@ -31,6 +33,11 @@ export type LinkLookup = {
 };
 
 const MAX_VARIANTS = 30;
+const MAX_IMAGES = 6;
+
+/** Distinct web addresses, in order, at most six. */
+const uniqueImages = (list: (string | null)[]): string[] =>
+  [...new Set(list.filter((u): u is string => Boolean(u)))].slice(0, MAX_IMAGES);
 
 // ---------------------------------------------------------------------------
 // Text helpers
@@ -145,6 +152,11 @@ export function jsonLdObjects(html: string): Json[] {
   return out;
 }
 
+const allImages = (v: unknown, base: string): (string | null)[] => {
+  if (Array.isArray(v)) return v.flatMap((x) => allImages(x, base));
+  if (isObj(v)) return [absolute(v.url ?? v.contentUrl, base)];
+  return [absolute(v, base)];
+};
 const firstImage = (v: unknown): unknown => {
   if (Array.isArray(v)) return firstImage(v[0]);
   if (isObj(v)) return v.url ?? v.contentUrl;
@@ -187,6 +199,11 @@ function fromJsonLd(objects: Json[], pageUrl: string) {
     variant: picked ? variantLabel(picked, name) : group ? null : variantLabel(product, null),
     variants: [...new Set(labels)],
     imageUrl: absolute(firstImage(picked?.image ?? product.image), pageUrl),
+    images: uniqueImages([
+      ...allImages(picked?.image, pageUrl),
+      ...allImages(product.image, pageUrl),
+      ...variantsRaw.flatMap((v) => allImages(v.image, pageUrl)),
+    ]),
     barcode:
       barcodeOf(self?.gtin13) ?? barcodeOf(self?.gtin12) ?? barcodeOf(self?.gtin14) ?? barcodeOf(self?.gtin8) ?? barcodeOf(self?.gtin),
     description: clean(product.description, 500),
@@ -237,6 +254,7 @@ export function fromShopifyJson(data: unknown, pageUrl: string): (LinkProduct & 
         (Array.isArray(data.images) ? data.images[0] : undefined),
       pageUrl,
     ),
+    images: uniqueImages((Array.isArray(data.images) ? data.images : []).map((u) => absolute(u, pageUrl))),
     barcode: picked ? barcodeOf(picked.barcode) : null,
     site,
     description,
@@ -277,6 +295,11 @@ export function parseProductPage(html: string, pageUrl: string): LinkProduct {
     variants: (ld?.variants ?? []).slice(0, MAX_VARIANTS),
     category: guessCategory(ld?.category, rawName, description),
     imageUrl: ld?.imageUrl ?? absolute(meta.get('og:image:secure_url') ?? meta.get('og:image') ?? meta.get('twitter:image'), pageUrl),
+    images: uniqueImages([
+      ...(ld?.images ?? []),
+      absolute(meta.get('og:image:secure_url') ?? meta.get('og:image'), pageUrl),
+      absolute(meta.get('twitter:image'), pageUrl),
+    ]),
     barcode: ld?.barcode ?? barcodeOf(meta.get('product:retailer_item_id')) ?? null,
     site,
   };
@@ -291,6 +314,7 @@ export function mergeProducts(a: LinkProduct, b: LinkProduct): LinkProduct {
     variants: a.variants.length ? a.variants : b.variants,
     category: a.category ?? b.category,
     imageUrl: a.imageUrl ?? b.imageUrl,
+    images: uniqueImages([...a.images, ...b.images]),
     barcode: a.barcode ?? b.barcode,
     site: a.site || b.site,
   };

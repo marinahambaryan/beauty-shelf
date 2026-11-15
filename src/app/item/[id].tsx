@@ -8,6 +8,7 @@ import { ArchivedPanel, ExpiredBand } from '@/components/archive-panel';
 import { Icon } from '@/components/icons';
 import { RatingInput } from '@/components/rating';
 import { FromEveryone, RatingLine, YourReview } from '@/components/reviews';
+import { PhotoSoon } from '@/components/photo-soon';
 import { SendToCatalogue } from '@/components/send-to-catalogue';
 import { Bottle } from '@/components/shelf';
 import {
@@ -209,6 +210,7 @@ function Editor({
   const savedBest = expiresOn(entry.openedOn, entry.lastsMonths);
   const savedLeft = savedBest ? daysUntil(savedBest) : null;
   const expired = !archived && entry.ownershipStatus === 'owned' && savedBest && savedLeft !== null && savedLeft < 0;
+  const photoSoon = Boolean(entry.personalProductId && entry.sourceUrl && !entry.imageUrl && !entry.productId);
   const discard = () => {
     setForm(toForm(entry));
     setErrors({});
@@ -226,7 +228,7 @@ function Editor({
           <View
             accessible={false}
             importantForAccessibility="no-hide-descendants"
-            style={[styles.heroArt, { top: insets.top + 44 }]}
+            style={[styles.heroArt, { top: insets.top + 44 }, photoSoon && styles.heroArtSoon]}
           >
             {entry.imageUrl ? (
               <Image source={{ uri: entry.imageUrl }} style={StyleSheet.absoluteFill} contentFit="contain" transition={150} />
@@ -240,6 +242,11 @@ function Editor({
           <View style={[styles.heroButton, styles.heroRight, { top: insets.top + 4 }]}>
             <IconButton icon="more" tone="white" size={44} iconSize={20} onPress={openMore} accessibilityLabel="More" />
           </View>
+          {photoSoon && entry.personalProductId ? (
+            <View style={styles.soon}>
+              <PhotoSoon personalProductId={entry.personalProductId} />
+            </View>
+          ) : null}
         </View>
 
         <View style={styles.titleBlock}>
@@ -501,6 +508,8 @@ const styles = StyleSheet.create({
   hero: { marginHorizontal: -space.xl, backgroundColor: '#F6F6F4', overflow: 'hidden' },
   heroArt: { position: 'absolute', left: 48, right: 48, bottom: 20, alignItems: 'center', justifyContent: 'center' },
   heroButton: { position: 'absolute' },
+  heroArtSoon: { bottom: 46 },
+  soon: { position: 'absolute', left: 0, right: 0, bottom: 10, alignItems: 'center' },
   heroLeft: { left: 12 },
   heroRight: { right: 12 },
   // Brand, then the name large, then shade · category · rating.

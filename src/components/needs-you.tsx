@@ -10,7 +10,7 @@ import { Icon, type IconName } from './icons';
 import { openItem } from './ProductRow';
 import { Notice } from './ui';
 
-const ICON: Record<AttentionCard['kind'], IconName> = { expires: 'clock', openIt: 'jar', buyAgain: 'repeat', lent: 'arrowRight' };
+const ICON: Record<AttentionCard['kind'], IconName> = { expires: 'clock', openIt: 'jar', buyAgain: 'repeat', lent: 'arrowRight', catalogued: 'star' };
 const SOFT = 'rgba(255, 255, 255, 0.72)';
 
 /**
@@ -36,7 +36,15 @@ export function NeedsCard({ cards }: { cards: readonly AttentionCard[] }) {
 
   const save = (patch: AttentionCard['action']['patch']) =>
     update.mutate({ id: card.itemId, version: card.itemVersion, patch }, { onSuccess: () => setCleared(true) });
-  const act = () => save(card.action.patch);
+  const act = () => {
+    if (card.action.open) {
+      dismissCard(card.id);
+      setCleared(true);
+      openItem(card.itemId);
+      return;
+    }
+    save(card.action.patch);
+  };
   const later = () => {
     dismissCard(card.id);
     setCleared(true);
