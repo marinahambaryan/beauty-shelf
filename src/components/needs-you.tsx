@@ -10,7 +10,7 @@ import { Icon, type IconName } from './icons';
 import { openItem } from './ProductRow';
 import { Notice } from './ui';
 
-const ICON: Record<AttentionCard['kind'], IconName> = { expires: 'clock', openIt: 'jar', buyAgain: 'repeat' };
+const ICON: Record<AttentionCard['kind'], IconName> = { expires: 'clock', openIt: 'jar', buyAgain: 'repeat', lent: 'arrowRight' };
 const SOFT = 'rgba(255, 255, 255, 0.72)';
 
 /**
@@ -34,11 +34,9 @@ export function NeedsCard({ cards }: { cards: readonly AttentionCard[] }) {
     ) : null;
   }
 
-  const act = () =>
-    update.mutate(
-      { id: card.itemId, version: card.itemVersion, patch: card.action.patch },
-      { onSuccess: () => setCleared(true) },
-    );
+  const save = (patch: AttentionCard['action']['patch']) =>
+    update.mutate({ id: card.itemId, version: card.itemVersion, patch }, { onSuccess: () => setCleared(true) });
+  const act = () => save(card.action.patch);
   const later = () => {
     dismissCard(card.id);
     setCleared(true);
@@ -74,6 +72,16 @@ export function NeedsCard({ cards }: { cards: readonly AttentionCard[] }) {
             >
               {busy ? <ActivityIndicator color={colors.ink} /> : <Text style={styles.primaryLabel}>{card.action.label}</Text>}
             </Pressable>
+            {card.second ? (
+              <Pressable
+                onPress={() => save(card.second!.patch)}
+                disabled={busy}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.later, pressed && styles.pressed]}
+              >
+                <Text style={styles.laterLabel}>{card.second.label}</Text>
+              </Pressable>
+            ) : null}
             <Pressable
               onPress={later}
               accessibilityRole="button"
@@ -108,7 +116,7 @@ const styles = StyleSheet.create({
   pager: { fontFamily: fonts.regular, fontSize: 12, color: SOFT },
   title: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 22, color: colors.ground, marginTop: 4 },
   body: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: SOFT, marginTop: 2 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 14 },
   primary: { minHeight: 38, paddingHorizontal: space.lg, borderRadius: 19, backgroundColor: colors.ground, justifyContent: 'center' },
   primaryLabel: { fontFamily: fonts.semibold, fontSize: 13, color: colors.ink },
   later: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center' },

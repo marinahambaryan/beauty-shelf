@@ -42,7 +42,8 @@ export default function HomeScreen() {
   const data = useMemo(() => library.data ?? [], [library.data]);
   const cards = useMemo(() => attentionCards(data, events.data ?? [], dismissed), [data, events.data, dismissed]);
 
-  const owned = useMemo(() => data.filter((e) => e.ownershipStatus === 'owned'), [data]);
+  // Archived products (D37) are off the routine and out of Have.
+  const owned = useMemo(() => data.filter((e) => e.ownershipStatus === 'owned' && !e.archivedAt), [data]);
 
   // Your routine's order while a drag is being saved, so the shelf doesn't jump back.
   const [moved, setMoved] = useState<{ version: number; ids: string[] } | null>(null);
@@ -64,7 +65,7 @@ export default function HomeScreen() {
   const saveRoutine = useSaveShelf();
 
   const { arranged, products } = useMemo(() => {
-    const byId = new Map(data.map((e) => [e.id, e]));
+    const byId = new Map(data.filter((e) => !e.archivedAt).map((e) => [e.id, e]));
     const toProduct = (e: LibraryEntry, note: string | null): ShelfProduct => ({
       key: e.id,
       uri: e.imageUrl,

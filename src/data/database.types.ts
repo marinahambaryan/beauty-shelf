@@ -133,14 +133,14 @@ isOneToOne: false
                   ]
                 },"library_items": {
                   Row: {
-                    "catalog_variant_id": string | null,"created_at": string,"finished_at": string | null,"id": string,"lasts_months": number | null,"notes": string | null,"opened_on": string | null,"ownership_status": Database["public"]['Enums']["ownership_status"],"personal_product_id": string | null,"photo_path": string | null,"position": number | null,"rating": number | null,"repurchase_intent": Database["public"]['Enums']["repurchase_intent"] | null,"updated_at": string,"usage_status": Database["public"]['Enums']["usage_status"] | null,"user_id": string,"version": number
+                    "archive_note": string | null,"archive_reason": string | null,"archived_at": string | null,"catalog_variant_id": string | null,"lent_to": string | null,"remind_on": string | null,"created_at": string,"finished_at": string | null,"id": string,"lasts_months": number | null,"notes": string | null,"opened_on": string | null,"ownership_status": Database["public"]['Enums']["ownership_status"],"personal_product_id": string | null,"photo_path": string | null,"position": number | null,"rating": number | null,"repurchase_intent": Database["public"]['Enums']["repurchase_intent"] | null,"updated_at": string,"usage_status": Database["public"]['Enums']["usage_status"] | null,"user_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "catalog_variant_id"?: string | null,"created_at"?: string,"finished_at"?: string | null,"id"?: string,"lasts_months"?: number | null,"notes"?: string | null,"opened_on"?: string | null,"ownership_status": Database["public"]['Enums']["ownership_status"],"personal_product_id"?: string | null,"photo_path"?: string | null,"position"?: number | null,"rating"?: number | null,"repurchase_intent"?: Database["public"]['Enums']["repurchase_intent"] | null,"updated_at"?: string,"usage_status"?: Database["public"]['Enums']["usage_status"] | null,"user_id"?: string,"version"?: number
+                    "archive_note"?: string | null,"archive_reason"?: string | null,"archived_at"?: string | null,"catalog_variant_id"?: string | null,"lent_to"?: string | null,"remind_on"?: string | null,"created_at"?: string,"finished_at"?: string | null,"id"?: string,"lasts_months"?: number | null,"notes"?: string | null,"opened_on"?: string | null,"ownership_status": Database["public"]['Enums']["ownership_status"],"personal_product_id"?: string | null,"photo_path"?: string | null,"position"?: number | null,"rating"?: number | null,"repurchase_intent"?: Database["public"]['Enums']["repurchase_intent"] | null,"updated_at"?: string,"usage_status"?: Database["public"]['Enums']["usage_status"] | null,"user_id"?: string,"version"?: number
                   }
                   Update: {
-                    "catalog_variant_id"?: string | null,"created_at"?: string,"finished_at"?: string | null,"id"?: string,"lasts_months"?: number | null,"notes"?: string | null,"opened_on"?: string | null,"ownership_status"?: Database["public"]['Enums']["ownership_status"],"personal_product_id"?: string | null,"photo_path"?: string | null,"position"?: number | null,"rating"?: number | null,"repurchase_intent"?: Database["public"]['Enums']["repurchase_intent"] | null,"updated_at"?: string,"usage_status"?: Database["public"]['Enums']["usage_status"] | null,"user_id"?: string,"version"?: number
+                    "archive_note"?: string | null,"archive_reason"?: string | null,"archived_at"?: string | null,"catalog_variant_id"?: string | null,"lent_to"?: string | null,"remind_on"?: string | null,"created_at"?: string,"finished_at"?: string | null,"id"?: string,"lasts_months"?: number | null,"notes"?: string | null,"opened_on"?: string | null,"ownership_status"?: Database["public"]['Enums']["ownership_status"],"personal_product_id"?: string | null,"photo_path"?: string | null,"position"?: number | null,"rating"?: number | null,"repurchase_intent"?: Database["public"]['Enums']["repurchase_intent"] | null,"updated_at"?: string,"usage_status"?: Database["public"]['Enums']["usage_status"] | null,"user_id"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -467,7 +467,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "catalog_status": "active"|"archived","collection_look": "board"|"mini_shelf"|"pouch"|"basket","collection_type": "custom"|"shopping"|"shelf","ownership_status": "owned"|"wishlist"|"finished","product_category": "makeup"|"skincare"|"fragrance"|"haircare"|"body"|"tools"|"other","product_event_type": "added"|"status_changed"|"finished"|"repurchased"|"purchased"|"opened","repurchase_intent": "yes"|"no"|"unsure","submission_status": "pending"|"approved"|"rejected","usage_status": "unopened"|"using"|"paused"
+            "catalog_status": "active"|"archived","collection_look": "board"|"mini_shelf"|"pouch"|"basket","collection_type": "custom"|"shopping"|"shelf","ownership_status": "owned"|"wishlist"|"finished","product_category": "makeup"|"skincare"|"fragrance"|"haircare"|"body"|"tools"|"other","product_event_type": "added"|"status_changed"|"finished"|"repurchased"|"purchased"|"opened"|"archived"|"restored","repurchase_intent": "yes"|"no"|"unsure","submission_status": "pending"|"approved"|"rejected","usage_status": "unopened"|"using"|"paused"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -583,7 +583,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "catalog_status": ["active", "archived"],"collection_look": ["board", "mini_shelf", "pouch", "basket"],"collection_type": ["custom", "shopping", "shelf"],"ownership_status": ["owned", "wishlist", "finished"],"product_category": ["makeup", "skincare", "fragrance", "haircare", "body", "tools", "other"],"product_event_type": ["added", "status_changed", "finished", "repurchased", "purchased", "opened"],"repurchase_intent": ["yes", "no", "unsure"],"submission_status": ["pending", "approved", "rejected"],"usage_status": ["unopened", "using", "paused"]
+            "catalog_status": ["active", "archived"],"collection_look": ["board", "mini_shelf", "pouch", "basket"],"collection_type": ["custom", "shopping", "shelf"],"ownership_status": ["owned", "wishlist", "finished"],"product_category": ["makeup", "skincare", "fragrance", "haircare", "body", "tools", "other"],"product_event_type": ["added", "status_changed", "finished", "repurchased", "purchased", "opened", "archived", "restored"],"repurchase_intent": ["yes", "no", "unsure"],"submission_status": ["pending", "approved", "rejected"],"usage_status": ["unopened", "using", "paused"]
           }
         }
 } as const

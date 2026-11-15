@@ -38,7 +38,7 @@ describe('attentionCards', () => {
 
   test('says when something has already expired', () => {
     const [card] = attentionCards([entry({ openedOn: '2026-05-01', lastsMonths: 6 })], [], none, now);
-    expect(card?.title).toBe('Cloud Cream has expired');
+    expect(card?.title).toBe('Cloud Cream is past its date');
   });
 
   test('buy it again: used up in the last month, and you said yes', () => {
@@ -85,5 +85,42 @@ describe('tagFor', () => {
   test('fits on a tag', () => {
     const { tagFor } = jest.requireActual('../attention') as typeof import('../attention');
     expect([tagFor(-3), tagFor(0), tagFor(1), tagFor(9), tagFor(21)]).toEqual(['expired', 'today', '1 day', '9 days', '3 wks']);
+  });
+});
+
+describe('archived products (D37)', () => {
+  const now = new Date(2026, 10, 15, 12, 0);
+  const none = new Set<string>();
+  it('an expired product offers Toss it, which archives it as expired', () => {
+    const [card] = attentionCards([entry({ id: 'x', name: 'Serum C', openedOn: '2025-09-02', lastsMonths: 14 })], [], none, now);
+    expect(card).toMatchObject({ kicker: 'EXPIRED', title: 'Serum C is past its date', laterLabel: 'Still using it' });
+    expect(card?.action.label).toBe('Toss it');
+    expect(card?.action.patch).toMatchObject({ archive_reason: 'expired', lent_to: null });
+    expect(card?.action.patch.archived_at).toBeTruthy();
+  });
+  it('archived products get no reminders', () => {
+    expect(
+      attentionCards(
+        [entry({ openedOn: '2025-09-02', lastsMonths: 14, archivedAt: '2026-11-10T10:00:00Z', archiveReason: 'expired' })],
+        [],
+        none,
+        now,
+      ),
+    ).toEqual([]);
+  });
+  it('a lent product comes back as a reminder on its date', () => {
+    const lentOne = entry({
+      id: 'l',
+      name: 'Cushion 21',
+      archivedAt: '2026-10-14T10:00:00Z',
+      archiveReason: 'lent',
+      lentTo: 'Ani',
+      remindOn: '2026-11-13',
+    });
+    const [card] = attentionCards([lentOne], [], none, now);
+    expect(card).toMatchObject({ kind: 'lent', title: 'Ani has your Cushion 21', kicker: 'LENT · A MONTH AGO' });
+    expect(card?.action).toMatchObject({ label: 'Got it back', patch: { archived_at: null, ownership_status: 'owned' } });
+    expect(card?.second).toMatchObject({ label: 'They can keep it', patch: { archive_reason: 'gave_away' } });
+    expect(attentionCards([{ ...lentOne, remindOn: '2026-12-01' }], [], none, now)).toEqual([]);
   });
 });

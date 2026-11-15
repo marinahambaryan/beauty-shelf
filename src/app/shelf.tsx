@@ -124,7 +124,7 @@ function Editor({
     if (initial) return initial.filter((p) => byId.has(p.libraryItemId));
     if (!firstShelf) return [];
     // The very first shelf starts from what Home shows until then: what's in use.
-    const owned = library.filter((e) => e.ownershipStatus === 'owned');
+    const owned = library.filter((e) => e.ownershipStatus === 'owned' && !e.archivedAt);
     const using = owned.filter((e) => e.usageStatus === 'using');
     return (using.length ? using : owned).slice(0, 6).map((e) => ({ libraryItemId: e.id, note: null }));
   });
@@ -140,7 +140,7 @@ function Editor({
   const full = placements.length >= SHELF_CAPACITY;
   const placedIds = new Set(placements.map((p) => p.libraryItemId));
   // The shelf is what you use now, so you add from Have.
-  const rest = library.filter((e) => !placedIds.has(e.id) && e.ownershipStatus === 'owned');
+  const rest = library.filter((e) => !placedIds.has(e.id) && e.ownershipStatus === 'owned' && !e.archivedAt);
 
   const move = (from: number, to: number) =>
     setPlacements((ps) => {

@@ -1,5 +1,5 @@
 import type { ProductEvent } from '@/domain/events';
-import { dateLabel, daysUntil, expiresOn, timeLeftLabel, todayISO, type ItemPatch, type OwnershipStatus, type RepurchaseIntent, type UsageStatus } from '@/domain/library';
+import { archivePatch, dateLabel, daysUntil, expiresOn, timeLeftLabel, restorePatch, todayISO, type ItemPatch, type OwnershipStatus, type RepurchaseIntent, type UsageStatus } from '@/domain/library';
 
 /** What a card needs to know about a library entry. */
 export type AttentionEntry = {
@@ -12,12 +12,17 @@ export type AttentionEntry = {
   finishedAt: string | null;
   openedOn: string | null;
   lastsMonths: number | null;
+  /** Archived products get no reminders, except a lent one when it's time to ask for it back (D37). */
+  archivedAt?: string | null;
+  archiveReason?: string | null;
+  lentTo?: string | null;
+  remindOn?: string | null;
 };
 
 export type AttentionCard = {
   /** Stable for one situation: a dismissed card returns only when its situation changes. */
   id: string;
-  kind: 'expires' | 'buyAgain' | 'openIt';
+  kind: 'expires' | 'buyAgain' | 'openIt' | 'lent';
   itemId: string;
   itemVersion: number;
   /** The few words on the tag that hangs on the product: "3 wks", "opened?". */
@@ -27,6 +32,8 @@ export type AttentionCard = {
   title: string;
   body: string;
   action: { label: string; patch: ItemPatch };
+  /** A second answer that also saves (lent: "They can keep it"); otherwise Later only hides the card. */
+  second?: { label: string; patch: ItemPatch };
   laterLabel: string;
 };
 
@@ -65,6 +72,7 @@ export function attentionCards(
   const expiring: { days: number; card: AttentionCard }[] = [];
   const buyAgain: AttentionCard[] = [];
   const openIt: AttentionCard[] = [];
+  const lent: AttentionCard[] = [];
 
   const justBought = new Set(
     recentEvents
@@ -78,6 +86,25 @@ export function attentionCards(
   );
 
   for (const e of entries) {
+    if (e.archivedAt) {
+      if (e.archiveReason === 'lent' && e.remindOn && e.remindOn <= today) {
+        const since = -daysUntil(e.archivedAt.slice(0, 10), now);
+        lent.push({
+          id: `lent:${e.id}:${e.remindOn}`,
+          kind: 'lent',
+          itemId: e.id,
+          itemVersion: e.version,
+          short: 'lent',
+          kicker: since >= 28 ? `LENT · ${Math.round(since / 30) <= 1 ? 'A MONTH' : `${Math.round(since / 30)} MONTHS`} AGO` : 'LENT',
+          title: `${e.lentTo ?? 'Someone'} has your ${e.name}`,
+          body: 'Got it back? Or they can keep it.',
+          action: { label: 'Got it back', patch: restorePatch('owned') },
+          second: { label: 'They can keep it', patch: { archive_reason: 'gave_away', lent_to: null, remind_on: null } },
+          laterLabel: 'Later',
+        });
+      }
+      continue;
+    }
     if (e.ownershipStatus === 'owned') {
       const best = expiresOn(e.openedOn, e.lastsMonths);
       if (best) {
@@ -92,10 +119,14 @@ export function attentionCards(
               itemVersion: e.version,
               short: tagFor(days),
               kicker: days < 0 ? 'EXPIRED' : 'EXPIRES SOON',
-              title: days < 0 ? `${e.name} has expired` : `${e.name} expires soon`,
+              title: days < 0 ? `${e.name} is past its date` : `${e.name} expires soon`,
               body: `Best before ${dateLabel(best)} · ${timeLeftLabel(days)}`,
-              action: { label: 'Mark used up', patch: { ownership_status: 'finished', usage_status: null } },
-              laterLabel: 'Later',
+              // Past its date: Toss it archives it as expired (D37); still using it just hides the card.
+              action:
+                days < 0
+                  ? { label: 'Toss it', patch: archivePatch('expired', {}, now) }
+                  : { label: 'Mark used up', patch: { ownership_status: 'finished', usage_status: null } },
+              laterLabel: days < 0 ? 'Still using it' : 'Later',
             },
           });
         }
@@ -134,5 +165,5 @@ export function attentionCards(
   }
 
   expiring.sort((a, b) => a.days - b.days);
-  return [...expiring.map((x) => x.card), ...buyAgain, ...openIt].filter((c) => !dismissed.has(c.id)).slice(0, MAX_CARDS);
+  return [...expiring.map((x) => x.card), ...lent, ...buyAgain, ...openIt].filter((c) => !dismissed.has(c.id)).slice(0, MAX_CARDS);
 }

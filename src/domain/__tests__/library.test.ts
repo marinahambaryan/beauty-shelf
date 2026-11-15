@@ -63,3 +63,25 @@ describe('matchesQuery', () => {
     expect(matchesQuery({ brand: 'ブランド', name: 'リップ' }, 'リップ')).toBe(true);
   });
 });
+
+describe('archivePatch / restorePatch (D37)', () => {
+  const { archivePatch, restorePatch } = jest.requireActual('../library') as typeof import('../library');
+  const now = new Date('2026-11-15T10:00:00Z');
+  it('archives with an optional reason; lent keeps who has it, others drop it', () => {
+    expect(archivePatch(null, {}, now)).toEqual({ archived_at: now.toISOString(), archive_reason: null, archive_note: null, lent_to: null, remind_on: null });
+    expect(archivePatch('lent', { lentTo: ' Ani ', remindOn: '2026-12-15', note: '  too dark ' }, now)).toMatchObject({
+      archive_reason: 'lent',
+      lent_to: 'Ani',
+      remind_on: '2026-12-15',
+      archive_note: 'too dark',
+    });
+    expect(archivePatch('expired', { lentTo: 'Ani' }, now)).toMatchObject({ lent_to: null, remind_on: null });
+    expect(archivePatch('other', { note: 'x'.repeat(200) }, now).archive_note).toHaveLength(140);
+  });
+  it('restores, optionally into another tab', () => {
+    expect(restorePatch()).toEqual({ archived_at: null, archive_reason: null, archive_note: null, lent_to: null, remind_on: null });
+    expect(restorePatch('wishlist')).toMatchObject({ ownership_status: 'wishlist', usage_status: null });
+    expect(restorePatch('owned')).toMatchObject({ ownership_status: 'owned' });
+    expect(restorePatch('owned')).not.toHaveProperty('usage_status');
+  });
+});

@@ -1,0 +1,120 @@
+import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { EmptyWords } from '@/components/empty-shelf';
+import { Bottle } from '@/components/shelf';
+import { Chips, ErrorState, LoadingState, Screen, TopBar } from '@/components/ui';
+import { useUpdateItem } from '@/data/mutations';
+import { useLibrary } from '@/data/queries';
+import { archiveLine } from '@/domain/archive';
+import { archiveReasonLabel, restorePatch, type ArchiveReason } from '@/domain/library';
+import { toAppError } from '@/lib/errors';
+import { goBack } from '@/lib/navigation';
+import { colors, fonts, space } from '@/theme/tokens';
+
+type Filter = 'all' | ArchiveReason | 'none';
+
+/**
+ * Archived (D37): products you're done with that weren't used up. Nothing here is
+ * deleted; open one to bring it back. Lent ones can come back from the list.
+ */
+export default function ArchivedScreen() {
+  const library = useLibrary();
+  const update = useUpdateItem();
+  const [filter, setFilter] = useState<Filter>('all');
+  const archived = useMemo(
+    () => (library.data ?? []).filter((e) => e.archivedAt).sort((a, b) => (b.archivedAt ?? '').localeCompare(a.archivedAt ?? '')),
+    [library.data],
+  );
+  const reasons = useMemo(() => {
+    const seen = new Map<Filter, number>();
+    for (const e of archived) {
+      const k: Filter = e.archiveReason ?? 'none';
+      seen.set(k, (seen.get(k) ?? 0) + 1);
+    }
+    return seen;
+  }, [archived]);
+  const shown = filter === 'all' ? archived : archived.filter((e) => (e.archiveReason ?? 'none') === filter);
+  const label = (f: Filter) => (f === 'all' ? 'All' : f === 'none' ? 'No reason' : f === 'lent' ? 'Lent' : archiveReasonLabel[f]);
+
+  return (
+    <Screen bottomInset>
+      <TopBar onBack={() => goBack('/profile')} title="Archived" />
+      <Text style={styles.lead}>Products you’re done with that weren’t used up. Nothing here is deleted; open one to bring it back.</Text>
+      {library.isPending ? (
+        <LoadingState label="Loading your archive" />
+      ) : library.isError ? (
+        <ErrorState message={toAppError(library.error).message} onRetry={() => library.refetch()} />
+      ) : !archived.length ? (
+        <EmptyWords title="Nothing archived" body="When something expires, doesn’t suit you or goes to a friend, archive it from its page (⋯)." />
+      ) : (
+        <>
+          {reasons.size > 1 ? (
+            <Chips
+              scroll
+              options={(['all', ...reasons.keys()] as Filter[]).map((f) => ({
+                value: f,
+                label: `${label(f)} · ${f === 'all' ? archived.length : reasons.get(f)}`,
+              }))}
+              value={filter}
+              onChange={setFilter}
+              accessibilityLabel="Show"
+            />
+          ) : null}
+          {update.isError ? <Text style={styles.error}>{toAppError(update.error).message}</Text> : null}
+          <View>
+            {shown.map((e) => (
+              <View key={e.id} style={styles.row}>
+                <Pressable
+                  onPress={() => router.push({ pathname: '/item/[id]', params: { id: e.id } })}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${e.brand} ${e.name}. ${archiveLine(e)}`}
+                  style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}
+                >
+                  <View style={styles.thumb}>
+                    <Bottle uri={e.imageUrl} category={e.category} name={e.name} photoHeight={52} />
+                  </View>
+                  <View style={styles.flex}>
+                    <Text style={styles.brand}>{e.brand}</Text>
+                    <Text style={styles.name} numberOfLines={1}>
+                      {e.name}
+                    </Text>
+                    <Text style={styles.line} numberOfLines={1}>
+                      {archiveLine(e)}
+                    </Text>
+                  </View>
+                </Pressable>
+                {e.archiveReason === 'lent' ? (
+                  <Pressable
+                    onPress={() => update.mutate({ id: e.id, version: e.version, patch: restorePatch('owned') })}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Got ${e.name} back`}
+                    style={({ pressed }) => [styles.back, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.backLabel}>Got it back</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ))}
+          </View>
+        </>
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1, minWidth: 0 },
+  lead: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: '#626262', marginTop: -space.sm },
+  error: { fontFamily: fonts.regular, fontSize: 14, color: colors.danger },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 72, borderBottomWidth: 1, borderColor: '#EFEFED' },
+  rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
+  thumb: { width: 48, alignItems: 'center', opacity: 0.55 },
+  brand: { fontFamily: fonts.regular, fontSize: 12, color: '#626262' },
+  name: { fontFamily: fonts.medium, fontSize: 15, color: colors.ink },
+  line: { fontFamily: fonts.regular, fontSize: 12, color: '#626262', marginTop: 2 },
+  back: { height: 32, paddingHorizontal: space.md, borderRadius: 16, backgroundColor: colors.ink, justifyContent: 'center' },
+  backLabel: { fontFamily: fonts.semibold, fontSize: 12, color: colors.ground },
+  pressed: { opacity: 0.55 },
+});

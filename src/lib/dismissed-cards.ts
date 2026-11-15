@@ -27,6 +27,14 @@ export function dismissCard(id: string) {
   AsyncStorage.setItem(KEY, JSON.stringify([...dismissed])).catch(() => {});
 }
 
+/** Brings a hidden card back (Undo on "Still using it"). */
+export function undismissCard(id: string) {
+  if (!dismissed.has(id)) return;
+  dismissed = new Set([...dismissed].filter((x) => x !== id));
+  emit();
+  AsyncStorage.setItem(KEY, JSON.stringify([...dismissed])).catch(() => {});
+}
+
 const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => listeners.delete(l);

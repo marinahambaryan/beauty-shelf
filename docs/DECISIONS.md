@@ -176,3 +176,15 @@ Home's reminders move from tags on the products (D29, option D) to one black car
 
 Why: the tags were easy to overlook and the "opened?" tag looked like admin on the glass. One card is hard to miss and keeps the shelf calm. The cost is about 130 pt above the shelf while something is waiting.
 
+## D37 · Archive a product, with an optional reason
+*15 Nov 2026*
+
+Not everything gets used up. A product can now be **archived**: expired, didn't suit me, gave it away, lent it, lost or broke it, or something else in your own words (a note of up to 140 characters). Used up stays its own tab, so it remains a true list of empties; Used up · Have · Want hold only what isn't archived, and the archive is a quiet list reached from Profile ("Archived · N").
+
+- **How:** ⋯ → Archive on the product page, in one tap. The reason is optional: the archived page offers to add one, and to change it later. Nothing is deleted; Bring it back restores it, Buy it again moves it to Want.
+- **Expired:** when a product in Have is past its date, the top of Yours becomes a black band with **Toss it** (archive as expired) and **Still using it** (hide it; Undo brings it back). The Needs you card offers the same two answers instead of "Mark used up", and they share one id, so answering in one place answers both.
+- **Lent:** who has it, and an optional reminder after a month. The archived page and the Archived list offer **Got it back** (back to Have); the reminder card adds **They can keep it** (becomes Gave it away).
+- **Effects:** archiving keeps status, rating, notes and history; it takes the product off the routine shelf (a database trigger), and archived products get no reminders except the lent one. The Diary records "Archived Serum C · expired", "Lent Cushion 21 to Ani" and "Brought back …". Search shows "Archived" next to a product you archived.
+
+Data: `library_items.archived_at`, `archive_reason`, `archive_note`, `lent_to`, `remind_on`, with checks; events `archived` (reason in metadata) and `restored`.
+

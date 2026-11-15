@@ -23,6 +23,24 @@ export const usageLabel: Record<UsageStatus, string> = {
   using: 'Using',
   paused: 'Paused',
 };
+/** Why a product was archived (D37). Used up isn't one: that has its own tab. */
+export type ArchiveReason = 'expired' | 'didnt_suit' | 'gave_away' | 'lent' | 'lost' | 'other';
+export const ARCHIVE_REASONS: readonly ArchiveReason[] = ['expired', 'didnt_suit', 'gave_away', 'lent', 'lost', 'other'];
+export const archiveReasonLabel: Record<ArchiveReason, string> = {
+  expired: 'Expired',
+  didnt_suit: 'Didn’t suit me',
+  gave_away: 'Gave it away',
+  lent: 'Lent it',
+  lost: 'Lost or broke it',
+  other: 'Something else',
+};
+export const isArchiveReason = (v: unknown): v is ArchiveReason =>
+  typeof v === 'string' && (ARCHIVE_REASONS as readonly string[]).includes(v);
+/** A note on an archived product: one short line. */
+export const ARCHIVE_NOTE_MAX = 140;
+/** Ask for a lent product back after this many days. */
+export const LENT_REMIND_DAYS = 30;
+
 export const categoryLabel: Record<ProductCategory, string> = {
   makeup: 'Makeup',
   skincare: 'Skincare',
@@ -141,7 +159,41 @@ export type ItemPatch = Partial<{
   opened_on: string | null;
   lasts_months: number | null;
   notes: string | null;
+  archived_at: string | null;
+  archive_reason: ArchiveReason | null;
+  archive_note: string | null;
+  lent_to: string | null;
+  remind_on: string | null;
 }>;
+
+/** Archive now; the reason, note and who has it are optional (D37). */
+export function archivePatch(
+  reason: ArchiveReason | null = null,
+  extra: { note?: string | null; lentTo?: string | null; remindOn?: string | null } = {},
+  now: Date = new Date(),
+): ItemPatch {
+  const note = extra.note?.trim() || null;
+  const lent = reason === 'lent';
+  return {
+    archived_at: now.toISOString(),
+    archive_reason: reason,
+    archive_note: note ? note.slice(0, ARCHIVE_NOTE_MAX) : null,
+    lent_to: lent ? extra.lentTo?.trim() || null : null,
+    remind_on: lent ? (extra.remindOn ?? null) : null,
+  };
+}
+
+/** Brings an archived product back, optionally into another tab (Got it back → Have). */
+export function restorePatch(status?: OwnershipStatus): ItemPatch {
+  return {
+    archived_at: null,
+    archive_reason: null,
+    archive_note: null,
+    lent_to: null,
+    remind_on: null,
+    ...(status ? { ownership_status: status, ...(status !== 'owned' ? { usage_status: null } : {}) } : {}),
+  };
+}
 
 /**
  * The columns that actually changed between the saved item and the draft, applying the

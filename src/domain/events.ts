@@ -1,5 +1,5 @@
 import type { Database } from '@/data/database.types';
-import { ownershipLabel, type OwnershipStatus } from '@/domain/library';
+import { archiveReasonLabel, isArchiveReason, ownershipLabel, type OwnershipStatus } from '@/domain/library';
 
 export type ProductEventType = Database['public']['Enums']['product_event_type'];
 
@@ -11,6 +11,9 @@ export type ProductEvent = {
   to: OwnershipStatus | null;
   /** ISO timestamp. */
   at: string;
+  /** Archived: why, and who has it when lent (D37). */
+  reason?: string | null;
+  lentTo?: string | null;
 };
 
 const place = (s: OwnershipStatus | null) => (s ? ownershipLabel[s] : 'your library');
@@ -18,7 +21,7 @@ const place = (s: OwnershipStatus | null) => (s ? ownershipLabel[s] : 'your libr
 /** One event split around the product's name, so the name can be set in bold. */
 export type EventParts = { before: string; product: string; after: string };
 
-export function eventParts(e: Pick<ProductEvent, 'type' | 'from' | 'to'>, name: string): EventParts {
+export function eventParts(e: Pick<ProductEvent, 'type' | 'from' | 'to' | 'reason' | 'lentTo'>, name: string): EventParts {
   switch (e.type) {
     case 'added':
       return { before: 'Added ', product: name, after: ` to ${place(e.to)}` };
@@ -32,11 +35,20 @@ export function eventParts(e: Pick<ProductEvent, 'type' | 'from' | 'to'>, name: 
       return { before: 'Opened ', product: name, after: '' };
     case 'status_changed':
       return { before: 'Moved ', product: name, after: ` from ${place(e.from)} to ${place(e.to)}` };
+    case 'archived':
+      if (e.reason === 'lent') return { before: 'Lent ', product: name, after: e.lentTo ? ` to ${e.lentTo}` : '' };
+      return {
+        before: 'Archived ',
+        product: name,
+        after: isArchiveReason(e.reason) ? ` · ${archiveReasonLabel[e.reason].toLowerCase()}` : '',
+      };
+    case 'restored':
+      return { before: 'Brought back ', product: name, after: '' };
   }
 }
 
 /** One line of recent activity, in the app's words: "Moved Rose Balm from Want to Have". */
-export function describeEvent(e: Pick<ProductEvent, 'type' | 'from' | 'to'>, name: string): string {
+export function describeEvent(e: Pick<ProductEvent, 'type' | 'from' | 'to' | 'reason' | 'lentTo'>, name: string): string {
   const p = eventParts(e, name);
   return p.before + p.product + p.after;
 }

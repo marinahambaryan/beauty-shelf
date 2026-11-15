@@ -334,7 +334,7 @@ function ResultRow({
   onAdd: () => void;
   adding: boolean;
 }) {
-  const where = existing ? ownershipLabel[existing.ownershipStatus] : null;
+  const where = existing ? (existing.archivedAt ? 'Archived' : ownershipLabel[existing.ownershipStatus]) : null;
   // The + sits beside the row's button, not inside it: a button can't contain a button.
   return (
     <View style={styles.resultRow}>
@@ -380,7 +380,7 @@ function TopRatedRow({ product, existing, onPress }: { product: TopRated; existi
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${product.brand}, ${product.name}, rated ${product.average} by ${product.ratings} people${existing ? `, in your library, ${ownershipLabel[existing.ownershipStatus]}` : ''}`}
+      accessibilityLabel={`${product.brand}, ${product.name}, rated ${product.average} by ${product.ratings} people${existing ? `, in your library, ${(existing.archivedAt ? 'Archived' : ownershipLabel[existing.ownershipStatus])}` : ''}`}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <Thumb uri={product.imageUrl} category={product.category} name={product.name} />

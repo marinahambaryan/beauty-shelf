@@ -64,7 +64,9 @@ export default function ProfileScreen() {
   // Your public review name, else the name you gave when signing up (private), else your email's first part.
   const signUpName = typeof session?.user.user_metadata?.name === 'string' ? session.user.user_metadata.name.trim() : '';
   const name = profile.data?.displayName?.trim() || signUpName || session?.user.email?.split('@')[0] || 'You';
-  const data = useMemo(() => library.data ?? [], [library.data]);
+  // Used up · Have · Want hold what isn't archived; archived products have their own list (D37).
+  const data = useMemo(() => (library.data ?? []).filter((e) => !e.archivedAt), [library.data]);
+  const archivedCount = useMemo(() => (library.data ?? []).filter((e) => e.archivedAt).length, [library.data]);
   const counts = useMemo(() => {
     const c: Record<OwnershipStatus, number> = { wishlist: 0, owned: 0, finished: 0 };
     for (const e of data) c[e.ownershipStatus] += 1;
@@ -221,6 +223,18 @@ export default function ProfileScreen() {
           ))}
         </View>
       )}
+      {archivedCount ? (
+        <Pressable
+          onPress={() => router.push('/archived')}
+          accessibilityRole="link"
+          accessibilityLabel={`Archived, ${archivedCount} ${archivedCount === 1 ? 'product' : 'products'}`}
+          style={({ pressed }) => [styles.archivedLink, pressed && styles.pressed]}
+        >
+          <Icon name="archive" size={18} />
+          <Text style={styles.archivedText}>{`Archived · ${archivedCount}`}</Text>
+          <Icon name="chevronRight" size={16} />
+        </Pressable>
+      ) : null}
     </Screen>
   );
 }
@@ -277,6 +291,8 @@ function ListRow({ entry, inRoutine }: { entry: LibraryEntry; inRoutine: boolean
 }
 
 const styles = StyleSheet.create({
+  archivedLink: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48, borderTopWidth: 1, borderColor: LINE, marginTop: space.sm },
+  archivedText: { flex: 1, fontFamily: fonts.medium, fontSize: 15, color: colors.ink },
   empty: { gap: space.xl, paddingTop: space.xl },
   flex: { flex: 1 },
   pressed: { opacity: 0.55 },

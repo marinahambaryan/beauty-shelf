@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ArchivedPanel, ExpiredBand } from '@/components/archive-panel';
 import { Icon } from '@/components/icons';
 import { RatingInput } from '@/components/rating';
 import { FromEveryone, RatingLine, YourReview } from '@/components/reviews';
@@ -28,6 +29,7 @@ import type { LibraryEntry } from '@/data/library';
 import { useDeleteItem, useUpdateItem } from '@/data/mutations';
 import { useLibraryItem } from '@/data/queries';
 import {
+  archivePatch,
   categoryLabel,
   dateLabel,
   daysUntil,
@@ -38,6 +40,7 @@ import {
   ownershipLabel,
   REPURCHASE_INTENTS,
   repurchaseLabel,
+  restorePatch,
   timeLeftLabel,
   todayISO,
   type ItemDraft,
@@ -126,9 +129,11 @@ function Editor({
   const [confirmInline, setConfirmInline] = useState(false);
   const [editingNote, setEditingNote] = useState(false);
   const [editingOpened, setEditingOpened] = useState(false);
+  const [menuInline, setMenuInline] = useState(false);
   const insets = useSafeAreaInsets();
   const update = useUpdateItem();
   const remove = useDeleteItem();
+  const archiver = useUpdateItem();
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }));
 
@@ -183,13 +188,27 @@ function Editor({
           return total > 0 ? Math.min(1, Math.max(0, (total - left) / total)) : 1;
         })()
       : 0;
+  // ⋯ → Archive in one tap; the reason is optional and added on the page (D37).
+  const archived = Boolean(entry.archivedAt);
+  const toggleArchive = () => {
+    setMenuInline(false);
+    if (dirty) {
+      if (process.env.EXPO_OS !== 'web') Alert.alert('Save or discard your changes first');
+      return;
+    }
+    archiver.mutate({ id: entry.id, version: entry.version, patch: archived ? restorePatch() : archivePatch() });
+  };
   const openMore = () => {
-    if (process.env.EXPO_OS === 'web') return setConfirmInline(true);
+    if (process.env.EXPO_OS === 'web') return setMenuInline((v) => !v);
     Alert.alert(entry.name, undefined, [
+      { text: archived ? 'Bring it back' : 'Archive', onPress: toggleArchive },
       { text: 'Delete from library', style: 'destructive', onPress: askDelete },
       { text: 'Cancel', style: 'cancel' },
     ]);
   };
+  const savedBest = expiresOn(entry.openedOn, entry.lastsMonths);
+  const savedLeft = savedBest ? daysUntil(savedBest) : null;
+  const expired = !archived && entry.ownershipStatus === 'owned' && savedBest && savedLeft !== null && savedLeft < 0;
   const discard = () => {
     setForm(toForm(entry));
     setErrors({});
@@ -245,6 +264,14 @@ function Editor({
             <Button label="Cancel" variant="plain" onPress={() => setConfirmInline(false)} disabled={remove.isPending} />
           </View>
         ) : null}
+        {menuInline ? (
+          <View style={styles.confirm}>
+            <Button label={archived ? 'Bring it back' : 'Archive'} variant="secondary" onPress={toggleArchive} />
+            <Button label="Delete from library" variant="danger" onPress={() => { setMenuInline(false); askDelete(); }} />
+            <Button label="Cancel" variant="plain" onPress={() => setMenuInline(false)} />
+          </View>
+        ) : null}
+        {archiver.isError ? <Notice>{toAppError(archiver.error).message}</Notice> : null}
         {remove.isError ? <Notice>{toAppError(remove.error).message}</Notice> : null}
 
         <View style={styles.section}>
@@ -255,12 +282,19 @@ function Editor({
             <Text style={styles.headHint}>Only you see this</Text>
           </View>
 
-          <Segmented
-            options={OWNERSHIP_STATUSES.map((st) => ({ value: st, label: ownershipLabel[st] }))}
-            value={form.ownershipStatus}
-            onChange={(st) => set('ownershipStatus', st)}
-            accessibilityLabel="Where it is"
-          />
+          {archived ? (
+            <ArchivedPanel entry={entry} />
+          ) : (
+            <>
+              {expired && savedBest && savedLeft !== null ? <ExpiredBand entry={entry} bestBefore={savedBest} daysLeft={savedLeft} /> : null}
+              <Segmented
+                options={OWNERSHIP_STATUSES.map((st) => ({ value: st, label: ownershipLabel[st] }))}
+                value={form.ownershipStatus}
+                onChange={(st) => set('ownershipStatus', st)}
+                accessibilityLabel="Where it is"
+              />
+            </>
+          )}
 
           {form.ownershipStatus === 'finished' ? (
             <TextField

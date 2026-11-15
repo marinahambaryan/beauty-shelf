@@ -79,3 +79,24 @@ describe('diaryGroups', () => {
     expect(diaryGroups([], names, now)).toEqual([]);
   });
 });
+
+describe('archive lines (D37)', () => {
+  it('says why it was archived, or who has it', () => {
+    expect(describeEvent({ type: 'archived', from: null, to: 'owned', reason: 'expired' }, 'Serum C')).toBe('Archived Serum C · expired');
+    expect(describeEvent({ type: 'archived', from: null, to: 'owned', reason: null }, 'Serum C')).toBe('Archived Serum C');
+    expect(describeEvent({ type: 'archived', from: null, to: 'owned', reason: 'lent', lentTo: 'Ani' }, 'Cushion 21')).toBe('Lent Cushion 21 to Ani');
+    expect(describeEvent({ type: 'restored', from: null, to: 'owned' }, 'Cushion 21')).toBe('Brought back Cushion 21');
+  });
+});
+
+describe('archiveLine', () => {
+  const { archiveLine } = jest.requireActual('../archive') as typeof import('../archive');
+  const now = new Date(2026, 10, 15, 12, 0);
+  it('reads like a person', () => {
+    expect(archiveLine({ archiveReason: 'expired', archivedAt: new Date(2026, 10, 15, 9).toISOString(), archiveNote: 'barely used it', lentTo: null }, now)).toBe(
+      'Expired · today · “barely used it”',
+    );
+    expect(archiveLine({ archiveReason: 'lent', archivedAt: new Date(2026, 10, 3, 9).toISOString(), archiveNote: null, lentTo: 'Ani' }, now)).toBe('Lent to Ani · 3 Nov');
+    expect(archiveLine({ archiveReason: null, archivedAt: new Date(2026, 10, 14, 9).toISOString(), archiveNote: null, lentTo: null }, now)).toBe('Archived · yesterday');
+  });
+});

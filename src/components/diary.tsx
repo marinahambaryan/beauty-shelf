@@ -14,6 +14,8 @@ const ICON: Record<ProductEventType, IconName> = {
   purchased: 'check',
   opened: 'jar',
   status_changed: 'arrowRight',
+  archived: 'archive',
+  restored: 'repeat',
 };
 
 /** The diary on Home: everything you did, newest first, under Today, Yesterday, This week and Earlier. */

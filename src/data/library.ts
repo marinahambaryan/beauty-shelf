@@ -2,7 +2,9 @@ import type { Supabase } from '@/lib/supabase';
 import type { PersonalProductInput } from '@/domain/validation';
 import { catalogImageUrl } from './images';
 import { removePhotos, signPhotos, uploadPhoto } from './photos';
+import { isArchiveReason } from '@/domain/library';
 import type {
+  ArchiveReason,
   OwnershipStatus,
   ProductCategory,
   RepurchaseIntent,
@@ -38,6 +40,13 @@ export type LibraryEntry = {
   finishedAt: string | null;
   openedOn: string | null;
   lastsMonths: number | null;
+  /** Archived (D37): set when you're done with it in a way that isn't "used up". */
+  archivedAt: string | null;
+  archiveReason: ArchiveReason | null;
+  archiveNote: string | null;
+  /** Lent: who has it, and when to ask for it back. */
+  lentTo: string | null;
+  remindOn: string | null;
   /** Where it sits in your own order for its tab on Profile; null until you arrange it. */
   position: number | null;
   createdAt: string;
@@ -48,6 +57,7 @@ export type LibraryEntry = {
 const LIBRARY_SELECT = `
   id, catalog_variant_id, personal_product_id, photo_path, ownership_status, usage_status, rating, notes, repurchase_intent,
   finished_at, opened_on, lasts_months, position, created_at, updated_at, version,
+  archived_at, archive_reason, archive_note, lent_to, remind_on,
   product_variants(label, image_url, product_id, products(name, category, image_url, brands(name))),
   personal_products(brand_name, name, category, variant_label, image_path, source_url)
 ` as const;
@@ -71,6 +81,11 @@ export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
       finishedAt: row.finished_at,
       openedOn: row.opened_on,
       lastsMonths: row.lasts_months,
+      archivedAt: row.archived_at,
+      archiveReason: isArchiveReason(row.archive_reason) ? row.archive_reason : null,
+      archiveNote: row.archive_note,
+      lentTo: row.lent_to,
+      remindOn: row.remind_on,
       position: row.position,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -259,3 +274,6 @@ export async function setLibraryOrder(db: Supabase, status: OwnershipStatus, ids
   const { error } = await db.rpc('set_library_order', { p_status: status, p_item_ids: [...ids] });
   if (error) throw error;
 }
+
+/** Your library now: everything that isn't archived (Used up · Have · Want, the routine, reminders). */
+export const isActive = (e: Pick<LibraryEntry, 'archivedAt'>) => !e.archivedAt;
