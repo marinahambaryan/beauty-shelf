@@ -6,8 +6,8 @@ export type UsageStatus = Enums['usage_status'];
 export type RepurchaseIntent = Enums['repurchase_intent'];
 export type ProductCategory = Enums['product_category'];
 
-/** In the order a product lives through them: want it, have it, used it up. */
-export const OWNERSHIP_STATUSES: readonly OwnershipStatus[] = ['wishlist', 'owned', 'finished'];
+/** As the app shows them everywhere, like Profile's tabs: Used up · Have · Want. */
+export const OWNERSHIP_STATUSES: readonly OwnershipStatus[] = ['finished', 'owned', 'wishlist'];
 export const USAGE_STATUSES: readonly UsageStatus[] = ['unopened', 'using', 'paused'];
 export const CATEGORIES: readonly ProductCategory[] = [
   'makeup', 'skincare', 'fragrance', 'haircare', 'body', 'tools', 'other',
