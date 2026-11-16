@@ -51,8 +51,12 @@ describe('catalog', () => {
   });
 
   test('LIKE wildcards in the query are treated literally', async () => {
+    // The real catalogue has names with a literal % ("Caffeine Solution 5% + EGCG").
     const rows = await as(alice, (q) => q("select * from search_catalog('%')"));
-    assert.equal(rows.length, 0);
+    assert.ok(rows.length > 0);
+    assert.ok(rows.every((r) => r.product_name.includes('%')));
+    const none = await as(alice, (q) => q("select * from search_catalog('_')"));
+    assert.equal(none.length, 0);
   });
 
   test('category filter', async () => {
