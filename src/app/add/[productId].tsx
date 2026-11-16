@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { FromEveryone, RatingLine } from '@/components/reviews';
 import { Bottle } from '@/components/shelf';
+import { PhotoCredit } from '@/components/photo-credit';
 import {
   AppText,
   Button,
@@ -120,6 +121,7 @@ export default function AddProductScreen() {
         <AppText variant="heading">{p.name}</AppText>
         <AppText variant="bodySoft">{[p.brand, categoryLabel[p.category]].filter(Boolean).join(' · ')}</AppText>
         <RatingLine productId={p.id} />
+        <PhotoCredit credit={(shown?.imageUrl ? null : p.imageCredit) ?? null} sourceUrl={p.sourceUrl} />
       </View>
 
       {!single ? (

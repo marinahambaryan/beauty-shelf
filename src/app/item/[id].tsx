@@ -8,6 +8,7 @@ import { ArchivedPanel, ExpiredBand } from '@/components/archive-panel';
 import { Icon } from '@/components/icons';
 import { RatingInput } from '@/components/rating';
 import { FromEveryone, RatingLine, YourReview } from '@/components/reviews';
+import { PhotoCredit } from '@/components/photo-credit';
 import { PhotoSoon } from '@/components/photo-soon';
 import { PlacesSheet, Stickers } from '@/components/places';
 import { SendToCatalogue } from '@/components/send-to-catalogue';
@@ -289,6 +290,8 @@ function Editor({
             ) : null}
             {entry.productId ? <RatingLine productId={entry.productId} separator /> : null}
           </View>
+          {/* Your own photo needs no credit; a catalogue photo does (D43). */}
+          <PhotoCredit credit={entry.photoPath || entry.imagePath ? null : entry.imageCredit} sourceUrl={entry.catalogSourceUrl} />
         </View>
 
         {photoSoon && entry.personalProductId ? <PhotoSoon entry={{ ...entry, personalProductId: entry.personalProductId }} /> : null}

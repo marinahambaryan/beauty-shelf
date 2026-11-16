@@ -88,6 +88,8 @@ const entry = (over: Partial<LibraryEntry> = {}): LibraryEntry => ({
   remindOn: null,
   onList: false,
   timesUsedUp: 0,
+  imageCredit: null,
+  catalogSourceUrl: null,
   position: null,
   createdAt: '2026-10-01T00:00:00Z',
   updatedAt: '2026-10-28T10:00:00Z',

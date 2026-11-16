@@ -239,11 +239,11 @@ isOneToOne: false
                   ]
                 },"products": {
                   Row: {
-                    "brand_id": string,"catalog_status": Database["public"]['Enums']["catalog_status"],"category": Database["public"]['Enums']["product_category"],"created_at": string,"description": string | null,"id": string,"image_url": string | null,"name": string,"search_text": string
+                    "brand_id": string,"catalog_status": Database["public"]['Enums']["catalog_status"],"category": Database["public"]['Enums']["product_category"],"created_at": string,"description": string | null,"id": string,"image_url": string | null,"image_credit": string | null,"image_needs_review": boolean,"source_url": string | null,"name": string,"search_text": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "brand_id": string,"catalog_status"?: Database["public"]['Enums']["catalog_status"],"category": Database["public"]['Enums']["product_category"],"created_at"?: string,"description"?: string | null,"id"?: string,"image_url"?: string | null,"name": string,"search_text"?: string
+                    "brand_id": string,"catalog_status"?: Database["public"]['Enums']["catalog_status"],"category": Database["public"]['Enums']["product_category"],"created_at"?: string,"description"?: string | null,"id"?: string,"image_url"?: string | null,"image_credit"?: string | null,"image_needs_review"?: boolean,"source_url"?: string | null,"name": string,"search_text"?: string
                   }
                   Update: {
                     "brand_id"?: string,"catalog_status"?: Database["public"]['Enums']["catalog_status"],"category"?: Database["public"]['Enums']["product_category"],"created_at"?: string,"description"?: string | null,"id"?: string,"image_url"?: string | null,"name"?: string,"search_text"?: string

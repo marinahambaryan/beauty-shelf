@@ -51,6 +51,9 @@ export type LibraryEntry = {
   onList: boolean;
   /** How many times you've used it up; counted by the database. */
   timesUsedUp: number;
+  /** Credit for the catalogue photo and where its details came from (D43). */
+  imageCredit: string | null;
+  catalogSourceUrl: string | null;
   /** Where it sits in your own order for its tab on Profile; null until you arrange it. */
   position: number | null;
   createdAt: string;
@@ -62,9 +65,9 @@ const LIBRARY_SELECT = `
   id, catalog_variant_id, personal_product_id, photo_path, ownership_status, usage_status, rating, notes, repurchase_intent,
   finished_at, opened_on, lasts_months, position, created_at, updated_at, version,
   archived_at, archive_reason, archive_note, lent_to, remind_on, on_list, times_used_up,
-  product_variants(label, image_url, product_id, products(name, category, image_url, brands(name))),
+  product_variants(label, image_url, product_id, products(name, category, image_url, image_credit, source_url, brands(name))),
   personal_products(brand_name, name, category, variant_label, image_path, source_url, linked_variant_id,
-    linked:product_variants(image_url, product_id, products(image_url)))
+    linked:product_variants(image_url, product_id, products(image_url, image_credit, source_url)))
 ` as const;
 
 export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
@@ -113,6 +116,8 @@ export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
         imageUrl: catalogImageUrl(v.image_url ?? v.products.image_url),
         imagePath: null,
         sourceUrl: null,
+        imageCredit: v.image_url ? null : v.products.image_credit,
+        catalogSourceUrl: v.products.source_url,
       };
     }
     const p = row.personal_products;
@@ -132,6 +137,8 @@ export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
       imageUrl: linked ? catalogImageUrl(linked.image_url ?? linked.products?.image_url ?? null) : null,
       imagePath: p?.image_path ?? null,
       sourceUrl: p?.source_url ?? null,
+      imageCredit: linked && !linked.image_url ? (linked.products?.image_credit ?? null) : null,
+      catalogSourceUrl: linked?.products?.source_url ?? null,
     };
   });
   return withPhotos(db, entries);
