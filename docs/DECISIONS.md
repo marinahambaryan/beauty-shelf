@@ -221,3 +221,15 @@ The app had drifted from its tokens: 20 hard-coded greys (73 uses, mostly the wa
 - **Type:** `text` holds 20 styles with no colour (display, tab, title, heading, subheading, lead, section, strong, label, body, bodySm, strongSm, caption, name, small, smallStrong, kicker, hand, handSmall); `type` adds the default colour for AppText. 102 hand-written font settings now spread a `text` style; line heights were normalised to the style's, so some lines move by a point or two. The rest (about 20) are deliberate one-offs: 16 pt inputs so iOS doesn't zoom, the big average rating, the wordmark.
 - **Guard:** a test fails if a screen or component writes a hex colour.
 - **Design System artifact** "Beauty Shelf" on claude.ai documents the same tokens (plus `radius.card` 20 for the black cards), the brand book, the 32 icons and static previews of 13 components. Change values here first, then update it.
+
+## D41 · Fill the routine from a Have tray
+*16 Nov 2026*
+
+Filling the routine meant leaving Home for the shelf editor's list. Now, in the routine's edit mode (the pencil, a long press on a product, or "Choose from Have" on an empty routine), a tray slides up from the bottom with everything in Have that isn't on the routine, with category chips when there's more than one kind.
+
+- **Tap** a product: it goes into the next spot. **Touch and hold, then drag up**: it goes where you let go on the shelf (`DraggableShelf` exposes a drop target that finds the nearest spot). Letting go over the tray cancels.
+- The floating tab bar hides while the tray is open; Done closes both. Leaving Home ends edit mode.
+- The first product creates the routine. At 18 the tray says so instead of adding. Saves queue one at a time so quick taps never conflict; the shelf shows the new order straight away.
+- Notes on the glass are still written in the shelf editor, now reached by "Notes" in edit mode.
+
+Chosen over a right-edge rail and three dress-up styles (vanity drawer, pick by step, cupboard); see the wireframe rows from 16 Nov. One-ledge-at-a-time and the quick sort are not built.

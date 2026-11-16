@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Have tray**: editing your routine opens a tray of what's in Have along the bottom. Tap a product to put it in the next spot, or hold and drag it up to the spot you want; chips narrow it by category. The pencil and "Choose from Have" open it right on Home; notes are under "Notes". (D41)
 - **Copy pass**: the words now match the writing guide everywhere — Have / Want / Used up in Profile's empty states, "Add it yourself", "Suggest for the catalogue", "Later" on every reminder, "Remove" for the routine, and plainer error messages without "Please".
 - **Design tokens everywhere**: one warm-grey scale and a fuller set of text styles, used by every screen instead of hand-picked values. Some greys and line spacing shift very slightly to match the wireframe. (D40)
 - **Works offline**: the app opens on what you last saw — library, shelf, Diary, product pages — even with no connection, and says "Offline · showing what's saved". Saves don't pretend: offline they fail with "Nothing was saved" and keep your changes on screen. Back online, everything refreshes by itself. The saved copy is removed when you log out. (D39)

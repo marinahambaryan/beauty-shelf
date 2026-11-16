@@ -170,7 +170,7 @@ function Editor({
     save.mutate(
       { shelf, placements: cleaned, name: parsed.data },
       {
-        onSuccess: (id) => {
+        onSuccess: ({ id }) => {
           setCurrentShelf(id);
           goBack();
         },

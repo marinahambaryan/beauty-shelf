@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useOnline } from '@/lib/connectivity';
+import { useTabBarHidden } from '@/lib/tab-bar';
 import { colors, fonts, space, stone } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
 
@@ -14,11 +15,13 @@ import { Icon, type IconName } from './icons';
 export default function AppTabs() {
   const insets = useSafeAreaInsets();
   const online = useOnline();
+  // Home hides the bar while its Have tray is open (D41).
+  const hidden = useTabBarHidden();
   const bottom = Math.max(insets.bottom, space.lg) + space.sm;
   return (
     <Tabs style={styles.root}>
       <TabSlot />
-      {online ? null : (
+      {online || hidden ? null : (
         // Sits just above the tab bar on every tab while there's no connection (D39).
         <View style={[styles.offline, { bottom: bottom + 64 }]} pointerEvents="none" accessibilityLiveRegion="polite">
           <View style={styles.offlineDot} />
@@ -28,7 +31,7 @@ export default function AppTabs() {
         </View>
       )}
       {/* TabList must stay a direct child of Tabs: that is where the router finds the tabs. */}
-      <TabList style={[styles.bar, { bottom }]}>
+      <TabList style={[styles.bar, { bottom }, hidden && styles.hidden]}>
         <TabTrigger name="(home)" href="/(tabs)/(home)" asChild>
           <TabButton icon="shelf" label="Home" />
         </TabTrigger>
@@ -73,6 +76,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.ground,
     boxShadow: '0 6px 24px rgba(0, 0, 0, 0.14), 0 1px 3px rgba(0, 0, 0, 0.08)',
   },
+  hidden: { display: 'none' },
   tab: { width: 56, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   tabOn: { backgroundColor: colors.ink },
   pressed: { opacity: 0.5 },

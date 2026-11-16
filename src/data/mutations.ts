@@ -112,8 +112,10 @@ export function useSaveShelf() {
       const saved = await saveShelfLayout(db, input.shelf, input.placements, input.name);
       if (input.shelf && input.shelf.name !== input.name) {
         await updateCollection(db, { id: saved.id, version: saved.version, patch: { name: input.name } });
+        // Renaming moved the version on again; the caller refetches before saving again.
+        return { id: saved.id, version: null };
       }
-      return saved.id;
+      return saved;
     },
     // Also on error: a version conflict means the stored shelf moved on, so fetch it.
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.collections }),

@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { Animated, Easing, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 
 import { moveId } from '@/domain/profile';
@@ -15,6 +15,14 @@ const SLOP = 10;
 type Rect = { x: number; y: number; w: number; h: number };
 type Drag = { key: string; from: number; to: number; rects: Map<string, Rect>; photoHeight: number };
 type Host = ComponentRef<typeof View>;
+
+/** Lets the Have tray (D41) drop a product onto the shelf at the spot under your finger. */
+export type ShelfDropTarget = {
+  /** Measures where the shelf is on screen; call when a drag from outside begins. */
+  prepare: () => void;
+  /** The index a product dropped at this window point would take, or null when it's off the shelf. */
+  indexAt: (x: number, y: number) => number | null;
+};
 
 const tick = () => {
   if (process.env.EXPO_OS !== 'web') Haptics.selectionAsync().catch(() => {});
@@ -37,6 +45,7 @@ export function DraggableShelf({
   editing = false,
   onEditingChange,
   onDragChange,
+  dropTarget,
 }: {
   products: readonly ShelfProduct[];
   onMove: (from: number, to: number) => void;
@@ -47,6 +56,7 @@ export function DraggableShelf({
   onEditingChange?: (editing: boolean) => void;
   /** Lets the page stop scrolling while a product is held. */
   onDragChange?: (dragging: boolean) => void;
+  dropTarget?: RefObject<ShelfDropTarget | null>;
 }) {
   const container = useRef<Host>(null);
   const rects = useRef(new Map<string, Rect>());
@@ -55,6 +65,30 @@ export function DraggableShelf({
   const [pan] = useState(() => new Animated.ValueXY());
   const [wiggle] = useState(() => new Animated.Value(0));
   const keys = products.map((p) => p.key);
+  const onScreen = useRef<Rect | null>(null);
+  useImperativeHandle(dropTarget, () => ({
+    prepare: () => container.current?.measureInWindow((x, y, w, h) => (onScreen.current = { x, y, w, h })),
+    indexAt: (x, y) => {
+      const box = onScreen.current;
+      if (!box || x < box.x - 24 || x > box.x + box.w + 24 || y < box.y - 60 || y > box.y + box.h + 40) return null;
+      const lx = x - box.x;
+      const ly = y - box.y;
+      let best = -1;
+      let bestDist = Infinity;
+      keys.forEach((k, i) => {
+        const r = rects.current.get(k);
+        if (!r) return;
+        const dist = (r.x + r.w / 2 - lx) ** 2 + (r.y + r.h / 2 - ly) ** 2;
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = i;
+        }
+      });
+      if (best < 0) return keys.length;
+      const r = rects.current.get(keys[best]!)!;
+      return lx > r.x + r.w / 2 ? best + 1 : best;
+    },
+  }));
   const byKey = new Map(products.map((p) => [p.key, p]));
 
   // The jiggle: one shared back-and-forth, mirrored on every other product so they don't move in step.

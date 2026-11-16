@@ -1,15 +1,16 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { Alert, Animated, Pressable, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Diary } from '@/components/diary';
-import { DraggableShelf } from '@/components/draggable-shelf';
+import { DraggableShelf, type ShelfDropTarget } from '@/components/draggable-shelf';
+import { HaveTray, TRAY_HEIGHT, TrayGhost, type TrayItem } from '@/components/have-tray';
 import { NeedsCard } from '@/components/needs-you';
 import { openItem } from '@/components/ProductRow';
 import { EmptyShelf, EmptyWords, HOME_SPOTS, PillButton } from '@/components/empty-shelf';
 import { Bottle, type ShelfProduct } from '@/components/shelf';
-import { ErrorState, IconButton, LoadingState, Notice, Screen } from '@/components/ui';
+import { ErrorState, IconButton, LoadingState, Notice, Screen, TextAction } from '@/components/ui';
 import { SHELF_CAPACITY } from '@/data/collections';
 import type { LibraryEntry } from '@/data/library';
 import { useSaveShelf } from '@/data/mutations';
@@ -19,6 +20,7 @@ import { diaryGroups } from '@/domain/events';
 import { moveId } from '@/domain/profile';
 import { useDismissedCards } from '@/lib/dismissed-cards';
 import { toAppError } from '@/lib/errors';
+import { useHideTabBar } from '@/lib/tab-bar';
 import { colors, fonts, space, stone, text } from '@/theme/tokens';
 
 /** How many of your Have products the empty routine shows as a peek. */
@@ -66,56 +68,103 @@ export default function HomeScreen() {
 
   const { arranged, products } = useMemo(() => {
     const byId = new Map(data.filter((e) => !e.archivedAt).map((e) => [e.id, e]));
-    const toProduct = (e: LibraryEntry, note: string | null): ShelfProduct => ({
-      key: e.id,
-      uri: e.imageUrl,
-      category: e.category,
-      name: e.name,
-      sub: e.variant,
-      note,
-      label: describeEntry(e),
-      onPress: () => openItem(e.id),
+    const items = shelf.shelf?.items ?? [];
+    const notes = new Map(items.map((ref) => [ref.libraryItemId, ref.note]));
+    // While a change saves, show the order you made (including a product just added from the tray).
+    const pending = moved && moved.version === (shelf.shelf?.version ?? -1);
+    const ids = pending ? moved.ids : items.flatMap((ref) => (ref.libraryItemId ? [ref.libraryItemId] : []));
+    const list = ids.flatMap((id): ShelfProduct[] => {
+      const e = byId.get(id);
+      return e
+        ? [
+            {
+              key: e.id,
+              uri: e.imageUrl,
+              category: e.category,
+              name: e.name,
+              sub: e.variant,
+              note: notes.get(id) ?? null,
+              label: describeEntry(e),
+              onPress: () => openItem(e.id),
+            },
+          ]
+        : [];
     });
-    const placed = (shelf.shelf?.items ?? []).flatMap((ref) => {
-      const e = ref.libraryItemId ? byId.get(ref.libraryItemId) : undefined;
-      return e ? [toProduct(e, ref.note)] : [];
-    });
-    if (placed.length) {
-      if (moved && moved.version === shelf.shelf?.version) {
-        const at = new Map(moved.ids.map((id, i) => [id, i]));
-        const kept = placed.filter((p) => at.has(p.key));
-        kept.sort((a, b) => (at.get(a.key) ?? 0) - (at.get(b.key) ?? 0));
-        if (kept.length) return { arranged: true, products: kept };
-      } else {
-        return { arranged: true, products: placed };
-      }
-    }
-    return { arranged: false, products: [] as ShelfProduct[] };
+    return { arranged: list.length > 0, products: list };
   }, [data, shelf.shelf, moved]);
 
   const diary = useMemo(() => diaryGroups(events.data ?? [], new Map(data.map((e) => [e.id, e.name]))), [events.data, data]);
 
-  const editShelf = () =>
+  // Notes on the glass are written in the shelf editor; everything else happens here (D41).
+  const editNotes = () =>
     router.push(shelf.shelf ? { pathname: '/shelf', params: { id: shelf.shelf.id } } : '/shelf');
 
   // Drag a product on the routine to a new spot: the order saves at once, notes stay put.
   const routine = shelf.shelf;
-  const saveOrder = (ids: string[]) => {
-    if (!routine) return;
-    const notes = new Map(routine.items.map((ref) => [ref.libraryItemId, ref.note]));
-    setMoved({ version: routine.version, ids });
+  // Saves run one at a time: quick taps in the tray queue up, and each save builds on the
+  // version the last one returned, so they never conflict with each other.
+  const queue = useRef<{ running: boolean; next: string[] | null }>({ running: false, next: null });
+  const runSave = (ids: string[], base: { id: string; version: number; name: string } | null) => {
+    const notes = new Map((routine?.items ?? []).map((ref) => [ref.libraryItemId, ref.note]));
+    const name = base?.name ?? 'My shelf';
     saveRoutine.mutate(
       {
-        shelf: { id: routine.id, version: routine.version, name: routine.name },
+        // The first product from the tray creates the routine.
+        shelf: base,
         placements: ids.map((id) => ({ libraryItemId: id, note: notes.get(id) ?? null })),
-        name: routine.name,
+        name,
       },
-      { onError: () => setMoved(null) },
+      {
+        onSuccess: (saved) => {
+          const next = queue.current.next;
+          queue.current.next = null;
+          if (next && saved.version !== null) {
+            setMoved({ version: saved.version, ids: next });
+            runSave(next, { id: saved.id, version: saved.version, name });
+          } else {
+            queue.current.running = false;
+          }
+        },
+        onError: () => {
+          queue.current = { running: false, next: null };
+          setMoved(null);
+        },
+      },
     );
-    if (!ids.length) setEditing(false);
+  };
+  const saveOrder = (ids: string[]) => {
+    if (queue.current.running) {
+      queue.current.next = ids;
+      setMoved((m) => ({ version: m?.version ?? routine?.version ?? -1, ids }));
+      return;
+    }
+    queue.current.running = true;
+    setMoved({ version: routine?.version ?? -1, ids });
+    runSave(ids, routine ? { id: routine.id, version: routine.version, name: routine.name } : null);
+  };
+  // From the Have tray: into the next spot, or the spot it was dropped on.
+  const addToRoutine = (key: string, at?: number) => {
+    if (products.length >= SHELF_CAPACITY || products.some((p) => p.key === key)) return;
+    const ids = products.map((p) => p.key);
+    ids.splice(at ?? ids.length, 0, key);
+    saveOrder(ids);
   };
   const moveOnRoutine = (from: number, to: number) => saveOrder(moveId(products.map((p) => p.key), from, to));
   // − removes a product from the routine; it stays in Have. Its note on the glass goes with it, so ask first.
+  // The Have tray: everything in Have that isn't on the routine yet (D41).
+  const onRoutine = new Set(products.map((p) => p.key));
+  const trayItems: TrayItem[] = owned
+    .filter((e) => !onRoutine.has(e.id))
+    .map((e) => ({ key: e.id, name: e.name, category: e.category, uri: e.imageUrl, sub: e.variant, label: describeEntry(e) }));
+  const trayOpen = editing && tab === 'routine';
+  useHideTabBar(trayOpen);
+  const dropTarget = useRef<ShelfDropTarget>(null);
+  const page = useRef<ComponentRef<typeof View>>(null);
+  const origin = useRef({ x: 0, y: 0 });
+  const [ghost, setGhost] = useState<TrayItem | null>(null);
+  const [ghostAt] = useState(() => new Animated.ValueXY());
+  const placeGhost = (at: { x: number; y: number }) => ghostAt.setValue({ x: at.x - origin.current.x - 34, y: at.y - origin.current.y - 110 });
+
   const removeFromRoutine = (key: string) => {
     const product = products.find((p) => p.key === key);
     const rest = products.map((p) => p.key).filter((k) => k !== key);
@@ -127,7 +176,7 @@ export default function HomeScreen() {
   };
 
   return (
-    <View style={styles.page}>
+    <View ref={page} style={styles.page}>
       <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
         <View style={styles.titleRow}>
           <View style={styles.tabs} accessibilityRole="tablist">
@@ -154,8 +203,8 @@ export default function HomeScreen() {
               >
                 <Text style={styles.doneLabel}>Done</Text>
               </Pressable>
-            ) : arranged ? (
-              <IconButton icon="edit" iconSize={20} onPress={editShelf} accessibilityLabel="Edit routine" />
+            ) : arranged || owned.length ? (
+              <IconButton icon="edit" iconSize={20} onPress={() => setEditing(true)} accessibilityLabel="Edit routine" />
             ) : null}
           </View>
         </View>
@@ -163,7 +212,7 @@ export default function HomeScreen() {
       <Screen
         ref={scroller}
         scrollEnabled={!dragging}
-        contentStyle={styles.content}
+        contentStyle={[styles.content, trayOpen && { paddingBottom: TRAY_HEIGHT + insets.bottom + space.xl }]}
       >
         {tab === 'diary' ? (
           <Text style={styles.subtitle}>Everything you did, newest first</Text>
@@ -183,6 +232,12 @@ export default function HomeScreen() {
           ) : (
             <Diary groups={diary} />
           )
+        ) : !arranged && editing ? (
+          // Starting a routine with the tray open: the empty shelf, waiting for the first product.
+          <>
+            <Text style={styles.editHint}>Tap a product below to put it on your shelf</Text>
+            <EmptyShelf ledges={HOME_SPOTS} note="pick from what you have" />
+          </>
         ) : !arranged ? (
           // No routine yet: an empty shelf, then what to do. With products in Have, a peek at them.
           <>
@@ -207,7 +262,7 @@ export default function HomeScreen() {
                 <EmptyWords
                   title="Pick what you use every day"
                   body={`You have ${owned.length} ${owned.length === 1 ? 'product' : 'products'} in Have. Choose up to ${SHELF_CAPACITY} for your shelf, then drag them into place.`}
-                  action={<PillButton label="Choose from Have" onPress={editShelf} />}
+                  action={<PillButton label="Choose from Have" onPress={() => setEditing(true)} />}
                 />
               </>
             ) : (
@@ -222,7 +277,10 @@ export default function HomeScreen() {
         ) : (
           <>
             {editing ? (
-              <Text style={styles.editHint}>Drag to rearrange · − removes a product (it stays in Have)</Text>
+              <View style={styles.editRow}>
+                <Text style={[styles.editHint, styles.flex]}>Drag to rearrange · − removes a product (it stays in Have)</Text>
+                <TextAction label="Notes" onPress={editNotes} accessibilityLabel="Edit the notes on your routine" />
+              </View>
             ) : (
               // Option E: what needs you, one at a time, above the shelf (DECISIONS.md D36).
               <View style={styles.needs}>
@@ -237,12 +295,42 @@ export default function HomeScreen() {
                 editing={editing}
                 onEditingChange={setEditing}
                 onDragChange={setDragging}
+                dropTarget={dropTarget}
               />
             </View>
             {saveRoutine.isError ? <Notice>{toAppError(saveRoutine.error).message}</Notice> : null}
           </>
         )}
       </Screen>
+      {trayOpen ? (
+        <HaveTray
+          items={trayItems}
+          full={products.length >= SHELF_CAPACITY}
+          bottomInset={insets.bottom}
+          onAdd={(item) => addToRoutine(item.key)}
+          onLift={(item, at) => {
+            page.current?.measureInWindow((x, y) => {
+              origin.current = { x, y };
+              placeGhost(at);
+            });
+            dropTarget.current?.prepare();
+            placeGhost(at);
+            setDragging(true);
+            setGhost(item);
+          }}
+          onMove={placeGhost}
+          onDrop={(item, at, above) => {
+            setGhost(null);
+            setDragging(false);
+            if (above) addToRoutine(item.key, dropTarget.current?.indexAt(at.x, at.y) ?? undefined);
+          }}
+        />
+      ) : null}
+      {ghost ? (
+        <Animated.View pointerEvents="none" style={[styles.ghost, { transform: ghostAt.getTranslateTransform() }]}>
+          <TrayGhost item={ghost} />
+        </Animated.View>
+      ) : null}
     </View>
   );
 }
@@ -267,6 +355,9 @@ const styles = StyleSheet.create({
   done: { height: 40, paddingHorizontal: space.lg, borderRadius: 20, backgroundColor: colors.ink, justifyContent: 'center' },
   doneLabel: { ...text.strong, color: colors.ground },
   editHint: { ...text.caption, color: colors.inkSoft, marginTop: -space.sm },
+  editRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: -space.md },
+  flex: { flex: 1 },
+  ghost: { position: 'absolute', left: 0, top: 0, zIndex: 20 },
   subtitle: { ...text.bodySm, color: colors.inkSoft, marginTop: -space.md },
   // The wireframe puts the shelf 4 pt under the "needs you" line; the page's gap is 20.
   // As on the wireframe: the card 14 pt under the subtitle, the shelf close under the card.
