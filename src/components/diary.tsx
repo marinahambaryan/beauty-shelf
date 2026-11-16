@@ -17,6 +17,8 @@ const ICON: Record<ProductEventType, IconName> = {
   archived: 'archive',
   restored: 'repeat',
   catalogued: 'star',
+  listed: 'plus',
+  unlisted: 'minus',
 };
 
 /** The diary on Home: everything you did, newest first, under Today, Yesterday, This week and Earlier. */

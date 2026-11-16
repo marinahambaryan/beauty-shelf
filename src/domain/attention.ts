@@ -9,6 +9,8 @@ export type AttentionEntry = {
   ownershipStatus: OwnershipStatus;
   usageStatus: UsageStatus | null;
   repurchaseIntent: RepurchaseIntent | null;
+  /** Already on your list to buy again (D42). */
+  onList?: boolean;
   finishedAt: string | null;
   openedOn: string | null;
   lastsMonths: number | null;
@@ -169,7 +171,7 @@ export function attentionCards(
           laterLabel: 'Skip',
         });
       }
-    } else if (e.ownershipStatus === 'finished' && e.repurchaseIntent === 'yes' && e.finishedAt) {
+    } else if (e.ownershipStatus === 'finished' && e.repurchaseIntent === 'yes' && e.finishedAt && !e.onList) {
       const since = -daysUntil(e.finishedAt, now);
       if (since >= 0 && since <= BUY_AGAIN_DAYS) {
         buyAgain.push({
@@ -180,8 +182,9 @@ export function attentionCards(
           short: 'buy again?',
           kicker: 'BUY AGAIN?',
           title: `Used up ${e.name} — buy it again?`,
-          body: 'You said you would. Want puts it on your list.',
-          action: { label: 'Add to Want', patch: { ownership_status: 'wishlist', usage_status: null } },
+          body: 'You said you would. It stays in Used up and shows in Want until you buy it.',
+          // On your list as well as Used up (D42), so its history and count stay where they are.
+          action: { label: 'Add to Want', patch: { on_list: true } },
           laterLabel: 'Later',
         });
       }

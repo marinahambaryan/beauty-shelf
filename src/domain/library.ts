@@ -164,6 +164,7 @@ export type ItemPatch = Partial<{
   archive_note: string | null;
   lent_to: string | null;
   remind_on: string | null;
+  on_list: boolean;
 }>;
 
 /** Archive now; the reason, note and who has it are optional (D37). */

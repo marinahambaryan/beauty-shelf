@@ -13,7 +13,7 @@ import { space } from '@/theme/tokens';
  * Lets a person share a product they added manually. Nothing leaves their library until they
  * do this, so the form says exactly who sees what before they send it (D22).
  */
-export function SendToCatalogue({ personalProductId }: { personalProductId: string }) {
+export function SendToCatalogue({ personalProductId, quietWhilePending = false }: { personalProductId: string; quietWhilePending?: boolean }) {
   const submission = useSubmission(personalProductId);
   const send = useSendToCatalogue(personalProductId);
   const [open, setOpen] = useState(false);
@@ -23,6 +23,8 @@ export function SendToCatalogue({ personalProductId }: { personalProductId: stri
   // This is an extra, so a failed lookup leaves the page as it was.
   if (submission.isPending || submission.isError) return null;
   const latest = submission.data;
+  // A product from a link already says it's in review in its Photo coming soon card.
+  if (quietWhilePending && latest?.status === 'pending') return null;
 
   const submit = () => {
     const parsed = submissionNoteSchema.safeParse(note);

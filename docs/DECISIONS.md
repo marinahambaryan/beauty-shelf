@@ -233,3 +233,20 @@ Filling the routine meant leaving Home for the shelf editor's list. Now, in the 
 - Notes on the glass are still written in the shelf editor, now reached by "Notes" in edit mode.
 
 Chosen over a right-edge rail and three dress-up styles (vanity drawer, pick by step, cupboard); see the wireframe rows from 16 Nov. One-ledge-at-a-time and the quick sort are not built.
+
+## D42 · A product can be in several places, shown as stickers
+*16 Nov 2026*
+
+The Used up · Have · Want switch could hold one place, but people finish a product, buy it again and want another. The product page now shows where it is as stickers on its photo — **HAVE**, **ON YOUR LIST**, **USED UP ×2** — and **Where is it?** opens a sheet to change them.
+
+- **Have** (a switch): where it is now, as before. Turning it off marks it used up today; turning it on means you have one again.
+- **On your list** (a switch): you want to buy it (again). A product in Want is always on your list; for one you have or used up, it's the new `on_list` flag. Buying it again clears it.
+- **Used up** (a count, not a switch): how many times you've used it up, with the last date. Kept by the database (`times_used_up`, backfilled from the history), never written by the app. Using it up stays something you do.
+- **Archived**: one grey sticker with the reason replaces the others; archiving stays ⋯ → Archive, with the expired band and Needs you as before (D37).
+- **Profile** lists a product on every tab it's in, and the line under it says where else it is ("On your list · you have one now", "Used up 2 times · you have one now", "Used up 3 Nov · ×2").
+- **Needs you**: "Buy it again?" → Add to Want now puts it on your list and leaves it in Used up.
+- **Diary**: "Put Cloud Cream on your list" / "Took Cloud Cream off your list".
+
+Also, for products from a link: the line under the name names the shop ("150 ml · Skincare · from glowmart.com ↗") instead of "Added manually", "Open the shop" left the buy-again card, and a **Photo coming soon** card (with "· In review" while suggested) offers **Take my own photo instead**. The Catalogue section stays quiet while the suggestion waits.
+
+Data: `library_items.on_list`, `library_items.times_used_up` (with a before-trigger), events `listed` and `unlisted`.

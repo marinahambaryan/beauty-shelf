@@ -9,6 +9,7 @@ import { Icon } from '@/components/icons';
 import { RatingInput } from '@/components/rating';
 import { FromEveryone, RatingLine, YourReview } from '@/components/reviews';
 import { PhotoSoon } from '@/components/photo-soon';
+import { PlacesSheet, Stickers } from '@/components/places';
 import { SendToCatalogue } from '@/components/send-to-catalogue';
 import { Bottle } from '@/components/shelf';
 import {
@@ -21,7 +22,6 @@ import {
   LoadingState,
   Notice,
   Screen,
-  Segmented,
   TextAction,
   TextField,
   TopBar,
@@ -37,7 +37,6 @@ import {
   expiresOn,
   itemPatch,
   LASTS_MONTHS,
-  OWNERSHIP_STATUSES,
   ownershipLabel,
   REPURCHASE_INTENTS,
   repurchaseLabel,
@@ -45,6 +44,7 @@ import {
   timeLeftLabel,
   todayISO,
   type ItemDraft,
+  type ItemPatch,
 } from '@/domain/library';
 import { finishedDateSchema, noteSchema, openedDateSchema } from '@/domain/validation';
 import { toAppError } from '@/lib/errors';
@@ -74,6 +74,8 @@ export default function ItemScreen() {
   const [notice, setNotice] = useState<string | null>(() =>
     params.added === '1' ? 'Added to library' : null,
   );
+  // Outside the Editor, which starts fresh after each save, so "Where is it?" stays open (D42).
+  const [placesOpen, setPlacesOpen] = useState(false);
 
   if (item.isPending) {
     return (
@@ -105,6 +107,8 @@ export default function ItemScreen() {
       key={`${entry.id}:${entry.version}`}
       entry={entry}
       notice={notice ?? (params.existing === '1' ? `Already in your library as ${ownershipLabel[entry.ownershipStatus]}.` : null)}
+      placesOpen={placesOpen}
+      onPlacesOpen={setPlacesOpen}
       onSaved={() => setNotice('Changes saved')}
       onReload={() => {
         setNotice(null);
@@ -116,11 +120,15 @@ export default function ItemScreen() {
 
 function Editor({
   entry,
+  placesOpen,
+  onPlacesOpen: setPlacesOpen,
   notice,
   onSaved,
   onReload,
 }: {
   entry: LibraryEntry;
+  placesOpen: boolean;
+  onPlacesOpen: (open: boolean) => void;
   notice: string | null;
   onSaved: () => void;
   onReload: () => void;
@@ -189,6 +197,15 @@ function Editor({
           return total > 0 ? Math.min(1, Math.max(0, (total - left) / total)) : 1;
         })()
       : 0;
+  // "Where is it?" (D42): Have and On your list save straight away, like archiving.
+  const placed = useUpdateItem();
+  const place = (patch: ItemPatch) => {
+    if (dirty) {
+      if (process.env.EXPO_OS !== 'web') Alert.alert('Save or discard your changes first');
+      return;
+    }
+    placed.mutate({ id: entry.id, version: entry.version, patch });
+  };
   // ⋯ → Archive in one tap; the reason is optional and added on the page (D37).
   const archived = Boolean(entry.archivedAt);
   const toggleArchive = () => {
@@ -228,7 +245,7 @@ function Editor({
           <View
             accessible={false}
             importantForAccessibility="no-hide-descendants"
-            style={[styles.heroArt, { top: insets.top + 44 }, photoSoon && styles.heroArtSoon]}
+            style={[styles.heroArt, { top: insets.top + 44 }]}
           >
             {entry.imageUrl ? (
               <Image source={{ uri: entry.imageUrl }} style={StyleSheet.absoluteFill} contentFit="contain" transition={150} />
@@ -242,11 +259,7 @@ function Editor({
           <View style={[styles.heroButton, styles.heroRight, { top: insets.top + 4 }]}>
             <IconButton icon="more" tone="white" size={44} iconSize={20} onPress={openMore} accessibilityLabel="More" />
           </View>
-          {photoSoon && entry.personalProductId ? (
-            <View style={styles.soon}>
-              <PhotoSoon personalProductId={entry.personalProductId} />
-            </View>
-          ) : null}
+          <Stickers entry={entry} />
         </View>
 
         <View style={styles.titleBlock}>
@@ -256,12 +269,29 @@ function Editor({
           </Text>
           <View style={styles.metaRow}>
             <Text style={styles.meta}>
-              {[entry.variant, entry.source === 'personal' ? 'Added manually' : categoryLabel[entry.category]].filter(Boolean).join(' · ')}
+              {[entry.variant, entry.sourceUrl || entry.source !== 'personal' ? categoryLabel[entry.category] : 'Added manually']
+                .filter(Boolean)
+                .join(' · ')}
             </Text>
+            {entry.sourceUrl ? (
+              // A product from a link names its shop and opens the page (D42).
+              <Pressable
+                onPress={() => Linking.openURL(entry.sourceUrl!).catch(() => undefined)}
+                accessibilityRole="link"
+                accessibilityLabel={`From ${hostOf(entry.sourceUrl)}. Opens the shop.`}
+                hitSlop={8}
+                style={({ pressed }) => [styles.from, pressed && styles.pressed]}
+              >
+                <Text style={styles.meta}>·</Text>
+                <Text style={styles.fromLabel}>{`from ${hostOf(entry.sourceUrl)}`}</Text>
+                <Icon name="external" size={13} />
+              </Pressable>
+            ) : null}
             {entry.productId ? <RatingLine productId={entry.productId} separator /> : null}
           </View>
         </View>
 
+        {photoSoon && entry.personalProductId ? <PhotoSoon entry={{ ...entry, personalProductId: entry.personalProductId }} /> : null}
         {notice && !dirty ? <Notice tone="info">{notice}</Notice> : null}
         {confirmInline ? (
           <View style={styles.confirm} accessibilityRole="alert">
@@ -286,7 +316,13 @@ function Editor({
             <Text style={styles.h2} accessibilityRole="header">
               Yours
             </Text>
-            <Text style={styles.headHint}>Only you see this</Text>
+            {archived ? (
+              <Text style={styles.headHint}>Only you see this</Text>
+            ) : (
+              <Pressable onPress={() => setPlacesOpen(true)} accessibilityRole="button" hitSlop={8} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+                <Text style={styles.linkLabel}>Where is it?</Text>
+              </Pressable>
+            )}
           </View>
 
           {archived ? (
@@ -294,12 +330,7 @@ function Editor({
           ) : (
             <>
               {expired && savedBest && savedLeft !== null ? <ExpiredBand entry={entry} bestBefore={savedBest} daysLeft={savedLeft} /> : null}
-              <Segmented
-                options={OWNERSHIP_STATUSES.map((st) => ({ value: st, label: ownershipLabel[st] }))}
-                value={form.ownershipStatus}
-                onChange={(st) => set('ownershipStatus', st)}
-                accessibilityLabel="Where it is"
-              />
+              {placed.isError ? <Notice>{toAppError(placed.error).message}</Notice> : null}
             </>
           )}
 
@@ -427,17 +458,6 @@ function Editor({
               onClear={() => set('repurchaseIntent', null)}
               accessibilityLabel="Would you buy it again?"
             />
-            {entry.sourceUrl ? (
-              <Pressable
-                onPress={() => Linking.openURL(entry.sourceUrl!).catch(() => undefined)}
-                accessibilityRole="link"
-                accessibilityLabel={`Open the shop, ${hostOf(entry.sourceUrl)}`}
-                style={({ pressed }) => [styles.shopLink, pressed && styles.pressed]}
-              >
-                <Icon name="external" size={16} />
-                <Text style={styles.shopLinkLabel}>{`Open the shop · ${hostOf(entry.sourceUrl)}`}</Text>
-              </Pressable>
-            ) : null}
           </View>
 
           {/* Catalogue products are rated for everyone below; ones added manually keep a private rating. */}
@@ -452,7 +472,7 @@ function Editor({
           ) : null}
         </View>
 
-        {entry.personalProductId ? <SendToCatalogue personalProductId={entry.personalProductId} /> : null}
+        {entry.personalProductId ? <SendToCatalogue personalProductId={entry.personalProductId} quietWhilePending={photoSoon} /> : null}
 
         {entry.productId ? (
           <>
@@ -463,6 +483,20 @@ function Editor({
         ) : null}
       </Screen>
 
+      <PlacesSheet
+        entry={entry}
+        visible={placesOpen && !archived}
+        busy={placed.isPending}
+        onClose={() => setPlacesOpen(false)}
+        onHave={(have) =>
+          place(
+            have
+              ? { ownership_status: 'owned' }
+              : { ownership_status: 'finished', usage_status: null, finished_at: entry.finishedAt?.slice(0, 10) === todayISO() ? entry.finishedAt : todayISO() },
+          )
+        }
+        onList={(on) => place({ on_list: on })}
+      />
       {dirty || update.isError ? (
         <View style={[styles.saveBar, { paddingBottom: insets.bottom + space.md }]}>
           {update.isError ? <Notice>{toAppError(update.error).message}</Notice> : null}
@@ -496,8 +530,8 @@ const hostOf = (url: string) => {
 };
 
 const styles = StyleSheet.create({
-  shopLink: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44 },
-  shopLinkLabel: { ...text.bodySm, color: colors.ink, textDecorationLine: 'underline' },
+  from: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  fromLabel: { ...text.bodySm, color: colors.ink, textDecorationLine: 'underline' },
   root: { flex: 1, backgroundColor: colors.ground },
   flex: { flex: 1 },
   content: { gap: space.xl },
@@ -506,8 +540,6 @@ const styles = StyleSheet.create({
   hero: { marginHorizontal: -space.xl, backgroundColor: colors.wash, overflow: 'hidden' },
   heroArt: { position: 'absolute', left: 48, right: 48, bottom: 20, alignItems: 'center', justifyContent: 'center' },
   heroButton: { position: 'absolute' },
-  heroArtSoon: { bottom: 46 },
-  soon: { position: 'absolute', left: 0, right: 0, bottom: 10, alignItems: 'center' },
   heroLeft: { left: 12 },
   heroRight: { right: 12 },
   // Brand, then the name large, then shade · category · rating.

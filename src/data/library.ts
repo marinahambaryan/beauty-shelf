@@ -47,6 +47,10 @@ export type LibraryEntry = {
   /** Lent: who has it, and when to ask for it back. */
   lentTo: string | null;
   remindOn: string | null;
+  /** On your list to buy again while you have it or after using it up (D42). Want is always on it. */
+  onList: boolean;
+  /** How many times you've used it up; counted by the database. */
+  timesUsedUp: number;
   /** Where it sits in your own order for its tab on Profile; null until you arrange it. */
   position: number | null;
   createdAt: string;
@@ -57,7 +61,7 @@ export type LibraryEntry = {
 const LIBRARY_SELECT = `
   id, catalog_variant_id, personal_product_id, photo_path, ownership_status, usage_status, rating, notes, repurchase_intent,
   finished_at, opened_on, lasts_months, position, created_at, updated_at, version,
-  archived_at, archive_reason, archive_note, lent_to, remind_on,
+  archived_at, archive_reason, archive_note, lent_to, remind_on, on_list, times_used_up,
   product_variants(label, image_url, product_id, products(name, category, image_url, brands(name))),
   personal_products(brand_name, name, category, variant_label, image_path, source_url, linked_variant_id,
     linked:product_variants(image_url, product_id, products(image_url)))
@@ -87,6 +91,8 @@ export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
       archiveNote: row.archive_note,
       lentTo: row.lent_to,
       remindOn: row.remind_on,
+      onList: row.on_list,
+      timesUsedUp: row.times_used_up,
       position: row.position,
       createdAt: row.created_at,
       updatedAt: row.updated_at,

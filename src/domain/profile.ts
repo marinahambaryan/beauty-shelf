@@ -23,6 +23,8 @@ export type ProfileItem = {
   rating: number | null;
   notes: string | null;
   ownershipStatus: OwnershipStatus;
+  onList?: boolean;
+  timesUsedUp?: number;
   finishedAt: string | null;
   openedOn: string | null;
   lastsMonths: number | null;
@@ -84,11 +86,20 @@ const monthYear = (date: string) => {
  * The small line under a product in Profile's list: what's worth knowing at a glance.
  * `warn` marks a best-before date within a month (or past), drawn darker.
  */
-export function listLine(item: ProfileItem, now: Date = new Date()): { text: string; warn: boolean } {
+export function listLine(item: ProfileItem, now: Date = new Date(), tab: OwnershipStatus = item.ownershipStatus): { text: string; warn: boolean } {
   const note = shelfNote(item.notes, 22);
   const withNote = (text: string) => (note ? `${text} · “${note}”` : text);
+  // Shown on a tab other than where it is now (D42): say where else it is.
+  const times = Math.max(item.timesUsedUp ?? 0, item.ownershipStatus === 'finished' ? 1 : 0);
+  if (tab === 'wishlist' && item.ownershipStatus !== 'wishlist') {
+    return { text: item.ownershipStatus === 'owned' ? 'On your list · you have one now' : 'On your list · used up', warn: false };
+  }
+  if (tab === 'finished' && item.ownershipStatus !== 'finished') {
+    return { text: `Used up ${times === 1 ? 'once' : `${times} times`} · ${item.ownershipStatus === 'owned' ? 'you have one now' : 'on your list'}`, warn: false };
+  }
   if (item.ownershipStatus === 'finished') {
-    return { text: withNote(item.finishedAt ? `Used up ${short(item.finishedAt.slice(0, 10), now)}` : 'Used up'), warn: false };
+    const when = item.finishedAt ? `Used up ${short(item.finishedAt.slice(0, 10), now)}` : 'Used up';
+    return { text: withNote(times > 1 ? `${when} · ×${times}` : when), warn: false };
   }
   if (item.ownershipStatus === 'wishlist') return { text: note ? `“${note}”` : '', warn: false };
   const best = expiresOn(item.openedOn, item.lastsMonths);

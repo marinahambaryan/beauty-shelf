@@ -10,6 +10,7 @@ import { ErrorState, LoadingState, Screen } from '@/components/ui';
 import type { LibraryEntry } from '@/data/library';
 import { useLibrary, useProfile, useShelf } from '@/data/queries';
 import { OWNERSHIP_STATUSES, ownershipLabel, type OwnershipStatus } from '@/domain/library';
+import { isIn } from '@/domain/places';
 import { listLine, PROFILE_SORTS, profileSortHint, profileSortLabel, shelfNote, sortProfile } from '@/domain/profile';
 import { useAuth } from '@/lib/auth';
 import { toAppError } from '@/lib/errors';
@@ -64,12 +65,13 @@ export default function ProfileScreen() {
   // Used up · Have · Want hold what isn't archived; archived products have their own list (D37).
   const data = useMemo(() => (library.data ?? []).filter((e) => !e.archivedAt), [library.data]);
   const archivedCount = useMemo(() => (library.data ?? []).filter((e) => e.archivedAt).length, [library.data]);
+  // A product shows on every tab it's in (D42): have one, on your list, used up before.
   const counts = useMemo(() => {
     const c: Record<OwnershipStatus, number> = { wishlist: 0, owned: 0, finished: 0 };
-    for (const e of data) c[e.ownershipStatus] += 1;
+    for (const e of data) for (const t of TAB_ORDER) if (isIn(e, t)) c[t] += 1;
     return c;
   }, [data]);
-  const items = useMemo(() => sortProfile(data.filter((e) => e.ownershipStatus === status), sort), [data, status, sort]);
+  const items = useMemo(() => sortProfile(data.filter((e) => isIn(e, status)), sort), [data, status, sort]);
 
   const shelfProducts = useMemo(
     () =>
@@ -216,7 +218,7 @@ export default function ProfileScreen() {
       ) : (
         <View>
           {items.map((e) => (
-            <ListRow key={e.id} entry={e} inRoutine={inRoutine.has(e.id)} />
+            <ListRow key={e.id} entry={e} tab={status} inRoutine={inRoutine.has(e.id)} />
           ))}
         </View>
       )}
@@ -251,8 +253,8 @@ function ViewButton({ view, icon, label, current }: { view: ProfileView; icon: I
   );
 }
 
-function ListRow({ entry, inRoutine }: { entry: LibraryEntry; inRoutine: boolean }) {
-  const line = listLine(entry);
+function ListRow({ entry, tab, inRoutine }: { entry: LibraryEntry; tab: OwnershipStatus; inRoutine: boolean }) {
+  const line = listLine(entry, new Date(), tab);
   return (
     <Pressable
       onPress={() => openItem(entry.id)}

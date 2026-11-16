@@ -47,13 +47,15 @@ describe('attentionCards', () => {
         entry({ id: 'a', name: 'Night Oil', ownershipStatus: 'finished', repurchaseIntent: 'yes', finishedAt: '2026-11-10' }),
         entry({ id: 'b', ownershipStatus: 'finished', repurchaseIntent: 'no', finishedAt: '2026-11-10' }),
         entry({ id: 'c', ownershipStatus: 'finished', repurchaseIntent: 'yes', finishedAt: '2026-08-01' }),
+        // Already on your list (D42): nothing to ask.
+        entry({ id: 'd', ownershipStatus: 'finished', repurchaseIntent: 'yes', finishedAt: '2026-11-10', onList: true }),
       ],
       [],
       none,
       now,
     );
     expect(cards.map((c) => c.itemId)).toEqual(['a']);
-    expect(cards[0]?.action).toEqual({ label: 'Add to Want', patch: { ownership_status: 'wishlist', usage_status: null } });
+    expect(cards[0]?.action).toEqual({ label: 'Add to Want', patch: { on_list: true } });
   });
 
   test('asks for an opening date when you are using it or just bought it', () => {

@@ -86,6 +86,8 @@ const entry = (over: Partial<LibraryEntry> = {}): LibraryEntry => ({
   archiveNote: null,
   lentTo: null,
   remindOn: null,
+  onList: false,
+  timesUsedUp: 0,
   position: null,
   createdAt: '2026-10-01T00:00:00Z',
   updatedAt: '2026-10-28T10:00:00Z',
