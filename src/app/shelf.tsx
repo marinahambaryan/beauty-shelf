@@ -287,7 +287,7 @@ function Editor({
                     iconSize={16}
                     tone="plain"
                     onPress={() => takeOff(i)}
-                    accessibilityLabel={`Take ${e.name} out of your routine`}
+                    accessibilityLabel={`Remove ${e.name} from your routine`}
                   />
                 )}
               </>

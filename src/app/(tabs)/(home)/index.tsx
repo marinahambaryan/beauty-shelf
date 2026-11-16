@@ -115,14 +115,14 @@ export default function HomeScreen() {
     if (!ids.length) setEditing(false);
   };
   const moveOnRoutine = (from: number, to: number) => saveOrder(moveId(products.map((p) => p.key), from, to));
-  // − takes a product out of the routine; it stays in Have. Its note on the glass goes with it, so ask first.
+  // − removes a product from the routine; it stays in Have. Its note on the glass goes with it, so ask first.
   const removeFromRoutine = (key: string) => {
     const product = products.find((p) => p.key === key);
     const rest = products.map((p) => p.key).filter((k) => k !== key);
     if (!product?.note || process.env.EXPO_OS === 'web') return saveOrder(rest);
-    Alert.alert(`Take ${product.name} out of your routine?`, 'It stays in Have. Its note on the glass goes.', [
+    Alert.alert(`Remove ${product.name} from your routine?`, 'It stays in Have. Its note on the glass goes.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Take out', style: 'destructive', onPress: () => saveOrder(rest) },
+      { text: 'Remove', style: 'destructive', onPress: () => saveOrder(rest) },
     ]);
   };
 
@@ -222,7 +222,7 @@ export default function HomeScreen() {
         ) : (
           <>
             {editing ? (
-              <Text style={styles.editHint}>Drag to rearrange · − takes a product out (it stays in Have)</Text>
+              <Text style={styles.editHint}>Drag to rearrange · − removes a product (it stays in Have)</Text>
             ) : (
               // Option E: what needs you, one at a time, above the shelf (DECISIONS.md D36).
               <View style={styles.needs}>
