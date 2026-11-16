@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useMyReview, useRatingSummary, useReviews } from '@/data/queries';
 import type { PublicReview } from '@/data/reviews';
 import { whenLabel } from '@/domain/events';
-import { colors, fonts, space } from '@/theme/tokens';
+import { colors, fonts, space, text } from '@/theme/tokens';
 import { Icon } from './icons';
 import { AppText, Button, TextAction } from './ui';
 
@@ -190,29 +190,29 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   stars: { flexDirection: 'row', gap: 1 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  lineValue: { fontFamily: fonts.semibold, fontSize: 14, color: colors.ink },
-  lineCount: { fontFamily: fonts.regular, fontSize: 14, color: colors.inkSoft },
+  lineValue: { ...text.strongSm, color: colors.ink },
+  lineCount: { ...text.bodySm, color: colors.inkSoft },
   publicTag: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  publicLabel: { fontFamily: fonts.regular, fontSize: 12, color: '#626262' },
+  publicLabel: { ...text.small, color: colors.inkSoft },
   block: { gap: space.md },
   blockHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.md },
-  blockTitle: { fontFamily: fonts.semibold, fontSize: 18, lineHeight: 24, color: colors.ink },
-  mine: { gap: space.sm, padding: space.lg, borderRadius: 16, backgroundColor: '#F6F6F4' },
+  blockTitle: { ...text.lead, color: colors.ink },
+  mine: { gap: space.sm, padding: space.lg, borderRadius: 16, backgroundColor: colors.wash },
   mineHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   prompt: { gap: space.md },
-  summary: { flexDirection: 'row', gap: space.xl, alignItems: 'center', padding: 18, borderRadius: 18, borderWidth: 1, borderColor: '#E5E5E3' },
+  summary: { flexDirection: 'row', gap: space.xl, alignItems: 'center', padding: 18, borderRadius: 18, borderWidth: 1, borderColor: colors.border },
   average: { width: 96, gap: 4 },
   averageValue: { fontFamily: fonts.semibold, fontSize: 40, lineHeight: 44, letterSpacing: -1, color: colors.ink },
   bars: { flex: 1, gap: 5 },
   barRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  barLabel: { width: 10, fontFamily: fonts.regular, fontSize: 12, color: colors.inkSoft },
+  barLabel: { width: 10, ...text.small, color: colors.inkSoft },
   barTrack: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.chip, overflow: 'hidden' },
   barFill: { height: 6, backgroundColor: colors.ink },
-  barCount: { width: 26, textAlign: 'right', fontFamily: fonts.regular, fontSize: 12, color: colors.inkSoft },
+  barCount: { width: 26, textAlign: 'right', ...text.small, color: colors.inkSoft },
   review: { gap: space.sm, paddingVertical: space.md, borderBottomWidth: 1, borderColor: colors.rule },
   reviewHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   avatar: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.tile, alignItems: 'center', justifyContent: 'center' },
-  avatarLetter: { fontFamily: fonts.semibold, fontSize: 13, color: colors.ink },
-  author: { fontFamily: fonts.semibold, fontSize: 14, color: colors.ink },
-  meta: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colors.inkSoft },
+  avatarLetter: { ...text.name, color: colors.ink },
+  author: { ...text.strongSm, color: colors.ink },
+  meta: { ...text.small, color: colors.inkSoft },
 });

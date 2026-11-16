@@ -211,3 +211,12 @@ The brief asks for a cached library offline and honest writes. Done without new 
 - **Staying signed in.** Offline with an expired access token, supabase-js returns no session though the sign-in is still saved; the app keeps using the saved one, so it doesn't fall back to Sign in, and refreshes it as soon as the server answers.
 
 Not covered: editing while offline (would need a sync queue and conflict rules; out of MVP scope).
+
+## D40 · One set of design tokens, used everywhere
+*16 Nov 2026*
+
+The app had drifted from its tokens: 20 hard-coded greys (73 uses, mostly the warmer greys of the v2 wireframe) and about 130 font sizes set by hand. `src/theme/tokens.ts` is now the single source, and the published Design System artifact documents it.
+
+- **Colour:** a warm `stone` scale (50–500) from the wireframe replaces the cooler greys of D17; `tile`, `chip`, `rule`, `border`, `ledge`, `wash` and `bottle` name its roles. `inkSoft` becomes #626262 (the wireframe's value, 6.1:1), plus `inkHand` for handwriting, `onInkSoft` for text on the black cards and a `night` scale for ink-drawn things. Similar greys were merged (e.g. #EDEDEB, #F0F0EE → stone 150; #CFCFCC, #D4D4D1, #D9D9D6 → stone 300), so some lines shift by a shade.
+- **Type:** `text` holds 20 styles with no colour (display, tab, title, heading, subheading, lead, section, strong, label, body, bodySm, strongSm, caption, name, small, smallStrong, kicker, hand, handSmall); `type` adds the default colour for AppText. 102 hand-written font settings now spread a `text` style; line heights were normalised to the style's, so some lines move by a point or two. The rest (about 20) are deliberate one-offs: 16 pt inputs so iOS doesn't zoom, the big average rating, the wordmark.
+- **Guard:** a test fails if a screen or component writes a hex colour.

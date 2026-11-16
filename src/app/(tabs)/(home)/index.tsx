@@ -19,7 +19,7 @@ import { diaryGroups } from '@/domain/events';
 import { moveId } from '@/domain/profile';
 import { useDismissedCards } from '@/lib/dismissed-cards';
 import { toAppError } from '@/lib/errors';
-import { colors, fonts, space } from '@/theme/tokens';
+import { colors, fonts, space, stone, text } from '@/theme/tokens';
 
 /** How many of your Have products the empty routine shows as a peek. */
 const PEEK_COUNT = 5;
@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.xl,
     backgroundColor: colors.ground,
     borderBottomWidth: 1,
-    borderColor: '#F0F0EE',
+    borderColor: colors.rule,
     zIndex: 1,
   },
   content: { paddingTop: 18 },
@@ -262,19 +262,19 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', alignItems: 'flex-end', gap: 24 },
   tab: { paddingBottom: space.sm, borderBottomWidth: 3, borderColor: 'transparent' },
   tabOn: { borderColor: colors.ink },
-  tabLabel: { fontFamily: fonts.extrabold, fontSize: 28, lineHeight: 32, letterSpacing: -0.8, color: '#9A9A97' },
+  tabLabel: { ...text.tab, color: stone[500] },
   tabLabelOn: { color: colors.ink },
   done: { height: 40, paddingHorizontal: space.lg, borderRadius: 20, backgroundColor: colors.ink, justifyContent: 'center' },
-  doneLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ground },
-  editHint: { fontFamily: fonts.regular, fontSize: 13, color: '#626262', marginTop: -space.sm },
-  subtitle: { fontFamily: fonts.regular, fontSize: 14, color: '#626262', marginTop: -space.md },
+  doneLabel: { ...text.strong, color: colors.ground },
+  editHint: { ...text.caption, color: colors.inkSoft, marginTop: -space.sm },
+  subtitle: { ...text.bodySm, color: colors.inkSoft, marginTop: -space.md },
   // The wireframe puts the shelf 4 pt under the "needs you" line; the page's gap is 20.
   // As on the wireframe: the card 14 pt under the subtitle, the shelf close under the card.
   needs: { marginTop: 14 - space.xl },
   shelfStart: { marginTop: 10 - space.xl },
   peek: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginTop: space.xs },
   peekItem: { width: 58, alignItems: 'center', gap: 4 },
-  peekName: { fontFamily: fonts.regular, fontSize: 10, color: '#626262', maxWidth: 58 },
-  peekMore: { fontFamily: fonts.regular, fontSize: 13, color: '#626262', paddingBottom: 18 },
+  peekName: { fontFamily: fonts.regular, fontSize: 10, color: colors.inkSoft, maxWidth: 58 },
+  peekMore: { ...text.caption, color: colors.inkSoft, paddingBottom: 18 },
   pressed: { opacity: 0.5 },
 });

@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { DiaryGroup, ProductEventType } from '@/domain/events';
-import { colors, fonts, space } from '@/theme/tokens';
+import { colors, fonts, space, text } from '@/theme/tokens';
 import { EmptyWords } from './empty-shelf';
 import { Icon, type IconName } from './icons';
 import { openItem } from './ProductRow';
@@ -62,14 +62,14 @@ export function Diary({ groups }: { groups: DiaryGroup[] }) {
 
 const styles = StyleSheet.create({
   groups: { gap: 14 },
-  groupTitle: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1, color: '#626262', marginBottom: 2 },
+  groupTitle: { ...text.kicker, color: colors.inkSoft, marginBottom: 2 },
   row: {
     minHeight: 54,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
     borderBottomWidth: 1,
-    borderColor: '#F0F0EE',
+    borderColor: colors.rule,
     paddingVertical: space.sm,
   },
   icon: {
@@ -81,9 +81,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  text: { flex: 1, fontFamily: fonts.regular, fontSize: 14, lineHeight: 19, color: colors.ink },
+  text: { flex: 1, ...text.bodySm, color: colors.ink },
   product: { fontFamily: fonts.semibold },
-  time: { fontFamily: fonts.regular, fontSize: 12, color: '#626262' },
+  time: { ...text.small, color: colors.inkSoft },
   empty: { paddingTop: space.sm },
   pressed: { opacity: 0.5 },
 });

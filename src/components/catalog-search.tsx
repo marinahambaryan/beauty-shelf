@@ -14,7 +14,7 @@ import { goBack } from '@/lib/navigation';
 import { useRecentSearches } from '@/lib/recent-searches';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { useKeyboardHeight } from '@/lib/use-keyboard-height';
-import { colors, fonts, radius, space } from '@/theme/tokens';
+import { colors, fonts, radius, space, text } from '@/theme/tokens';
 import { Icon } from './icons';
 import { Bottle } from './shelf';
 import { AppText, Chips, ErrorState, LoadingState, Notice, Screen, TextAction, TopBar } from './ui';
@@ -432,20 +432,20 @@ function AddElsewhere({ onLink, onManual }: { onLink: () => void; onManual: () =
 
 const styles = StyleSheet.create({
   noResults: { gap: 6, paddingTop: space.sm },
-  noResultsTitle: { fontFamily: fonts.semibold, fontSize: 20, lineHeight: 26, color: colors.ink },
-  noResultsBody: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: '#626262', marginBottom: space.md },
+  noResultsTitle: { ...text.subheading, color: colors.ink },
+  noResultsBody: { ...text.body, color: colors.inkSoft, marginBottom: space.md },
   cantFind: { gap: space.sm, marginTop: space.md },
-  elsewhere: { borderTopWidth: 1, borderColor: '#EDEDEB' },
-  elsewhereRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: space.md, borderBottomWidth: 1, borderColor: '#EDEDEB', paddingVertical: space.sm },
+  elsewhere: { borderTopWidth: 1, borderColor: colors.rule },
+  elsewhereRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: space.md, borderBottomWidth: 1, borderColor: colors.rule, paddingVertical: space.sm },
   elsewhereIcon: { width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
-  elsewhereTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ink },
-  elsewhereSub: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: '#626262' },
+  elsewhereTitle: { ...text.strong, color: colors.ink },
+  elsewhereSub: { ...text.caption, color: colors.inkSoft },
   root: { flex: 1, backgroundColor: colors.ground },
   flex: { flex: 1 },
   pressed: { opacity: 0.55 },
   group: { gap: space.sm },
   kickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  kicker: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1, color: colors.inkSoft },
+  kicker: { ...text.kicker, color: colors.inkSoft },
   recentChips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   recentChip: {
     minHeight: 40,
@@ -458,7 +458,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.rule,
   },
-  recentLabel: { fontFamily: fonts.regular, fontSize: 14, color: colors.ink, flexShrink: 1 },
+  recentLabel: { ...text.bodySm, color: colors.ink, flexShrink: 1 },
   browseGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   browseTile: {
     width: '48.5%',
@@ -469,22 +469,22 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.rule,
-    backgroundColor: '#FAFAFA',
+    backgroundColor: colors.wash,
   },
-  browseName: { fontFamily: fonts.medium, fontSize: 15, color: colors.ink },
-  browseHint: { fontFamily: fonts.regular, fontSize: 12, color: colors.inkSoft },
+  browseName: { ...text.label, color: colors.ink },
+  browseHint: { ...text.small, color: colors.inkSoft },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.xs },
   resultRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderBottomWidth: 1, borderColor: colors.rule },
   thumb: { width: 46, height: 46, borderRadius: 10, backgroundColor: colors.tile, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  rowName: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20, color: colors.ink },
-  rowMeta: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colors.inkSoft },
+  rowName: { ...text.label, color: colors.ink },
+  rowMeta: { ...text.small, color: colors.inkSoft },
   brandMark: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: colors.rule, alignItems: 'center', justifyContent: 'center' },
-  brandLetter: { fontFamily: fonts.semibold, fontSize: 14, color: colors.ink },
+  brandLetter: { ...text.strongSm, color: colors.ink },
   status: { height: 30, paddingHorizontal: space.md, borderRadius: 15, backgroundColor: colors.ink, justifyContent: 'center' },
-  statusLabel: { fontFamily: fonts.semibold, fontSize: 12, color: colors.ground },
+  statusLabel: { ...text.smallStrong, color: colors.ground },
   add: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
   score: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  scoreValue: { fontFamily: fonts.semibold, fontSize: 14, color: colors.ink },
+  scoreValue: { ...text.strongSm, color: colors.ink },
   barBackdrop: {
     position: 'absolute',
     left: 0,
@@ -514,5 +514,5 @@ const styles = StyleSheet.create({
   clear: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.inkMuted, alignItems: 'center', justifyContent: 'center' },
   camera: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   cancel: { minHeight: 44, justifyContent: 'center', paddingHorizontal: space.xs },
-  cancelLabel: { fontFamily: fonts.medium, fontSize: 15, color: colors.ink },
+  cancelLabel: { ...text.label, color: colors.ink },
 });

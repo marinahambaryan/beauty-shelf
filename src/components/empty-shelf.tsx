@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { colors, fonts, space } from '@/theme/tokens';
+import { colors, space, stone, text } from '@/theme/tokens';
 
 /** Width × height of an empty spot, in points, drawn as a dashed outline. */
 type Spot = readonly [number, number, number];
@@ -124,27 +124,27 @@ export function PillButton({ label, onPress }: { label: string; onPress: () => v
 const styles = StyleSheet.create({
   wrap: { gap: space.sm },
   note: { alignSelf: 'flex-start', marginLeft: 16, transform: [{ rotate: '-3deg' }] },
-  noteText: { fontFamily: fonts.hand, fontSize: 23, lineHeight: 24, color: colors.ink },
+  noteText: { ...text.hand, color: colors.ink },
   arrow: { marginLeft: 18, marginTop: 2 },
   row: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', paddingHorizontal: 2, minHeight: 96 },
   rowShort: { justifyContent: 'flex-start', gap: 10, paddingLeft: 6, minHeight: 0 },
-  spot: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#CFCFCC' },
-  spotFilled: { borderWidth: 1, borderStyle: 'solid', backgroundColor: '#F1F1EF' },
+  spot: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.ledge },
+  spotFilled: { borderWidth: 1, borderStyle: 'solid', backgroundColor: colors.tile },
   ledge: {
     ...LEDGE,
     backgroundColor: 'rgba(17, 17, 17, 0.04)',
     borderWidth: 1,
-    borderColor: '#D4D4D1',
+    borderColor: colors.ledge,
     borderRadius: 3,
     boxShadow: '0 7px 10px -7px rgba(0, 0, 0, 0.3)',
   },
   notes: { height: 24, flexDirection: 'row', justifyContent: 'space-around', paddingHorizontal: 2 },
-  faintNote: { fontFamily: fonts.hand, fontSize: 16, lineHeight: 17, color: '#B5B5B2', paddingTop: 5, transform: [{ rotate: '2deg' }] },
+  faintNote: { ...text.handSmall, color: stone[400], paddingTop: 5, transform: [{ rotate: '2deg' }] },
   words: { gap: 6 },
-  title: { fontFamily: fonts.semibold, fontSize: 20, lineHeight: 26, letterSpacing: -0.2, color: colors.ink },
-  body: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21, color: '#626262', maxWidth: 320 },
+  title: { ...text.subheading, color: colors.ink },
+  body: { ...text.body, color: colors.inkSoft, maxWidth: 320 },
   action: { marginTop: 10, alignItems: 'flex-start' },
   pill: { height: 44, paddingHorizontal: space.xl, borderRadius: 22, backgroundColor: colors.ink, justifyContent: 'center' },
-  pillLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ground },
+  pillLabel: { ...text.strong, color: colors.ground },
   pressed: { opacity: 0.6 },
 });

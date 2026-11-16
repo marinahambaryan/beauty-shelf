@@ -8,7 +8,7 @@ export function Envelope({ note }: { note?: string }) {
   return (
     <View style={styles.wrap} accessible={false} importantForAccessibility="no-hide-descendants">
       <Svg width={64} height={52} viewBox="0 0 64 52">
-        <Rect x={2} y={6} width={60} height={44} rx={6} fill="#F1F1EF" stroke={colors.ink} strokeWidth={2} />
+        <Rect x={2} y={6} width={60} height={44} rx={6} fill={colors.tile} stroke={colors.ink} strokeWidth={2} />
         <Path d="M4 10l28 20 28-20" fill="none" stroke={colors.ink} strokeWidth={2} strokeLinejoin="round" />
       </Svg>
       {note ? <Text style={styles.note}>{note}</Text> : null}

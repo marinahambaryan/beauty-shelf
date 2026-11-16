@@ -5,13 +5,12 @@ import { useUpdateItem } from '@/data/mutations';
 import type { AttentionCard } from '@/domain/attention';
 import { dismissCard } from '@/lib/dismissed-cards';
 import { toAppError } from '@/lib/errors';
-import { colors, fonts, space } from '@/theme/tokens';
+import { colors, fonts, space, text } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
 import { openItem } from './ProductRow';
 import { Notice } from './ui';
 
 const ICON: Record<AttentionCard['kind'], IconName> = { expires: 'clock', openIt: 'jar', buyAgain: 'repeat', lent: 'arrowRight', catalogued: 'star' };
-const SOFT = 'rgba(255, 255, 255, 0.72)';
 
 /**
  * "Needs you", one at a time (option E): a black card above the shelf with the most
@@ -120,18 +119,18 @@ const styles = StyleSheet.create({
   card: { flexDirection: 'row', gap: 14, borderRadius: 20, backgroundColor: colors.ink, paddingTop: 18, paddingHorizontal: 18, paddingBottom: 14 },
   iconBox: { width: 46, height: 46, borderRadius: 12, backgroundColor: 'rgba(255, 255, 255, 0.1)', alignItems: 'center', justifyContent: 'center' },
   headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: space.sm },
-  kicker: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.9, color: SOFT },
-  pager: { fontFamily: fonts.regular, fontSize: 12, color: SOFT },
-  title: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 22, color: colors.ground, marginTop: 4 },
-  body: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: SOFT, marginTop: 2 },
+  kicker: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.9, color: colors.onInkSoft },
+  pager: { ...text.small, color: colors.onInkSoft },
+  title: { ...text.section, color: colors.ground, marginTop: 4 },
+  body: { ...text.caption, color: colors.onInkSoft, marginTop: 2 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 14 },
   primary: { minHeight: 38, paddingHorizontal: space.lg, borderRadius: 19, backgroundColor: colors.ground, justifyContent: 'center' },
-  primaryLabel: { fontFamily: fonts.semibold, fontSize: 13, color: colors.ink },
+  primaryLabel: { ...text.name, color: colors.ink },
   later: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center' },
-  laterLabel: { fontFamily: fonts.regular, fontSize: 13, color: colors.ground },
+  laterLabel: { ...text.caption, color: colors.ground },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#D6D6D3' },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.ledge },
   dotOn: { width: 18, backgroundColor: colors.ink },
-  caughtUp: { minHeight: 56, borderRadius: 16, backgroundColor: '#F6F6F4', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: space.lg },
-  caughtUpText: { fontFamily: fonts.regular, fontSize: 14, color: '#333333' },
+  caughtUp: { minHeight: 56, borderRadius: 16, backgroundColor: colors.wash, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: space.lg },
+  caughtUpText: { ...text.bodySm, color: colors.inkHand },
 });

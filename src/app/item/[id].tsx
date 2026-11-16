@@ -49,7 +49,7 @@ import {
 import { finishedDateSchema, noteSchema, openedDateSchema } from '@/domain/validation';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
-import { colors, fonts, radius, space } from '@/theme/tokens';
+import { colors, fonts, radius, space, stone, text } from '@/theme/tokens';
 
 /** The editor keeps text fields as typed; they are validated on save. */
 type Form = Omit<ItemDraft, 'finishedAt' | 'openedOn' | 'notes'> & { finishedAt: string; openedOn: string; notes: string };
@@ -485,8 +485,6 @@ function Editor({
 }
 
 /** The wireframe's warm greys for this page. */
-const SOFT = '#626262';
-const LINE = '#E5E5E3';
 
 /** "glowmart.com" from the saved link. */
 const hostOf = (url: string) => {
@@ -499,13 +497,13 @@ const hostOf = (url: string) => {
 
 const styles = StyleSheet.create({
   shopLink: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44 },
-  shopLinkLabel: { fontFamily: fonts.regular, fontSize: 14, color: colors.ink, textDecorationLine: 'underline' },
+  shopLinkLabel: { ...text.bodySm, color: colors.ink, textDecorationLine: 'underline' },
   root: { flex: 1, backgroundColor: colors.ground },
   flex: { flex: 1 },
   content: { gap: space.xl },
   pressed: { opacity: 0.55 },
   // Photo header: edge to edge, warm grey, round white back and more buttons.
-  hero: { marginHorizontal: -space.xl, backgroundColor: '#F6F6F4', overflow: 'hidden' },
+  hero: { marginHorizontal: -space.xl, backgroundColor: colors.wash, overflow: 'hidden' },
   heroArt: { position: 'absolute', left: 48, right: 48, bottom: 20, alignItems: 'center', justifyContent: 'center' },
   heroButton: { position: 'absolute' },
   heroArtSoon: { bottom: 46 },
@@ -514,32 +512,32 @@ const styles = StyleSheet.create({
   heroRight: { right: 12 },
   // Brand, then the name large, then shade · category · rating.
   titleBlock: { gap: 2, marginTop: -space.xs },
-  brand: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: SOFT },
+  brand: { ...text.bodySm, color: colors.inkSoft },
   name: { fontFamily: fonts.semibold, fontSize: 28, lineHeight: 33, letterSpacing: -0.6, color: colors.ink },
   metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4, marginTop: 2 },
-  meta: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: SOFT },
+  meta: { ...text.bodySm, color: colors.inkSoft },
   section: { gap: space.md },
   sectionHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  h2: { fontFamily: fonts.semibold, fontSize: 18, lineHeight: 24, color: colors.ink },
-  headHint: { fontFamily: fonts.regular, fontSize: 12, color: SOFT },
+  h2: { ...text.lead, color: colors.ink },
+  headHint: { ...text.small, color: colors.inkSoft },
   noteRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, minHeight: 44 },
-  note: { flex: 1, fontFamily: fonts.hand, fontSize: 24, lineHeight: 26, color: '#2B2B2B', transform: [{ rotate: '-1.5deg' }] },
-  noteEmpty: { flex: 1, fontFamily: fonts.regular, fontSize: 14, color: SOFT },
+  note: { flex: 1, fontFamily: fonts.hand, fontSize: 24, lineHeight: 26, color: colors.inkHand, transform: [{ rotate: '-1.5deg' }] },
+  noteEmpty: { flex: 1, ...text.bodySm, color: colors.inkSoft },
   link: { minHeight: 32, justifyContent: 'center' },
-  linkLabel: { fontFamily: fonts.regular, fontSize: 14, color: colors.ink, textDecorationLine: 'underline' },
+  linkLabel: { ...text.bodySm, color: colors.ink, textDecorationLine: 'underline' },
   // Cards: hairline by default, black for the opening date, dashed when it's waiting for one.
-  card: { gap: space.sm, paddingVertical: 14, paddingHorizontal: 18, borderRadius: 18, borderWidth: 1, borderColor: LINE },
+  card: { gap: space.sm, paddingVertical: 14, paddingHorizontal: 18, borderRadius: 18, borderWidth: 1, borderColor: colors.border },
   cardStrong: { borderWidth: 1.5, borderColor: colors.ink, paddingVertical: space.lg, gap: space.md },
-  cardDashed: { borderStyle: 'dashed', borderColor: '#B5B5B2' },
+  cardDashed: { borderStyle: 'dashed', borderColor: stone[400] },
   cardHead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: space.md },
   cardHeadLeft: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
-  cardTitle: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colors.ink },
-  cardSub: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: SOFT },
-  cardStrongText: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 18, color: colors.ink },
+  cardTitle: { ...text.strong, color: colors.ink },
+  cardSub: { ...text.caption, color: colors.inkSoft },
+  cardStrongText: { ...text.name, color: colors.ink },
   cardFoot: { flexDirection: 'row', justifyContent: 'space-between', marginTop: -space.xs },
-  track: { height: 8, borderRadius: 4, backgroundColor: '#EDEDEB', overflow: 'hidden' },
+  track: { height: 8, borderRadius: 4, backgroundColor: colors.rule, overflow: 'hidden' },
   fill: { height: 8, backgroundColor: colors.ink },
-  divider: { height: 8, backgroundColor: '#F1F1EF', marginHorizontal: -space.xl },
+  divider: { height: 8, backgroundColor: colors.tile, marginHorizontal: -space.xl },
   saveBar: {
     position: 'absolute',
     left: 0,
@@ -550,7 +548,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.xl,
     backgroundColor: colors.ground,
     borderTopWidth: 1,
-    borderColor: LINE,
+    borderColor: colors.border,
     boxShadow: '0 -6px 20px rgba(0, 0, 0, 0.06)',
   },
   saveButtons: { flexDirection: 'row', gap: space.sm },

@@ -12,7 +12,7 @@ import { newPasswordSchema, type NewPasswordInput } from '@/domain/validation';
 import { useAuth } from '@/lib/auth';
 import { toAppError } from '@/lib/errors';
 import { requireSupabase } from '@/lib/supabase';
-import { fonts } from '@/theme/tokens';
+import { colors, text } from '@/theme/tokens';
 
 type Stage = { kind: 'opening' } | { kind: 'ready' } | { kind: 'expired' } | { kind: 'failed'; message: string };
 
@@ -120,5 +120,5 @@ export default function ResetPasswordScreen() {
 }
 
 const styles = StyleSheet.create({
-  small: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: '#626262', textAlign: 'center' },
+  small: { ...text.caption, color: colors.inkSoft, textAlign: 'center' },
 });

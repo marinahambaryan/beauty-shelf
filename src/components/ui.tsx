@@ -17,7 +17,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useOnline } from '@/lib/connectivity';
-import { colors, fonts, radius, space, tabBarClearance, touchTarget, type } from '@/theme/tokens';
+import { colors, fonts, radius, space, tabBarClearance, text, touchTarget, type } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
 
 // ---------------------------------------------------------------------------
@@ -691,7 +691,7 @@ const styles = StyleSheet.create({
   topBarTitle: { flex: 1, textAlign: 'center' },
   topBarRight: { minWidth: 44, alignItems: 'flex-end' },
   textAction: { minHeight: touchTarget, justifyContent: 'center' },
-  textActionLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ink },
+  textActionLabel: { ...text.strong, color: colors.ink },
   pill: {
     height: 40,
     paddingHorizontal: space.lg + 2,
@@ -701,16 +701,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pillLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ink },
+  pillLabel: { ...text.strong, color: colors.ink },
   showButton: { minHeight: touchTarget, justifyContent: 'center', paddingLeft: space.sm },
   notice: { padding: space.lg, borderRadius: radius.md },
   chips: { flexDirection: 'row', gap: space.sm },
   chip: { height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center' },
   chipSelected: { backgroundColor: colors.ink },
-  chipLabel: { fontFamily: fonts.semibold, fontSize: 14, color: colors.ink },
+  chipLabel: { ...text.strongSm, color: colors.ink },
   chipLabelSelected: { color: colors.ground },
-  segmented: { flexDirection: 'row', padding: 4, borderRadius: 26, borderWidth: 1, borderColor: '#E5E5E3' },
-  segmentLabel: { fontFamily: fonts.regular, fontSize: 15, color: colors.ink },
+  segmented: { flexDirection: 'row', padding: 4, borderRadius: 26, borderWidth: 1, borderColor: colors.border },
+  segmentLabel: { ...text.body, color: colors.ink },
   segmentLabelSelected: { fontFamily: fonts.semibold, color: colors.ground },
   segment: { flex: 1, minHeight: touchTarget, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   underlineTabs: { flexDirection: 'row', justifyContent: 'center', gap: space.xxl },

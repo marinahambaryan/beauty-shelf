@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useOnline } from '@/lib/connectivity';
-import { colors, fonts, space } from '@/theme/tokens';
+import { colors, fonts, space, stone } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
 
 /**
@@ -87,6 +87,6 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     backgroundColor: colors.ink,
   },
-  offlineDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#9A9A97' },
+  offlineDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: stone[500] },
   offlineLabel: { fontFamily: fonts.medium, fontSize: 13, color: colors.ground },
 });

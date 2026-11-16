@@ -16,7 +16,7 @@ import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
 import { suggestFromLink } from '@/data/submissions';
 import { requireSupabase } from '@/lib/supabase';
-import { colors, fonts, space } from '@/theme/tokens';
+import { colors, space, stone, text } from '@/theme/tokens';
 
 type Params = {
   name?: string;
@@ -268,12 +268,12 @@ export default function AddManuallyScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   soon: { gap: 2, marginTop: -space.sm },
-  soonTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ink },
-  suggest: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start', padding: 14, borderRadius: 16, borderWidth: 1, borderColor: '#E5E5E3' },
-  check: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, borderColor: '#9A9A97', alignItems: 'center', justifyContent: 'center' },
+  soonTitle: { ...text.strong, color: colors.ink },
+  suggest: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start', padding: 14, borderRadius: 16, borderWidth: 1, borderColor: colors.border },
+  check: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, borderColor: stone[500], alignItems: 'center', justifyContent: 'center' },
   checkOn: { backgroundColor: colors.ink, borderColor: colors.ink },
-  source: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: space.md, borderRadius: 16, backgroundColor: '#F6F6F4' },
-  sourceLabel: { fontFamily: fonts.regular, fontSize: 13, color: colors.ink },
-  small: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: '#626262', marginTop: -space.sm },
+  source: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: space.md, borderRadius: 16, backgroundColor: colors.wash },
+  sourceLabel: { ...text.caption, color: colors.ink },
+  small: { ...text.caption, color: colors.inkSoft, marginTop: -space.sm },
   pressed: { opacity: 0.5 },
 });

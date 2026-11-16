@@ -36,7 +36,7 @@ import { countLabel, moved } from '@/domain/collections';
 import { collectionNameSchema } from '@/domain/validation';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
-import { colors, fonts, radius, space } from '@/theme/tokens';
+import { colors, radius, space, text } from '@/theme/tokens';
 
 const backToCollections = () => goBack({ pathname: '/profile', params: { tab: 'collections' } });
 
@@ -393,9 +393,9 @@ const styles = StyleSheet.create({
   shopMain: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   check: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: colors.fieldBorder, alignItems: 'center', justifyContent: 'center' },
   checkOn: { backgroundColor: colors.ink, borderColor: colors.ink },
-  shopName: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 18, color: colors.ink },
+  shopName: { ...text.strongSm, color: colors.ink },
   struck: { textDecorationLine: 'line-through', color: colors.inkSoft },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  qty: { fontFamily: fonts.semibold, fontSize: 15, minWidth: 18, textAlign: 'center', color: colors.ink },
+  qty: { ...text.strong, minWidth: 18, textAlign: 'center', color: colors.ink },
   bought: { paddingLeft: 38 + space.sm },
 });

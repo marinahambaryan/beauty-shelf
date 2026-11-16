@@ -11,7 +11,7 @@ import { archiveLine } from '@/domain/archive';
 import { archiveReasonLabel, restorePatch, type ArchiveReason } from '@/domain/library';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
-import { colors, fonts, space } from '@/theme/tokens';
+import { colors, space, text } from '@/theme/tokens';
 
 type Filter = 'all' | ArchiveReason | 'none';
 
@@ -106,15 +106,15 @@ export default function ArchivedScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
-  lead: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: '#626262', marginTop: -space.sm },
-  error: { fontFamily: fonts.regular, fontSize: 14, color: colors.danger },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 72, borderBottomWidth: 1, borderColor: '#EFEFED' },
+  lead: { ...text.bodySm, color: colors.inkSoft, marginTop: -space.sm },
+  error: { ...text.bodySm, color: colors.danger },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 72, borderBottomWidth: 1, borderColor: colors.rule },
   rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
   thumb: { width: 48, alignItems: 'center', opacity: 0.55 },
-  brand: { fontFamily: fonts.regular, fontSize: 12, color: '#626262' },
-  name: { fontFamily: fonts.medium, fontSize: 15, color: colors.ink },
-  line: { fontFamily: fonts.regular, fontSize: 12, color: '#626262', marginTop: 2 },
+  brand: { ...text.small, color: colors.inkSoft },
+  name: { ...text.label, color: colors.ink },
+  line: { ...text.small, color: colors.inkSoft, marginTop: 2 },
   back: { height: 32, paddingHorizontal: space.md, borderRadius: 16, backgroundColor: colors.ink, justifyContent: 'center' },
-  backLabel: { fontFamily: fonts.semibold, fontSize: 12, color: colors.ground },
+  backLabel: { ...text.smallStrong, color: colors.ground },
   pressed: { opacity: 0.55 },
 });

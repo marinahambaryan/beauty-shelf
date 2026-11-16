@@ -18,11 +18,10 @@ import {
 } from '@/domain/library';
 import { dismissCard, undismissCard, useDismissedCards } from '@/lib/dismissed-cards';
 import { toAppError } from '@/lib/errors';
-import { colors, fonts, radius, space } from '@/theme/tokens';
+import { colors, fonts, radius, space, stone, text } from '@/theme/tokens';
 import { Icon } from './icons';
 import { Chips, Notice, TextField } from './ui';
 
-const SOFT = 'rgba(255, 255, 255, 0.72)';
 const plusDays = (days: number, from = new Date()) => todayISO(new Date(from.getTime() + days * 86_400_000));
 
 /** Saves a patch to this entry; the product page starts fresh from the new version. */
@@ -102,7 +101,7 @@ export function ArchivedPanel({ entry }: { entry: LibraryEntry }) {
   return (
     <View style={styles.panel}>
       <View style={styles.panelHead}>
-        <Icon name="archive" size={14} color="#626262" strokeWidth={2} />
+        <Icon name="archive" size={14} color={colors.inkSoft} strokeWidth={2} />
         <Text style={styles.panelKicker}>ARCHIVED</Text>
       </View>
       <Text style={styles.panelTitle}>{archiveLine({ ...entry, archiveNote: null })}</Text>
@@ -245,9 +244,9 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     overflow: 'hidden',
   },
-  bandWhen: { fontFamily: fonts.regular, fontSize: 13, color: SOFT },
-  bandTitle: { fontFamily: fonts.semibold, fontSize: 20, lineHeight: 26, color: colors.ground, marginTop: 6 },
-  bandBody: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: SOFT },
+  bandWhen: { ...text.caption, color: colors.onInkSoft },
+  bandTitle: { ...text.subheading, color: colors.ground, marginTop: 6 },
+  bandBody: { ...text.bodySm, color: colors.onInkSoft },
   bandButtons: { flexDirection: 'row', gap: space.sm, marginTop: space.md },
   bandPrimary: { flex: 1, height: 46, borderRadius: 23, backgroundColor: colors.ground, alignItems: 'center', justifyContent: 'center' },
   bandPrimaryLabel: { fontFamily: fonts.bold, fontSize: 15, color: colors.ink },
@@ -260,7 +259,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  bandSecondaryLabel: { fontFamily: fonts.regular, fontSize: 15, color: colors.ground },
+  bandSecondaryLabel: { ...text.body, color: colors.ground },
   quiet: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -269,29 +268,29 @@ const styles = StyleSheet.create({
     minHeight: 44,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E5E5E3',
+    borderColor: colors.border,
   },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.ink },
-  quietText: { flex: 1, fontFamily: fonts.regular, fontSize: 13, color: '#626262' },
-  quietUndo: { fontFamily: fonts.regular, fontSize: 13, color: colors.ink, textDecorationLine: 'underline' },
-  panel: { borderRadius: radius.lg, backgroundColor: '#EFEFED', padding: space.lg, gap: 4 },
+  quietText: { flex: 1, ...text.caption, color: colors.inkSoft },
+  quietUndo: { ...text.caption, color: colors.ink, textDecorationLine: 'underline' },
+  panel: { borderRadius: radius.lg, backgroundColor: colors.rule, padding: space.lg, gap: 4 },
   panelHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  panelKicker: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1, color: '#626262' },
-  panelTitle: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 23, color: colors.ink, marginTop: 2 },
-  panelSub: { fontFamily: fonts.regular, fontSize: 13, color: '#626262' },
+  panelKicker: { ...text.kicker, color: colors.inkSoft },
+  panelTitle: { ...text.section, color: colors.ink, marginTop: 2 },
+  panelSub: { ...text.caption, color: colors.inkSoft },
   panelNote: { fontFamily: fonts.hand, fontSize: 22, lineHeight: 26, color: colors.ink, transform: [{ rotate: '-1.5deg' }], marginTop: 4 },
   panelButtons: { flexDirection: 'row', gap: space.sm, marginTop: space.md },
   pButton: { flex: 1, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
   pPrimary: { backgroundColor: colors.ink },
   pSecondary: { borderWidth: 1.5, borderColor: colors.ink },
-  pLabel: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ink },
+  pLabel: { ...text.strong, color: colors.ink },
   pLabelPrimary: { color: colors.ground },
   changeReason: { alignSelf: 'center', minHeight: 40, justifyContent: 'center' },
-  changeReasonLabel: { fontFamily: fonts.regular, fontSize: 13, color: colors.ink, textDecorationLine: 'underline' },
+  changeReasonLabel: { ...text.caption, color: colors.ink, textDecorationLine: 'underline' },
   picker: { gap: space.md, marginTop: space.md },
-  pickerTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.ink },
+  pickerTitle: { ...text.strong, color: colors.ink },
   remind: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44 },
-  check: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, borderColor: '#9A9A97', alignItems: 'center', justifyContent: 'center' },
+  check: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, borderColor: stone[500], alignItems: 'center', justifyContent: 'center' },
   checkOn: { backgroundColor: colors.ink, borderColor: colors.ink },
-  remindLabel: { flex: 1, fontFamily: fonts.regular, fontSize: 14, color: colors.ink },
+  remindLabel: { flex: 1, ...text.bodySm, color: colors.ink },
 });

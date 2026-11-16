@@ -5,7 +5,7 @@ import type { CollectionLook, CollectionSummary } from '@/data/collections';
 import type { LibraryEntry } from '@/data/library';
 import { countLabel, memberOf } from '@/domain/collections';
 import type { ProductCategory } from '@/domain/library';
-import { colors, fonts, radius, space } from '@/theme/tokens';
+import { colors, fonts, night, radius, space } from '@/theme/tokens';
 import { Glass, Bottle } from './shelf';
 import { AppText } from './ui';
 
@@ -159,7 +159,7 @@ function Pouch({ items }: ArtItems) {
               <Line x1={0} y1={0} x2={22} y2={0} stroke="rgba(255,255,255,0.11)" strokeWidth={1.5} />
             </Pattern>
           </Defs>
-          <Path d="M0 26 Q0 0 26 0 H134 Q160 0 160 26 V72 Q160 112 120 112 H40 Q0 112 0 72 Z" fill="#1E1E1E" />
+          <Path d="M0 26 Q0 0 26 0 H134 Q160 0 160 26 V72 Q160 112 120 112 H40 Q0 112 0 72 Z" fill={night[900]} />
           <Path d="M0 26 Q0 0 26 0 H134 Q160 0 160 26 V72 Q160 112 120 112 H40 Q0 112 0 72 Z" fill="url(#quilt)" />
         </Svg>
       </View>
@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
   art: { height: 186 },
   pouchProducts: { position: 'absolute', left: 14, right: 14, bottom: 74, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end' },
   pouchBody: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 112 },
-  zip: { position: 'absolute', left: 10, right: 10, bottom: 106, height: 6, borderRadius: 3, backgroundColor: '#3A3A3A' },
+  zip: { position: 'absolute', left: 10, right: 10, bottom: 106, height: 6, borderRadius: 3, backgroundColor: night[700] },
   basketProducts: { position: 'absolute', left: 16, right: 16, bottom: 10, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end' },
   basketBody: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 100 },
   rim: { position: 'absolute', left: -3, right: -3, bottom: 96, height: 6, borderRadius: 3, backgroundColor: colors.ink },

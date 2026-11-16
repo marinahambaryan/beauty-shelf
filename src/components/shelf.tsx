@@ -5,7 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import type { ProductCategory } from '@/domain/library';
 import { bottleWidth, packLedges } from '@/domain/shelf';
-import { colors, fonts, space, type } from '@/theme/tokens';
+import { colors, fonts, space, text, type } from '@/theme/tokens';
 
 type Shape = { w: number; h: number; r: [number, number, number, number]; capW: number; capH: number; capR: number };
 
@@ -308,12 +308,12 @@ const styles = StyleSheet.create({
     height: 9,
     backgroundColor: 'rgba(17, 17, 17, 0.04)',
     borderWidth: 1,
-    borderColor: '#D4D4D1',
+    borderColor: colors.ledge,
     borderRadius: 3,
     boxShadow: '0 7px 10px -7px rgba(0, 0, 0, 0.3)',
   },
   notesBelow: { height: 24, flexDirection: 'row', justifyContent: 'space-around', paddingHorizontal: space.xs },
-  noteBelow: { fontFamily: fonts.hand, fontSize: 16, lineHeight: 17, color: '#2B2B2B', textAlign: 'center', paddingTop: 5, overflow: 'visible' },
+  noteBelow: { ...text.handSmall, color: colors.inkHand, textAlign: 'center', paddingTop: 5, overflow: 'visible' },
   glass: { height: 5, backgroundColor: colors.glass, borderRadius: 1, marginTop: 1 },
   glassShadow: { height: 5, backgroundColor: colors.glassShadow },
   noteZone: { height: 78 },

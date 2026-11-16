@@ -11,7 +11,7 @@ import { siteOf } from '../../../supabase/functions/_shared/product-page';
 import { requireSupabase } from '@/lib/supabase';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
-import { colors, fonts, radius, space } from '@/theme/tokens';
+import { colors, fonts, radius, space, text } from '@/theme/tokens';
 
 type State =
   | { phase: 'idle' }
@@ -184,22 +184,22 @@ function Looking({ site }: { site: string }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  small: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: '#626262' },
+  small: { ...text.caption, color: colors.inkSoft },
   looking: { gap: space.lg },
-  lookingTitle: { fontFamily: fonts.semibold, fontSize: 18, color: colors.ink },
+  lookingTitle: { ...text.lead, color: colors.ink },
   skeletonRow: { flexDirection: 'row', gap: 14 },
-  skPhoto: { width: 96, height: 120, borderRadius: 14, backgroundColor: '#EFEFED' },
+  skPhoto: { width: 96, height: 120, borderRadius: 14, backgroundColor: colors.rule },
   skLines: { flex: 1, gap: 10, paddingTop: 6 },
-  skLine: { height: 12, borderRadius: 6, backgroundColor: '#EFEFED' },
+  skLine: { height: 12, borderRadius: 6, backgroundColor: colors.rule },
   match: { gap: space.md },
-  kicker: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1, color: '#626262' },
-  title: { fontFamily: fonts.semibold, fontSize: 20, lineHeight: 26, color: colors.ink, marginTop: -space.sm },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: space.md, borderRadius: radius.lg, borderWidth: 1, borderColor: '#E5E5E3' },
+  kicker: { ...text.kicker, color: colors.inkSoft },
+  title: { ...text.subheading, color: colors.ink, marginTop: -space.sm },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: space.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border },
   thumb: { width: 64, height: 80, borderRadius: 12, backgroundColor: colors.tile, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   thumbImage: { width: '100%', height: '100%' },
-  cardBrand: { fontFamily: fonts.regular, fontSize: 13, color: '#626262' },
+  cardBrand: { ...text.caption, color: colors.inkSoft },
   cardName: { fontFamily: fonts.semibold, fontSize: 16, color: colors.ink },
   textButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  textButtonLabel: { fontFamily: fonts.regular, fontSize: 15, color: colors.ink },
+  textButtonLabel: { ...text.body, color: colors.ink },
   pressed: { opacity: 0.5 },
 });

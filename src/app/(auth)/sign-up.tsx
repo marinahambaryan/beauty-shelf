@@ -12,7 +12,7 @@ import { Button, Notice, PasswordField, TextField } from '@/components/ui';
 import { signUpSchema, type SignUpInput } from '@/domain/validation';
 import { toAppError } from '@/lib/errors';
 import { requireSupabase } from '@/lib/supabase';
-import { colors, fonts } from '@/theme/tokens';
+import { colors, fonts, text } from '@/theme/tokens';
 
 // Mirrors signUpSchema so iOS-generated strong passwords always pass validation.
 const PASSWORD_RULES = 'minlength: 8; maxlength: 72;';
@@ -180,7 +180,7 @@ function CheckEmail({ email, onChangeEmail }: { email: string; onChangeEmail: ()
 }
 
 const styles = StyleSheet.create({
-  privacy: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: '#626262', textAlign: 'center' },
+  privacy: { ...text.caption, color: colors.inkSoft, textAlign: 'center' },
   strong: { fontFamily: fonts.semibold, color: colors.ink },
   link: { color: colors.ink, textDecorationLine: 'underline' },
 });

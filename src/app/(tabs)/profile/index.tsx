@@ -14,15 +14,12 @@ import { listLine, PROFILE_SORTS, profileSortHint, profileSortLabel, shelfNote, 
 import { useAuth } from '@/lib/auth';
 import { toAppError } from '@/lib/errors';
 import { setProfileSort, setProfileView, useProfilePrefs, type ProfileView } from '@/lib/profile-prefs';
-import { colors, fonts, space } from '@/theme/tokens';
+import { colors, fonts, space, text } from '@/theme/tokens';
 
 const ROW_HEIGHT = 72;
 /** Profile reads like the wireframe: Used · Have · Want. */
 const TAB_ORDER: readonly OwnershipStatus[] = ['finished', 'owned', 'wishlist'];
 /** The wireframe's greys for this section. */
-const SOFT = '#626262';
-const LINE = '#E5E5E3';
-const MENU_ON = '#F1F1EF';
 const isStatus = (v: unknown): v is OwnershipStatus => typeof v === 'string' && (OWNERSHIP_STATUSES as readonly string[]).includes(v);
 
 /** Each tab's empty state, as on the wireframe. Used up has no button: there's nothing to do yet. */
@@ -291,8 +288,8 @@ function ListRow({ entry, inRoutine }: { entry: LibraryEntry; inRoutine: boolean
 }
 
 const styles = StyleSheet.create({
-  archivedLink: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48, borderTopWidth: 1, borderColor: LINE, marginTop: space.sm },
-  archivedText: { flex: 1, fontFamily: fonts.medium, fontSize: 15, color: colors.ink },
+  archivedLink: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48, borderTopWidth: 1, borderColor: colors.border, marginTop: space.sm },
+  archivedText: { flex: 1, ...text.label, color: colors.ink },
   empty: { gap: space.xl, paddingTop: space.xl },
   flex: { flex: 1 },
   pressed: { opacity: 0.55 },
@@ -304,15 +301,15 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: '#F1F1EF',
+    backgroundColor: colors.tile,
     borderWidth: 1,
-    borderColor: '#D6D6D3',
+    borderColor: colors.ledge,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { fontFamily: fonts.semibold, fontSize: 20, color: colors.ink },
-  name: { fontFamily: fonts.semibold, fontSize: 20, lineHeight: 26, letterSpacing: -0.2, color: colors.ink },
-  meta: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: SOFT },
+  avatarText: { ...text.subheading, color: colors.ink },
+  name: { ...text.subheading, color: colors.ink },
+  meta: { ...text.caption, color: colors.inkSoft },
   settings: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   // Tabs: full width, one hairline under all three, a 2 pt line under the current one.
   tabs: {
@@ -320,13 +317,13 @@ const styles = StyleSheet.create({
     marginHorizontal: -space.xl,
     paddingHorizontal: space.md,
     borderBottomWidth: 1,
-    borderColor: LINE,
+    borderColor: colors.border,
   },
   tab: { flex: 1, height: 46, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderColor: 'transparent', marginBottom: -1 },
   tabOn: { borderColor: colors.ink },
-  tabLabel: { fontFamily: fonts.regular, fontSize: 15, color: SOFT },
+  tabLabel: { ...text.body, color: colors.inkSoft },
   tabLabelOn: { fontFamily: fonts.semibold, color: colors.ink },
-  tabCount: { fontFamily: fonts.regular, fontSize: 12, color: SOFT },
+  tabCount: { ...text.small, color: colors.inkSoft },
   tabCountOn: { fontFamily: fonts.medium, color: colors.ink },
   // Toolbar: sort and Arrange at the left, the list / shelf switch at the right.
   // The sort menu floats over the content below, so the toolbar sits above it.
@@ -341,10 +338,10 @@ const styles = StyleSheet.create({
   },
   toolbarLeft: { flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1 },
   sortButton: { height: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.sm, borderRadius: 999 },
-  sortButtonOpen: { backgroundColor: MENU_ON, paddingHorizontal: 10 },
+  sortButtonOpen: { backgroundColor: colors.tile, paddingHorizontal: 10 },
   sortLabel: { fontFamily: fonts.medium, fontSize: 14, color: colors.ink },
   flip: { transform: [{ rotate: '180deg' }] },
-  viewToggle: { flexDirection: 'row', gap: 2, padding: 3, borderRadius: 999, borderWidth: 1, borderColor: LINE },
+  viewToggle: { flexDirection: 'row', gap: 2, padding: 3, borderRadius: 999, borderWidth: 1, borderColor: colors.border },
   viewButton: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   viewButtonOn: { backgroundColor: colors.ink },
   // Sort menu: a 250 pt card just under the sort button, over whatever is below.
@@ -357,14 +354,14 @@ const styles = StyleSheet.create({
     padding: 6,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#E2E2DF',
+    borderColor: colors.border,
     backgroundColor: colors.ground,
     boxShadow: '0 16px 40px rgba(0, 0, 0, 0.16)',
   },
   menuItem: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md, borderRadius: 10 },
-  menuItemOn: { backgroundColor: MENU_ON },
-  menuLabel: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 19, color: colors.ink },
-  menuHint: { fontFamily: fonts.regular, fontSize: 11, lineHeight: 14, color: SOFT },
+  menuItemOn: { backgroundColor: colors.tile },
+  menuLabel: { ...text.body, color: colors.ink },
+  menuHint: { fontFamily: fonts.regular, fontSize: 11, lineHeight: 14, color: colors.inkSoft },
   shelves: { gap: space.lg },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   flexShrink: { flexShrink: 1 },
@@ -372,8 +369,8 @@ const styles = StyleSheet.create({
   routineLabel: { fontFamily: fonts.semibold, fontSize: 10, letterSpacing: 0.2, color: colors.ground },
   row: { minHeight: ROW_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: space.md, borderBottomWidth: 1, borderColor: colors.rule },
   thumb: { width: 48, height: 48, borderRadius: 10, backgroundColor: colors.tile, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  brand: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colors.inkSoft },
-  product: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20, color: colors.ink },
-  line: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16, color: colors.inkSoft },
+  brand: { ...text.small, color: colors.inkSoft },
+  product: { ...text.label, color: colors.ink },
+  line: { ...text.small, color: colors.inkSoft },
   lineWarn: { fontFamily: fonts.semibold, color: colors.ink },
 });
