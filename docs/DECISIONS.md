@@ -250,3 +250,14 @@ The Used up · Have · Want switch could hold one place, but people finish a pro
 Also, for products from a link: the line under the name names the shop ("150 ml · Skincare · from glowmart.com ↗") instead of "Added manually", "Open the shop" left the buy-again card, and a **Photo coming soon** card (with "· In review" while suggested) offers **Take my own photo instead**. The Catalogue section stays quiet while the suggestion waits.
 
 Data: `library_items.on_list`, `library_items.times_used_up` (with a before-trigger), events `listed` and `unlisted`.
+
+## D43 · A real catalogue from Open Beauty Facts, with credit
+*16 Nov 2026*
+
+The seed catalogue had real product names but no usable photos (D11, D16). The hosted catalogue now comes from **Open Beauty Facts**, an open database of cosmetics: its data is ODbL and its photos CC BY-SA, so they can be used with credit and under the same licence. Retailer and brand photos stay out: they're copyrighted.
+
+- **Import:** the `import-catalogue` Edge Function takes brands (most-scanned products first) or barcodes, and for each product with a name, barcode and front photo creates the brand, the product and a default variant (size or shade, barcode), and copies the full-size front photo into `catalog-images` (never hot-linked). Products already in the catalogue by barcode are skipped. It may be called by an admin, or with a short-lived key from `import_tokens` (stored hashed, deleted after use). Open Beauty Facts' rate limit is respected (one search every 6.5 s).
+- **Curation:** most-scanned picks are noisy (mis-tagged brands, names in French or German, nail polish as skincare), so the first catalogue was picked by hand: 59 well-known products from 22 brands, imported by barcode, then names, brands, categories and shades tidied to the brands' own English names. Fragrance is missing: Open Beauty Facts has almost none.
+- **Credit:** `products.image_credit` ("Photo: Open Beauty Facts contributors · CC BY-SA") and `products.source_url` (the product's Open Beauty Facts page) show under the title on the product pages, with a **Source** link. Your own photo needs no credit.
+- **Weak photos:** `products.image_needs_review` flags photos that are small or not upright (17 of 59, mostly makeup). Replace them through the admin console with your own photos, or keep them.
+- **Local development** still uses `supabase/seed.sql` (the database tests depend on its ids); the import runs against any project with the function deployed.

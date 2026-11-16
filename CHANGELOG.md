@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Real catalogue**: the hosted catalogue is now 59 well-known products (CeraVe, La Roche-Posay, The Ordinary, Maybelline, NYX, Nivea and more) with photos from Open Beauty Facts. Product pages credit the photo and link to the source. New products can be imported by brand or barcode. (D43)
 - **Stickers instead of the status switch**: a product's photo shows HAVE, ON YOUR LIST and USED UP ×2 when it's in more than one place, and **Where is it?** changes them. Profile lists it on every tab it's in. Buy it again keeps it in Used up and puts it on your list. Products from a link name their shop under the title and offer to use your own photo while the catalogue one is coming. (D42)
 - **Have tray**: editing your routine opens a tray of what's in Have along the bottom. Tap a product to put it in the next spot, or hold and drag it up to the spot you want; chips narrow it by category. The pencil and "Choose from Have" open it right on Home; notes are under "Notes". (D41)
 - **Copy pass**: the words now match the writing guide everywhere — Have / Want / Used up in Profile's empty states, "Add it yourself", "Suggest for the catalogue", "Later" on every reminder, "Remove" for the routine, and plainer error messages without "Please".
