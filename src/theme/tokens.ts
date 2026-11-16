@@ -59,7 +59,8 @@ export const fonts = {
 /** 4-pt grid. Row gap < group gap < section gap. */
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 32, xxxl: 48 } as const;
 
-export const radius = { sm: 8, md: 12, lg: 16, xl: 28, full: 9999 } as const;
+/** `card` is the black cards (Needs you, the expired band). */
+export const radius = { sm: 8, md: 12, lg: 16, card: 20, xl: 28, full: 9999 } as const;
 
 /**
  * Text styles: font, size, line height, tracking. No colour, so a screen's style can add its

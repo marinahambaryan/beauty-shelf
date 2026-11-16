@@ -231,7 +231,7 @@ function ReasonPicker({
 
 const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
-  band: { borderRadius: 20, backgroundColor: colors.ink, padding: 18, gap: 4 },
+  band: { borderRadius: radius.card, backgroundColor: colors.ink, padding: 18, gap: 4 },
   bandHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   expiredTag: {
     fontFamily: fonts.extrabold,

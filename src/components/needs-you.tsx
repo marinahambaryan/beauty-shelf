@@ -5,7 +5,7 @@ import { useUpdateItem } from '@/data/mutations';
 import type { AttentionCard } from '@/domain/attention';
 import { dismissCard } from '@/lib/dismissed-cards';
 import { toAppError } from '@/lib/errors';
-import { colors, fonts, space, text } from '@/theme/tokens';
+import { colors, fonts, radius, space, text } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
 import { openItem } from './ProductRow';
 import { Notice } from './ui';
@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.6 },
   wrap: { gap: 10 },
-  card: { flexDirection: 'row', gap: 14, borderRadius: 20, backgroundColor: colors.ink, paddingTop: 18, paddingHorizontal: 18, paddingBottom: 14 },
+  card: { flexDirection: 'row', gap: 14, borderRadius: radius.card, backgroundColor: colors.ink, paddingTop: 18, paddingHorizontal: 18, paddingBottom: 14 },
   iconBox: { width: 46, height: 46, borderRadius: 12, backgroundColor: 'rgba(255, 255, 255, 0.1)', alignItems: 'center', justifyContent: 'center' },
   headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: space.sm },
   kicker: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.9, color: colors.onInkSoft },
