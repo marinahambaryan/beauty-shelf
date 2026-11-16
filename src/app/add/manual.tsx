@@ -96,7 +96,7 @@ export default function AddManuallyScreen() {
 
   return (
     <Screen bottomInset>
-      <TopBar onBack={() => goBack('/search')} title={fromLink ? 'New product' : 'Add it manually'} />
+      <TopBar onBack={() => goBack('/search')} title={fromLink ? 'New product' : 'Add it yourself'} />
       {fromLink ? (
         <>
           {params.source ? (

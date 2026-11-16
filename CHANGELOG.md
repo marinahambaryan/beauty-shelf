@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Copy pass**: the words now match the writing guide everywhere — Have / Want / Used up in Profile's empty states, "Add it yourself", "Suggest for the catalogue", "Later" on every reminder, "Take out" for the routine, and plainer error messages without "Please".
 - **Design tokens everywhere**: one warm-grey scale and a fuller set of text styles, used by every screen instead of hand-picked values. Some greys and line spacing shift very slightly to match the wireframe. (D40)
 - **Works offline**: the app opens on what you last saw — library, shelf, Diary, product pages — even with no connection, and says "Offline · showing what's saved". Saves don't pretend: offline they fail with "Nothing was saved" and keep your changes on screen. Back online, everything refreshes by itself. The saved copy is removed when you log out. (D39)
 - **Photo coming soon**: products added from a link stand as a drawing instead of the shop's photo, and **Suggest it for the catalogue** (on by default) sends them for review. Once approved, the catalogue photo the team chose replaces the drawing, and Needs you and the Diary say it joined the catalogue. (D38)

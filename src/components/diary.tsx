@@ -24,7 +24,7 @@ export function Diary({ groups }: { groups: DiaryGroup[] }) {
   if (!groups.length) {
     return (
       <View style={styles.empty}>
-        <EmptyWords title="Nothing here yet" body="When you add, open or use up a product, it’s written down here." />
+        <EmptyWords title="Nothing in your diary yet" body="When you add, open or use up a product, it’s written down here." />
       </View>
     );
   }

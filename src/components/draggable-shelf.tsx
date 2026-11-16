@@ -281,7 +281,7 @@ function DragCell({
     ...(product.onPress && !editing ? [{ name: 'activate' as const }] : []),
     ...(index > 0 ? [{ name: 'moveEarlier', label: 'Move earlier' }] : []),
     ...(index < count - 1 ? [{ name: 'moveLater', label: 'Move later' }] : []),
-    ...(onRemove ? [{ name: 'remove', label: 'Remove from routine' }] : []),
+    ...(onRemove ? [{ name: 'remove', label: 'Take out of routine' }] : []),
   ];
   const turn = wiggle.interpolate({
     inputRange: [-1, 1],
@@ -320,7 +320,7 @@ function DragCell({
             <Pressable
               onPress={onRemove}
               accessibilityRole="button"
-              accessibilityLabel={`Remove ${product.label} from your routine`}
+              accessibilityLabel={`Take ${product.label} out of your routine`}
               hitSlop={10}
               style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
             >

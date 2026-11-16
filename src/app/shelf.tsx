@@ -45,7 +45,8 @@ export default function ShelfEditorScreen() {
   const current = useShelf();
   const creating = params.new === '1';
 
-  const title = creating ? 'New shelf' : 'Edit routine';
+  // Only one routine exists now (D30), so the editor is always "Edit routine".
+  const title = 'Edit routine';
   if (library.isPending || shelves.isPending) {
     return (
       <Screen bottomInset>

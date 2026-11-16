@@ -61,23 +61,23 @@ export function toAppError(error: unknown): AppError {
     return { kind: 'auth', message: 'An account with this email already exists. Try signing in.' };
   }
   if (/email not confirmed/i.test(message)) {
-    return { kind: 'auth', message: 'Please confirm your email first — check your inbox for the link.' };
+    return { kind: 'auth', message: 'Confirm your email first — check your inbox for the link.' };
   }
   // A saved sign-in whose account no longer exists (e.g. after a local database reset).
   if (code === '23503' && /_user_id_fkey/.test(message)) {
     return { kind: 'auth', message: 'Your sign-in is out of date. Sign out and sign in again.' };
   }
   if (code === 'P0002' || code === 'PGRST116') {
-    return { kind: 'not_found', message: 'We couldn’t find that item. It may have been deleted.' };
+    return { kind: 'not_found', message: 'We couldn’t find that product. It may have been deleted.' };
   }
   if (code === '23514' || code === '22023' || code === '23505') {
-    return { kind: 'validation', message: 'That change isn’t allowed. Please check the details and try again.' };
+    return { kind: 'validation', message: 'That change isn’t allowed. Check the details and try again.' };
   }
   // In development, say what actually failed so it can be reported and fixed.
   if (typeof __DEV__ !== 'undefined' && __DEV__) {
     const detail = [code, message].filter(Boolean).join(' ').slice(0, 300);
     console.warn('[toAppError]', error);
-    if (detail) return { kind: 'unknown', message: `Something went wrong. Please try again.\n\nDetails: ${detail}` };
+    if (detail) return { kind: 'unknown', message: `Something went wrong. Try again.\n\nDetails: ${detail}` };
   }
-  return { kind: 'unknown', message: 'Something went wrong. Please try again.' };
+  return { kind: 'unknown', message: 'Something went wrong. Try again.' };
 }

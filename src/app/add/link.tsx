@@ -113,7 +113,7 @@ export default function AddFromLinkScreen() {
 
       {state.phase === 'match' && state.result.match ? (
         <View style={styles.match}>
-          <Text style={styles.kicker}>ALREADY IN BEAUTY SHELF</Text>
+          <Text style={styles.kicker}>ALREADY IN THE CATALOGUE</Text>
           <Text style={styles.title} accessibilityRole="header">
             Is it this one?
           </Text>

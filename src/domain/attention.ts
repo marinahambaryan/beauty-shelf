@@ -182,7 +182,7 @@ export function attentionCards(
           title: `Used up ${e.name} — buy it again?`,
           body: 'You said you would. Want puts it on your list.',
           action: { label: 'Add to Want', patch: { ownership_status: 'wishlist', usage_status: null } },
-          laterLabel: 'Not now',
+          laterLabel: 'Later',
         });
       }
     }

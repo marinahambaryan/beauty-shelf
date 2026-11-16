@@ -26,11 +26,11 @@ const isStatus = (v: unknown): v is OwnershipStatus => typeof v === 'string' && 
 const EMPTY: Record<OwnershipStatus, { title: string; body: string; find: boolean }> = {
   finished: {
     title: 'Nothing used up yet',
-    body: 'Finish a product and it lands here, with the date, so you know how long it lasted.',
+    body: 'Use up a product and it lands here, with the date, so you know how long it lasted.',
     find: false,
   },
-  owned: { title: 'Nothing here yet', body: 'Products you own live here. Add one and it can go on your shelf.', find: true },
-  wishlist: { title: 'Your wishlist is empty', body: 'Save products you’d like to try.', find: true },
+  owned: { title: 'Nothing in Have yet', body: 'What you have lives here. Add one and it can go on your shelf.', find: true },
+  wishlist: { title: 'Nothing in Want yet', body: 'Add products you’d like to try.', find: true },
 };
 
 const describeEntry = (e: LibraryEntry) => [e.brand, e.name, e.variant].filter(Boolean).join(', ');

@@ -48,10 +48,10 @@ export function SendToCatalogue({ personalProductId }: { personalProductId: stri
       {canSend(latest) && !open ? (
         <>
           {latest === null ? (
-            <AppText variant="bodySoft">Think others would want this? Send it to be added to the catalogue.</AppText>
+            <AppText variant="bodySoft">Think others would want this? Suggest it for the catalogue, so they can find it and rate it.</AppText>
           ) : null}
           <Button
-            label={latest === null ? 'Send to catalogue' : 'Send again'}
+            label={latest === null ? 'Suggest for the catalogue' : 'Suggest again'}
             variant="secondary"
             onPress={() => setOpen(true)}
           />

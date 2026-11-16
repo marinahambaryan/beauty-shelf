@@ -149,7 +149,7 @@ function CheckEmail({ email, onChangeEmail }: { email: string; onChangeEmail: ()
   return (
     <AuthFrame footer={<AuthSwitch action="Back to sign in" onPress={() => router.back()} />}>
       <AuthMasthead
-        art={<Envelope note="on its way!" />}
+        art={<Envelope note="on its way" />}
         title="Check your email"
         body={
           <>

@@ -89,7 +89,7 @@ export default function AddProductScreen() {
         {product.isError ? (
           <ErrorState message={toAppError(product.error).message} onRetry={() => product.refetch()} />
         ) : (
-          <EmptyState title="This product isn’t in the catalogue" body="It may have been removed. Search again, or add it manually." />
+          <EmptyState title="This product isn’t in the catalogue" body="It may have been removed. Search again, or add it yourself." />
         )}
       </Screen>
     );

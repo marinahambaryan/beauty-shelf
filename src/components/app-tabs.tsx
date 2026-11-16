@@ -22,7 +22,7 @@ export default function AppTabs() {
         // Sits just above the tab bar on every tab while there's no connection (D39).
         <View style={[styles.offline, { bottom: bottom + 64 }]} pointerEvents="none" accessibilityLiveRegion="polite">
           <View style={styles.offlineDot} />
-          <Text style={styles.offlineLabel} accessibilityLabel="You're offline. Showing what's saved on this phone. Changes can't be saved.">
+          <Text style={styles.offlineLabel} accessibilityLabel="You’re offline. Showing what’s saved on this phone. Changes can’t be saved.">
             Offline · showing what’s saved
           </Text>
         </View>
