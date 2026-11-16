@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { FromEveryone, RatingLine } from '@/components/reviews';
 import { Bottle } from '@/components/shelf';
 import { PhotoCredit } from '@/components/photo-credit';
+import { WhereToBuy } from '@/components/where-to-buy';
 import {
   AppText,
   Button,
@@ -189,6 +190,8 @@ export default function AddProductScreen() {
           <Button label="Add to library" onPress={submit} loading={add.isPending} />
         </>
       )}
+
+      <WhereToBuy productId={p.id} productName={p.name} />
 
       {/* Deciding whether you want it: what other people think. */}
       <FromEveryone productId={p.id} productName={p.name} />

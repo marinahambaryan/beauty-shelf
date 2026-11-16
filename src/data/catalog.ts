@@ -98,3 +98,25 @@ export function supabaseCatalog(db: Supabase): CatalogProvider {
     },
   };
 }
+
+/** A shop that sells a catalogue product, in the order the catalogue team put them (D44). */
+export type ShopLink = { id: string; shop: string; url: string; host: string };
+
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+};
+
+export async function listShopLinks(db: Supabase, productId: string): Promise<ShopLink[]> {
+  const { data, error } = await db
+    .from('product_links')
+    .select('id, shop, url')
+    .eq('product_id', productId)
+    .order('sort_order')
+    .order('created_at');
+  if (error) throw error;
+  return (data ?? []).map((l) => ({ id: l.id, shop: l.shop, url: l.url, host: hostOf(l.url) }));
+}

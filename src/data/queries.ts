@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import type { ProductCategory } from '@/domain/library';
 import { pickShelf, useCurrentShelfId } from '@/lib/current-shelf';
 import { requireSupabase } from '@/lib/supabase';
-import { supabaseCatalog } from './catalog';
+import { listShopLinks, supabaseCatalog } from './catalog';
 import { listCollections } from './collections';
 import { listRecentEvents } from './events';
 import { getMyReview, getRatingSummary, listReviews, listTopRated } from './reviews';
@@ -96,6 +96,13 @@ export const useRatingSummary = (productId: string | null | undefined) =>
   useQuery({
     queryKey: keys.ratingSummary(productId ?? ''),
     queryFn: () => getRatingSummary(requireSupabase(), productId as string),
+    enabled: Boolean(productId),
+  });
+/** Where to buy a catalogue product (D44). */
+export const useShopLinks = (productId: string | null | undefined) =>
+  useQuery({
+    queryKey: ['shopLinks', productId ?? ''],
+    queryFn: () => listShopLinks(requireSupabase(), productId as string),
     enabled: Boolean(productId),
   });
 /** The three newest written reviews for the product page; "See all" pages through the rest. */

@@ -261,3 +261,14 @@ The seed catalogue had real product names but no usable photos (D11, D16). The h
 - **Credit:** `products.image_credit` ("Photo: Open Beauty Facts contributors · CC BY-SA") and `products.source_url` (the product's Open Beauty Facts page) show under the title on the product pages, with a **Source** link. Your own photo needs no credit.
 - **Weak photos:** `products.image_needs_review` flags photos that are small or not upright (17 of 59, mostly makeup). Replace them through the admin console with your own photos, or keep them.
 - **Local development** still uses `supabase/seed.sql` (the database tests depend on its ids); the import runs against any project with the function deployed.
+
+## D44 · Choosing a product's photo in the admin, and where to buy
+*17 Nov 2026*
+
+Some imported photos aren't good enough, and people want to know where to buy a product.
+
+- **Photo:** the admin product page has **Choose another photo**. It lists every Open Beauty Facts photo for the product's barcodes (the tidied front photo first, then everything people uploaded, newest first), and can read the product photos from any shop or brand page you paste (through the same `product-from-link` Edge Function as the app's "Add from a link"). Or upload one. We always store our own copy in `catalog-images`.
+- **Credit follows the photo:** `admin_set_product_image` sets the photo and its credit together and clears the weak-photo flag. An Open Beauty Facts photo keeps "Photo: Open Beauty Facts contributors · CC BY-SA"; an upload or a shop photo has none. A shop photo needs the "the brand or shop allows us" tick, as in D38. Removing the photo removes the credit.
+- **Where to buy:** a product can have several shop links (`product_links`: shop name, https link, order). Admins add, edit, reorder and remove them; everyone signed in reads them. The product page (yours and the add page) shows them under **Where to buy**, each opening the shop's page. Nothing shows until a product has a link. No prices or stock: links can't promise either.
+
+*Reversal:* drop `product_links` and the three link functions; photos keep working as before.

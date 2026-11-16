@@ -197,6 +197,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"product_links": {
+                  Row: {
+                    "created_at": string,"id": string,"product_id": string,"shop": string,"sort_order": number,"url": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"product_id": string,"shop": string,"sort_order"?: number,"url": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"product_id"?: string,"shop"?: string,"sort_order"?: number,"url"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "product_links_product_id_fkey"
+      columns: ["product_id"]
+      isOneToOne: false
+      referencedRelation: "products"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"product_reviews": {
                   Row: {
                     "body": string | null,"created_at": string,"id": string,"product_id": string,"rating": number,"updated_at": string,"user_id": string,"version": number
