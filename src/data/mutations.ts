@@ -177,6 +177,7 @@ export function useSetCollectionOrder() {
     mutationFn: (input: { id: string; version: number; itemIds: string[] }) => setCollectionOrder(requireSupabase(), input),
     // Show the new order straight away; the refetch confirms it (or undoes it on error).
     onMutate: (input) => {
+      const previous = queryClient.getQueryData<CollectionSummary[]>(keys.collections);
       queryClient.setQueryData<CollectionSummary[]>(keys.collections, (old) =>
         old?.map((c) => {
           if (c.id !== input.id) return c;
@@ -184,7 +185,10 @@ export function useSetCollectionOrder() {
           return { ...c, items: input.itemIds.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : [])) };
         }),
       );
+      return { previous };
     },
+    // Offline the refetch waits, so put the old order back now rather than show an unsaved one.
+    onError: (_e, _input, context) => queryClient.setQueryData(keys.collections, context?.previous),
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.collections }),
   });
 }
@@ -195,6 +199,7 @@ export function useUpdateShoppingItem() {
     mutationFn: (input: { id: string; checked?: boolean; quantity?: number }) =>
       updateShoppingItem(requireSupabase(), input.id, input),
     onMutate: (input) => {
+      const previous = queryClient.getQueryData<CollectionSummary[]>(keys.collections);
       queryClient.setQueryData<CollectionSummary[]>(keys.collections, (old) =>
         old?.map((c) => ({
           ...c,
@@ -205,7 +210,9 @@ export function useUpdateShoppingItem() {
           ),
         })),
       );
+      return { previous };
     },
+    onError: (_e, _input, context) => queryClient.setQueryData(keys.collections, context?.previous),
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.collections }),
   });
 }
@@ -271,11 +278,14 @@ export function useSetLibraryOrder() {
     mutationFn: ({ status, ids }: { status: OwnershipStatus; ids: string[] }) => setLibraryOrder(requireSupabase(), status, ids),
     onMutate: async ({ ids }) => {
       await queryClient.cancelQueries({ queryKey: keys.library });
+      const previous = queryClient.getQueryData<LibraryEntry[]>(keys.library);
       const position = new Map(ids.map((id, i) => [id, i]));
       queryClient.setQueryData<LibraryEntry[]>(keys.library, (old) =>
         old?.map((e) => (position.has(e.id) ? { ...e, position: position.get(e.id) ?? null } : e)),
       );
+      return { previous };
     },
+    onError: (_e, _input, context) => queryClient.setQueryData(keys.library, context?.previous),
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.library, exact: true }),
   });
 }

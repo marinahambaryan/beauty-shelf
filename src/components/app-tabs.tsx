@@ -1,8 +1,9 @@
 import { TabList, TabSlot, TabTrigger, Tabs, type TabTriggerSlotProps } from 'expo-router/ui';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, space } from '@/theme/tokens';
+import { useOnline } from '@/lib/connectivity';
+import { colors, fonts, space } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
 
 /**
@@ -12,11 +13,22 @@ import { Icon, type IconName } from './icons';
  */
 export default function AppTabs() {
   const insets = useSafeAreaInsets();
+  const online = useOnline();
+  const bottom = Math.max(insets.bottom, space.lg) + space.sm;
   return (
     <Tabs style={styles.root}>
       <TabSlot />
+      {online ? null : (
+        // Sits just above the tab bar on every tab while there's no connection (D39).
+        <View style={[styles.offline, { bottom: bottom + 64 }]} pointerEvents="none" accessibilityLiveRegion="polite">
+          <View style={styles.offlineDot} />
+          <Text style={styles.offlineLabel} accessibilityLabel="You're offline. Showing what's saved on this phone. Changes can't be saved.">
+            Offline · showing what’s saved
+          </Text>
+        </View>
+      )}
       {/* TabList must stay a direct child of Tabs: that is where the router finds the tabs. */}
-      <TabList style={[styles.bar, { bottom: Math.max(insets.bottom, space.lg) + space.sm }]}>
+      <TabList style={[styles.bar, { bottom }]}>
         <TabTrigger name="(home)" href="/(tabs)/(home)" asChild>
           <TabButton icon="shelf" label="Home" />
         </TabTrigger>
@@ -64,4 +76,17 @@ const styles = StyleSheet.create({
   tab: { width: 56, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   tabOn: { backgroundColor: colors.ink },
   pressed: { opacity: 0.5 },
+  offline: {
+    position: 'absolute',
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    height: 30,
+    paddingHorizontal: 14,
+    borderRadius: 15,
+    backgroundColor: colors.ink,
+  },
+  offlineDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#9A9A97' },
+  offlineLabel: { fontFamily: fonts.medium, fontSize: 13, color: colors.ground },
 });

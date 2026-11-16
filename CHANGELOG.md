@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Works offline**: the app opens on what you last saw — library, shelf, Diary, product pages — even with no connection, and says "Offline · showing what's saved". Saves don't pretend: offline they fail with "Nothing was saved" and keep your changes on screen. Back online, everything refreshes by itself. The saved copy is removed when you log out. (D39)
 - **Photo coming soon**: products added from a link stand as a drawing instead of the shop's photo, and **Suggest it for the catalogue** (on by default) sends them for review. Once approved, the catalogue photo the team chose replaces the drawing, and Needs you and the Diary say it joined the catalogue. (D38)
 - **Archive**: ⋯ → Archive takes a product out of Used up · Have · Want without deleting it; add a reason (expired, didn't suit, gave away, lent, lost, or your own words) whenever you like. Expired products get a bold band on their page and in Needs you with **Toss it** / **Still using it**. Lent products remember who has them and remind you; **Got it back** returns them to Have. Archived products are listed under Profile → Archived. (D37)
 - **"Needs you", one at a time**: Home's reminders are now one black card above the shelf, with the answer and Later; the next one follows, then "All caught up". No more tags on the shelf, and buy-again reminders live in the card. (D36)

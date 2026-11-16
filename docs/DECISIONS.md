@@ -199,3 +199,15 @@ D34 put the shop's photo on the shelf, but shop photos are often lifestyle shots
 - **Approving** (or linking to an existing product) links the person's entry to the catalogue product, so its photo replaces the drawing everywhere, and records a `catalogued` event: the Diary says "X joined the catalogue" and Needs you shows it for two weeks with **See it**.
 
 Data: `catalog_submissions.source_url`, `page_image_urls` (≤ 6), `barcode`; `submit_personal_product(…, p_page_image_urls, p_barcode)`; `admin_approve_submission(…, p_image_url)`; event `catalogued`. The edge function now returns `images` (up to six) instead of one photo.
+
+## D39 · Offline: show what's saved, never pretend a save worked
+*16 Nov 2026*
+
+The brief asks for a cached library offline and honest writes. Done without new native modules, so it needs no new build.
+
+- **A copy on the phone.** Each account's last successful reads (library, shelf, Diary, profile, product pages, ratings, submission status) are kept in AsyncStorage under that account and loaded before the screens show, so the app opens on them with no connection. Catalogue searches aren't kept. The copy is refreshed a second after reads succeed and when the app goes to the background, expires after 7 days, and is deleted on Log out and Delete account. Another account on the same phone never sees it.
+- **Knowing it's offline.** A request that fails for network reasons switches the app to offline (React Query's `onlineManager`). Reads then pause on the saved copy instead of showing an error, and a check asks the server's health address every 8 seconds and when the app returns to the front; the first answer switches back and paused reads refresh. The tabs show a black pill above the tab bar, "Offline · showing what's saved"; a screen with nothing saved says "You're offline" instead of spinning.
+- **Writes fail plainly.** Changes are never queued or replayed: offline, a save fails at once with "You appear to be offline. Nothing was saved", unsaved edits stay on screen with Save, and anything shown before the server confirmed it (a new order) is put back.
+- **Staying signed in.** Offline with an expired access token, supabase-js returns no session though the sign-in is still saved; the app keeps using the saved one, so it doesn't fall back to Sign in, and refreshes it as soon as the server answers.
+
+Not covered: editing while offline (would need a sync queue and conflict rules; out of MVP scope).

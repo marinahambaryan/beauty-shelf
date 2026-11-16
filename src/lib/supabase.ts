@@ -1,6 +1,6 @@
 import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
 import type { Database } from '@/data/database.types';
@@ -20,6 +20,22 @@ export const supabase: Supabase | null =
           detectSessionInUrl: false,
         },
       });
+
+/** Where supabase-js keeps the session (its default name), read directly when offline (D39). */
+export const sessionStorageKey =
+  'missing' in env ? null : `sb-${new URL(env.supabaseUrl).hostname.split('.')[0]}-auth-token`;
+
+/** The saved sign-in exactly as stored, without asking the server. Null if none or unreadable. */
+export async function storedSession(): Promise<Session | null> {
+  if (!sessionStorageKey) return null;
+  try {
+    const raw = await AsyncStorage.getItem(sessionStorageKey);
+    const parsed = raw ? (JSON.parse(raw) as Session) : null;
+    return parsed?.user?.id && parsed.refresh_token ? parsed : null;
+  } catch {
+    return null;
+  }
+}
 
 export function requireSupabase(): Supabase {
   if (!supabase) throw new Error('Supabase is not configured. Copy .env.example to .env.local.');

@@ -11,6 +11,7 @@ import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
 import { useSignOut } from '@/lib/use-sign-out';
 import { requireSupabase } from '@/lib/supabase';
+import { forgetCache } from '@/lib/query-persist';
 import { colors, radius, space } from '@/theme/tokens';
 
 const DELETE_TITLE = 'Delete your account?';
@@ -44,8 +45,10 @@ export default function SettingsScreen() {
   const [confirmInline, setConfirmInline] = useState(false);
   const remove = useMutation({
     mutationFn: async () => {
+      const userId = (await requireSupabase().auth.getSession()).data.session?.user.id;
       await deleteAccount(requireSupabase());
       await requireSupabase().auth.signOut({ scope: 'local' });
+      if (userId) await forgetCache(userId);
     },
     onSuccess: () => queryClient.clear(),
   });

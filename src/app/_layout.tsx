@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -8,7 +8,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppText, Screen } from '@/components/ui';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { reportFailure, retryRead } from '@/lib/connectivity';
 import { env } from '@/lib/env';
+import { useAccountCache } from '@/lib/query-persist';
 import { fontAssets } from '@/theme/fonts';
 import { colors } from '@/theme/tokens';
 
@@ -31,9 +33,14 @@ export default function RootLayout() {
   const [queryClient] = useState(
     () =>
       new QueryClient({
+        // Any network failure switches the app to offline until the server answers (D39).
+        queryCache: new QueryCache({ onError: reportFailure }),
+        mutationCache: new MutationCache({ onError: reportFailure }),
         defaultOptions: {
-          queries: { retry: 1, staleTime: 30_000 },
-          mutations: { retry: 0 }, // never silently replay a write
+          // Offline reads pause on the saved copy instead of showing an error.
+          queries: { retry: retryRead, staleTime: 30_000 },
+          // Writes are never queued or replayed: offline, they fail and say nothing was saved.
+          mutations: { retry: 0, networkMode: 'always' },
         },
       }),
   );
@@ -61,11 +68,12 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const { session, ready } = useAuth();
+  const cacheReady = useAccountCache(session?.user.id ?? null);
 
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync().catch(() => {});
-  }, [ready]);
-  if (!ready) return null;
+    if (ready && cacheReady) SplashScreen.hideAsync().catch(() => {});
+  }, [ready, cacheReady]);
+  if (!ready || !cacheReady) return null;
 
   const signedIn = Boolean(session);
   return (

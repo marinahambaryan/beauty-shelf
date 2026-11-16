@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useOnline } from '@/lib/connectivity';
 import { colors, fonts, radius, space, tabBarClearance, touchTarget, type } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
 
@@ -592,6 +593,16 @@ export function UnderlineTabs<T extends string>({
 // Loading / error / empty states
 // ---------------------------------------------------------------------------
 export function LoadingState({ label = 'Loading' }: { label?: string }) {
+  const online = useOnline();
+  // Offline with nothing saved yet: say so instead of spinning (D39).
+  if (!online) {
+    return (
+      <View style={styles.state} accessibilityRole="text">
+        <AppText variant="section">You’re offline</AppText>
+        <AppText variant="bodySoft">This shows up once you’re connected again.</AppText>
+      </View>
+    );
+  }
   return (
     <View style={styles.state} accessibilityLabel={label} accessible>
       <ActivityIndicator color={colors.inkSoft} />

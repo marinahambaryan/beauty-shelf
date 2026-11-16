@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { forgetCache } from './query-persist';
 import { requireSupabase } from './supabase';
 
 /**
@@ -10,8 +11,12 @@ export function useSignOut() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async () => {
-      const { error } = await requireSupabase().auth.signOut({ scope: 'local' });
+      const db = requireSupabase();
+      const userId = (await db.auth.getSession()).data.session?.user.id;
+      const { error } = await db.auth.signOut({ scope: 'local' });
       if (error) throw error;
+      // The copy of this account kept for offline use goes too (D39).
+      if (userId) await forgetCache(userId);
     },
     onSuccess: () => queryClient.clear(),
   });
