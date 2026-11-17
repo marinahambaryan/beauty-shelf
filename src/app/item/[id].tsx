@@ -9,7 +9,7 @@ import { Icon } from '@/components/icons';
 import { RatingInput } from '@/components/rating';
 import { FromEveryone, RatingLine, YourReview } from '@/components/reviews';
 import { PhotoCredit } from '@/components/photo-credit';
-import { WhereToBuy } from '@/components/where-to-buy';
+import { ShopStack } from '@/components/where-to-buy';
 import { PhotoSoon } from '@/components/photo-soon';
 import { PlacesSheet, Stickers } from '@/components/places';
 import { SendToCatalogue } from '@/components/send-to-catalogue';
@@ -262,6 +262,7 @@ function Editor({
             <IconButton icon="more" tone="white" size={44} iconSize={20} onPress={openMore} accessibilityLabel="More" />
           </View>
           <Stickers entry={entry} />
+          {entry.productId ? <ShopStack productId={entry.productId} productName={entry.name} top={insets.top + 60} /> : null}
         </View>
 
         <View style={styles.titleBlock}>
@@ -477,8 +478,6 @@ function Editor({
         </View>
 
         {entry.personalProductId ? <SendToCatalogue personalProductId={entry.personalProductId} quietWhilePending={photoSoon} /> : null}
-
-        {entry.productId ? <WhereToBuy productId={entry.productId} productName={entry.name} /> : null}
 
         {entry.productId ? (
           <>

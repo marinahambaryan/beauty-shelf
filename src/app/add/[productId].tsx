@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { FromEveryone, RatingLine } from '@/components/reviews';
 import { Bottle } from '@/components/shelf';
 import { PhotoCredit } from '@/components/photo-credit';
-import { WhereToBuy } from '@/components/where-to-buy';
+import { ShopStack } from '@/components/where-to-buy';
 import {
   AppText,
   Button,
@@ -117,6 +117,7 @@ export default function AddProductScreen() {
         <View style={styles.heroBack}>
           <IconButton icon="back" tone="white" size={40} iconSize={20} onPress={() => goBack('/search')} accessibilityLabel="Back" />
         </View>
+        <ShopStack productId={p.id} productName={p.name} top={64} />
       </View>
       <View style={styles.title}>
         <AppText variant="heading">{p.name}</AppText>
@@ -191,8 +192,6 @@ export default function AddProductScreen() {
         </>
       )}
 
-      <WhereToBuy productId={p.id} productName={p.name} />
-
       {/* Deciding whether you want it: what other people think. */}
       <FromEveryone productId={p.id} productName={p.name} />
     </Screen>
@@ -219,6 +218,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginHorizontal: -space.md,
+    overflow: 'hidden',
   },
   heroBack: { position: 'absolute', top: 12, left: 12 },
   title: { gap: space.xs, marginTop: -space.sm },
