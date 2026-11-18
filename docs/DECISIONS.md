@@ -282,3 +282,14 @@ Home's routine had its own look (a grey plank, notes written under it) so it wou
 Cost: a ledge with notes is about 78 pt taller, so a full routine of three ledges with notes needs a little more scrolling.
 
 *Reversal:* bring back `ShelfLedge`'s `routine` look (git history) and pass it from `DraggableShelf`.
+
+## D46 · Needs you: the product's picture, two short lines
+*18 Nov 2026*
+
+With real catalogue names ("La Roche-Posay Cicaplast Baume B5+ Ultra-Repairing Soothing Balm expires in 3 weeks") the Needs you card grew to six lines. Chosen on the canvas (PicBadge): the card keeps its place, one-at-a-time behaviour, buttons and Later, but shows
+
+- the **product's picture** on a small white tile (its photo, else the drawn bottle for its category), with the **reminder's icon as a black badge** on the corner, so you see which product and what kind of reminder before reading;
+- a **headline in two or three words**: "3 weeks left", "Past its date", "Opened yet?", "Used up. Buy again?", "Still with Ana", "Now in the catalogue";
+- the product's **short name** on one line (`shortName` in `domain/attention.ts`: no brackets, nothing after a dash, no lower-case "for…/with…" add-ons, no SPF figures; cut off with … if still too long).
+
+The kicker ("EXPIRES SOON") is gone: the badge and headline say it. The full sentence (`title`, `body`) stays for screen readers. The card is always about three lines high.

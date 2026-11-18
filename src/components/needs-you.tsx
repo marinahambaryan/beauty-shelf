@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Image } from 'expo-image';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useUpdateItem } from '@/data/mutations';
@@ -8,13 +9,18 @@ import { toAppError } from '@/lib/errors';
 import { colors, fonts, radius, space, text } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
 import { openItem } from './ProductRow';
+import { Bottle } from './shelf';
 import { Notice } from './ui';
+
+/** The product's tile on the card. */
+const PICTURE = { w: 56, h: 72 };
 
 const ICON: Record<AttentionCard['kind'], IconName> = { expires: 'clock', openIt: 'jar', buyAgain: 'repeat', lent: 'arrowRight', catalogued: 'star' };
 
 /**
  * "Needs you", one at a time (option E): a black card above the shelf with the most
- * pressing reminder, its one-tap answer and Later. Answering saves at once; Later hides
+ * pressing reminder, its one-tap answer and Later. The product's picture says which one,
+ * a small badge on it what kind of reminder, and two short lines what's happening. Answering saves at once; Later hides
  * it on this device until its situation changes. The next one takes its place; after
  * the last, "All caught up" shows until you leave Home. Tapping the words opens the product.
  */
@@ -53,24 +59,37 @@ export function NeedsCard({ cards }: { cards: readonly AttentionCard[] }) {
   return (
     <View style={styles.wrap}>
       <View style={styles.card} accessibilityLabel={`Needs you, ${cards.length === 1 ? 'one thing' : `1 of ${cards.length}`}`}>
-        <View style={styles.iconBox}>
-          <Icon name={ICON[card.kind]} size={22} strokeWidth={1.8} color={colors.ground} />
-        </View>
-        <View style={styles.flex}>
-          <Pressable
-            onPress={() => openItem(card.itemId)}
-            accessibilityRole="button"
-            accessibilityLabel={`${card.title}. ${card.body}. Opens the product.`}
-            style={({ pressed }) => pressed && styles.pressed}
-          >
+        <Pressable
+          onPress={() => openItem(card.itemId)}
+          accessibilityRole="button"
+          accessibilityLabel={`${card.title}. ${card.body}. Opens the product.`}
+          style={({ pressed }) => [styles.top, pressed && styles.pressed]}
+        >
+          <View style={styles.picture} accessible={false} importantForAccessibility="no-hide-descendants">
+            <View style={styles.pictureClip}>
+              {card.imageUrl ? (
+                <Image source={{ uri: card.imageUrl }} style={styles.photo} contentFit="contain" transition={150} />
+              ) : (
+                <Bottle uri={null} category={card.category} name={card.name} scale={0.62} />
+              )}
+            </View>
+            <View style={styles.badge}>
+              <Icon name={ICON[card.kind]} size={13} strokeWidth={2.2} color={colors.ground} />
+            </View>
+          </View>
+          <View style={styles.flex}>
             <View style={styles.headRow}>
-              <Text style={styles.kicker}>{card.kicker}</Text>
+              <Text style={styles.headline} numberOfLines={2}>
+                {card.headline}
+              </Text>
               {cards.length > 1 ? <Text style={styles.pager}>{`1 of ${cards.length}`}</Text> : null}
             </View>
-            <Text style={styles.title}>{card.title}</Text>
-            <Text style={styles.body}>{card.body}</Text>
-          </Pressable>
-          <View style={styles.actions}>
+            <Text style={styles.name} numberOfLines={1}>
+              {card.name}
+            </Text>
+          </View>
+        </Pressable>
+        <View style={styles.actions}>
             <Pressable
               onPress={act}
               disabled={busy}
@@ -97,7 +116,6 @@ export function NeedsCard({ cards }: { cards: readonly AttentionCard[] }) {
             >
               <Text style={styles.laterLabel}>{card.laterLabel}</Text>
             </Pressable>
-          </View>
         </View>
       </View>
       {cards.length > 1 ? (
@@ -116,14 +134,30 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.6 },
   wrap: { gap: 10 },
-  card: { flexDirection: 'row', gap: 14, borderRadius: radius.card, backgroundColor: colors.ink, paddingTop: 18, paddingHorizontal: 18, paddingBottom: 14 },
-  iconBox: { width: 46, height: 46, borderRadius: 12, backgroundColor: 'rgba(255, 255, 255, 0.1)', alignItems: 'center', justifyContent: 'center' },
-  headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: space.sm },
-  kicker: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.9, color: colors.onInkSoft },
-  pager: { ...text.small, color: colors.onInkSoft },
-  title: { ...text.section, color: colors.ground, marginTop: 4 },
-  body: { ...text.caption, color: colors.onInkSoft, marginTop: 2 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 14 },
+  card: { borderRadius: radius.card, backgroundColor: colors.ink, paddingTop: 16, paddingHorizontal: 16, paddingBottom: 12 },
+  top: { flexDirection: 'row', gap: 14, alignItems: 'center' },
+  // The product on a small white card, with the reminder's icon as a badge on its corner.
+  picture: { width: PICTURE.w, height: PICTURE.h },
+  pictureClip: { flex: 1, borderRadius: 12, backgroundColor: colors.ground, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 6 },
+  photo: { position: 'absolute', top: 2, left: 2, right: 2, bottom: 2 },
+  badge: {
+    position: 'absolute',
+    right: -6,
+    bottom: -6,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.ink,
+    borderWidth: 2,
+    borderColor: colors.ground,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  headline: { flex: 1, fontFamily: fonts.bold, fontSize: 20, lineHeight: 24, letterSpacing: -0.3, color: colors.ground },
+  pager: { ...text.small, color: colors.onInkSoft, marginTop: 3 },
+  name: { ...text.caption, color: colors.onInkSoft, marginTop: 2 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 12, marginLeft: PICTURE.w + 14 },
   primary: { minHeight: 38, paddingHorizontal: space.lg, borderRadius: 19, backgroundColor: colors.ground, justifyContent: 'center' },
   primaryLabel: { ...text.name, color: colors.ink },
   later: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center' },

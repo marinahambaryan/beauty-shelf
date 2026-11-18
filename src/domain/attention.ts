@@ -1,5 +1,5 @@
 import type { ProductEvent } from '@/domain/events';
-import { archivePatch, dateLabel, daysUntil, expiresOn, timeLeftLabel, restorePatch, todayISO, type ItemPatch, type OwnershipStatus, type RepurchaseIntent, type UsageStatus } from '@/domain/library';
+import { archivePatch, dateLabel, daysUntil, expiresOn, timeLeftLabel, restorePatch, todayISO, type ItemPatch, type OwnershipStatus, type ProductCategory, type RepurchaseIntent, type UsageStatus } from '@/domain/library';
 
 /** What a card needs to know about a library entry. */
 export type AttentionEntry = {
@@ -19,6 +19,9 @@ export type AttentionEntry = {
   archiveReason?: string | null;
   lentTo?: string | null;
   remindOn?: string | null;
+  /** For the picture on the card: the product's photo, else its drawing by category. */
+  imageUrl?: string | null;
+  category?: ProductCategory;
 };
 
 export type AttentionCard = {
@@ -31,8 +34,15 @@ export type AttentionCard = {
   short: string;
   /** The small capitals above the title in the sheet: "EXPIRES SOON". */
   kicker: string;
+  /** The full sentence, for screen readers and anywhere there's room. */
   title: string;
   body: string;
+  /** What's happening in two or three words, shown big on Home: "3 weeks left", "Opened yet?". */
+  headline: string;
+  /** The product's short name for the line under the headline (shortName). */
+  name: string;
+  imageUrl: string | null;
+  category: ProductCategory;
   /** What the main button does: save a patch, or (open) go to the product. */
   action: { label: string; patch: ItemPatch; open?: boolean };
   /** A second answer that also saves (lent: "They can keep it"); otherwise Later only hides the card. */
@@ -51,6 +61,27 @@ export const MAX_CARDS = 3;
 export const CATALOGUED_DAYS = 14;
 
 const DAY = 86_400_000;
+
+/**
+ * A product's name without the add-ons that make it long on a small card:
+ * "Hyaluron-Filler Day Cream SPF 15 for Dry Skin" → "Hyaluron-Filler Day Cream".
+ * Drops anything in brackets, after a dash, from a lower-case "for"/"with" on ("With Me" in a
+ * title stays), and SPF figures. Keeps the full name when nothing would be left.
+ */
+export function shortName(name: string): string {
+  const full = name.replace(/\s+/g, ' ').trim();
+  const short = full
+    .replace(/\s*[([].*?[)\]]/g, '')
+    .split(/\s+[-–—|]\s+/)[0]!
+    .replace(/\s+(for|with|pour|avec)\s.*$/, '')
+    .replace(/\s*\bSPF\s?\d+\+?.*$/i, '')
+    .replace(/[\s,·:;-]+$/, '')
+    .trim();
+  return short || full;
+}
+
+/** "3 weeks left" with a capital, for a headline. */
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** How long is left, in as few characters as fit on a tag. */
 export function tagFor(days: number): string {
@@ -93,6 +124,7 @@ export function attentionCards(
 
   // A product you added yourself is now in the catalogue (D38): say so once.
   const names = new Map(entries.map((e) => [e.id, e]));
+  const about = (e: AttentionEntry) => ({ name: shortName(e.name), imageUrl: e.imageUrl ?? null, category: e.category ?? 'other' });
   for (const ev of recentEvents) {
     const e = names.get(ev.libraryItemId);
     if (ev.type !== 'catalogued' || !e || e.archivedAt) continue;
@@ -104,6 +136,8 @@ export function attentionCards(
       itemVersion: e.version,
       short: 'new',
       kicker: 'NOW IN THE CATALOGUE',
+      headline: 'Now in the catalogue',
+      ...about(e),
       title: `${e.name} is in the catalogue`,
       body: 'Thanks for suggesting it. It has its photo and everyone’s ratings now.',
       action: { label: 'See it', patch: {}, open: true },
@@ -121,6 +155,8 @@ export function attentionCards(
           itemId: e.id,
           itemVersion: e.version,
           short: 'lent',
+          headline: e.lentTo ? `Still with ${e.lentTo}` : 'Still lent',
+          ...about(e),
           kicker: since >= 28 ? `LENT · ${Math.round(since / 30) <= 1 ? 'A MONTH' : `${Math.round(since / 30)} MONTHS`} AGO` : 'LENT',
           title: `${e.lentTo ?? 'Someone'} has your ${e.name}`,
           body: 'Got it back? Or they can keep it.',
@@ -144,6 +180,8 @@ export function attentionCards(
               itemId: e.id,
               itemVersion: e.version,
               short: tagFor(days),
+              headline: days < 0 ? 'Past its date' : sentence(timeLeftLabel(days)),
+              ...about(e),
               kicker: days < 0 ? 'EXPIRED' : 'EXPIRES SOON',
               title: days < 0 ? `${e.name} is past its date` : `${e.name} expires soon`,
               body: `Best before ${dateLabel(best)} · ${timeLeftLabel(days)}`,
@@ -164,6 +202,8 @@ export function attentionCards(
           itemId: e.id,
           itemVersion: e.version,
           short: 'opened?',
+          headline: 'Opened yet?',
+          ...about(e),
           kicker: bought ? 'JUST BOUGHT' : 'NO OPENING DATE',
           title: bought ? `${e.name} is here — opened it yet?` : `When did you open ${e.name}?`,
           body: 'Add the date to get a reminder before it expires.',
@@ -180,6 +220,8 @@ export function attentionCards(
           itemId: e.id,
           itemVersion: e.version,
           short: 'buy again?',
+          headline: 'Used up. Buy again?',
+          ...about(e),
           kicker: 'BUY AGAIN?',
           title: `Used up ${e.name} — buy it again?`,
           body: 'You said you would. It stays in Used up and shows in Want until you buy it.',

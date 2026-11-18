@@ -1,4 +1,4 @@
-import { attentionCards, type AttentionEntry } from '../attention';
+import { attentionCards, shortName, type AttentionEntry } from '../attention';
 import type { ProductEvent } from '../events';
 
 const now = new Date(2026, 10, 11, 21, 0);
@@ -135,5 +135,43 @@ describe('now in the catalogue (D38)', () => {
     const [card] = attentionCards([mine], ev(new Date(2026, 10, 14)), new Set(), now);
     expect(card).toMatchObject({ kind: 'catalogued', title: 'Dew Drops Toner is in the catalogue', action: { label: 'See it', open: true } });
     expect(attentionCards([mine], ev(new Date(2026, 9, 20)), new Set(), now)).toEqual([]);
+  });
+});
+
+describe('the short card (picture, headline, short name)', () => {
+  test('headlines say what is happening in a few words', () => {
+    const cards = attentionCards(
+      [
+        entry({ id: 'a', name: 'Cloud Cream', openedOn: '2025-12-02', lastsMonths: 12, imageUrl: 'https://x.test/a.jpg', category: 'skincare' }),
+        entry({ id: 'b', name: 'Serum C', usageStatus: 'using' }),
+        entry({ id: 'c', name: 'Night Oil', ownershipStatus: 'finished', repurchaseIntent: 'yes', finishedAt: '2026-11-05' }),
+      ],
+      [],
+      none,
+      now,
+    );
+    expect(cards.map((c) => c.headline)).toEqual(['3 weeks left', 'Used up. Buy again?', 'Opened yet?']);
+    expect(cards[0]).toMatchObject({ name: 'Cloud Cream', imageUrl: 'https://x.test/a.jpg', category: 'skincare' });
+    expect(cards[1]).toMatchObject({ imageUrl: null, category: 'other' });
+  });
+
+  test('past its date and lent', () => {
+    expect(attentionCards([entry({ openedOn: '2026-05-01', lastsMonths: 6 })], [], none, now)[0]?.headline).toBe('Past its date');
+    const lent = entry({ archivedAt: '2026-10-01T10:00:00Z', archiveReason: 'lent', lentTo: 'Ana', remindOn: '2026-11-01' });
+    expect(attentionCards([lent], [], none, now)[0]?.headline).toBe('Still with Ana');
+  });
+});
+
+describe('shortName', () => {
+  test.each([
+    ['Hyaluron-Filler Day Cream SPF 15 for Dry Skin', 'Hyaluron-Filler Day Cream'],
+    ['Photoderm Spot-Age SPF 50+', 'Photoderm Spot-Age'],
+    ['Bare With Me Concealer Serum (03 Vanilla)', 'Bare With Me Concealer Serum'],
+    ['Huile Prodigieuse – Multi-Purpose Dry Oil', 'Huile Prodigieuse'],
+    ['Mighty Bamboo Panthenol Cream', 'Mighty Bamboo Panthenol Cream'],
+    ['Caffeine Solution 5% + EGCG', 'Caffeine Solution 5% + EGCG'],
+    ['SPF 50', 'SPF 50'],
+  ])('%s → %s', (name, short) => {
+    expect(shortName(name)).toBe(short);
   });
 });
