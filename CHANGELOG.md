@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **One shelf look**: your routine on Home now stands on the same glass as Profile's shelves, with each note handwritten above its product and an arrow pointing down. Empty shelves use the glass too. (D45)
 - **Where to buy**: the shops that sell a catalogue product sit on its photo as a small stack of initials; tap it and they fan out with their names, each opening the shop's page. The catalogue team adds and orders the links in the admin console, which can now also replace a product's photo with another Open Beauty Facts photo, a photo from a shop page (with permission) or an upload; the credit follows the photo. (D44)
 - **Real catalogue**: the hosted catalogue is now 59 well-known products (CeraVe, La Roche-Posay, The Ordinary, Maybelline, NYX, Nivea and more) with photos from Open Beauty Facts. Product pages credit the photo and link to the source. New products can be imported by brand or barcode. (D43)
 - **Stickers instead of the status switch**: a product's photo shows HAVE, ON YOUR LIST and USED UP ×2 when it's in more than one place, and **Where is it?** changes them. Profile lists it on every tab it's in. Buy it again keeps it in Used up and puts it on your list. Products from a link name their shop under the title and offer to use your own photo while the catalogue one is coming. (D42)

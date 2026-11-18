@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { colors, space, stone, text } from '@/theme/tokens';
+import { Glass } from './shelf';
 
 /** Width × height of an empty spot, in points, drawn as a dashed outline. */
 type Spot = readonly [number, number, number];
@@ -33,11 +34,10 @@ export const TAB_SPOTS = {
   wishlist: [STICK, [36, 58, 8], TUBE] as readonly Spot[],
 };
 
-const LEDGE = { height: 9 };
 
 /**
- * An empty shelf drawn as dashed outlines where products will stand, on the same grey
- * ledge as the routine. Optional handwriting above it, with an arrow down; optional
+ * An empty shelf drawn as dashed outlines where products will stand, on the same glass
+ * ledge as every shelf. Optional handwriting above it, with an arrow down; optional
  * faint notes under the ledge (by spot index) to show where yours will go.
  */
 export function EmptyShelf({
@@ -79,7 +79,7 @@ export function EmptyShelf({
               <View key={i} style={[styles.spot, filled && styles.spotFilled, { width: w, height: h, borderRadius: r }]} />
             ))}
           </View>
-          <View style={styles.ledge} />
+          <Glass />
           {row === 0 && notesUnder ? (
             <View style={[styles.notes, width ? styles.rowShort : null]}>
               {spots.map((s, i) => (
@@ -130,14 +130,6 @@ const styles = StyleSheet.create({
   rowShort: { justifyContent: 'flex-start', gap: 10, paddingLeft: 6, minHeight: 0 },
   spot: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.ledge },
   spotFilled: { borderWidth: 1, borderStyle: 'solid', backgroundColor: colors.tile },
-  ledge: {
-    ...LEDGE,
-    backgroundColor: 'rgba(17, 17, 17, 0.04)',
-    borderWidth: 1,
-    borderColor: colors.ledge,
-    borderRadius: 3,
-    boxShadow: '0 7px 10px -7px rgba(0, 0, 0, 0.3)',
-  },
   notes: { height: 24, flexDirection: 'row', justifyContent: 'space-around', paddingHorizontal: 2 },
   faintNote: { ...text.handSmall, color: stone[400], paddingTop: 5, transform: [{ rotate: '2deg' }] },
   words: { gap: 6 },

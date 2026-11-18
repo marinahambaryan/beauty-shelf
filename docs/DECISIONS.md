@@ -273,3 +273,12 @@ Some imported photos aren't good enough, and people want to know where to buy a 
 - **On the product page (option Q from the canvas, 17 Nov):** the shops sit on the photo's right edge as a small stack of initials with "BUY" beside it. The stack is the button: tapping it fans the shops into a column with their names (↗), over a light wash on the photo; tapping a shop opens its page, tapping the photo folds them back. Up to three circles show in the stack; the rest appear when it fans out, and the column scrolls if it's taller than the photo. Screen readers get "Where to buy: 4 shops", then a link per shop. Less motion turns the fan into a cut. Nothing shows until a product has a link. Same on the add page.
 
 *Reversal:* drop `product_links` and the three link functions; photos keep working as before.
+
+## D45 · One shelf look: Home's routine stands on glass like Profile
+*18 Nov 2026*
+
+Home's routine had its own look (a grey plank, notes written under it) so it wouldn't be confused with Profile's shelves (D30). In use, two looks for the same object felt inconsistent, and the words already tell them apart ("What you use now · 14 of 18" vs Want · Have · Used up). Now every shelf is drawn the same way: products on the glass edge with its reflection, each note handwritten above its product with an arrow pointing down. Empty shelves (Home, Profile, the sign-in screens) stand on the same glass. Dragging, the Have tray and notes belonging to the placement (D17) are unchanged.
+
+Cost: a ledge with notes is about 78 pt taller, so a full routine of three ledges with notes needs a little more scrolling.
+
+*Reversal:* bring back `ShelfLedge`'s `routine` look (git history) and pass it from `DraggableShelf`.

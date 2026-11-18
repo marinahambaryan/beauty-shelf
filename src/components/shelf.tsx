@@ -5,7 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import type { ProductCategory } from '@/domain/library';
 import { bottleWidth, packLedges } from '@/domain/shelf';
-import { colors, fonts, space, text, type } from '@/theme/tokens';
+import { colors, fonts, space, type } from '@/theme/tokens';
 
 type Shape = { w: number; h: number; r: [number, number, number, number]; capW: number; capH: number; capR: number };
 
@@ -108,10 +108,8 @@ export function GlassShelf({ children, height = 118 }: { children?: ReactNode; h
   );
 }
 
-/** The glass edge and its pale reflection below, as drawn in the design. */
-export function Glass({ ledge = false }: { ledge?: boolean }) {
-  // The routine's ledge, as on the Home wireframe: a pale grey plank with a soft shadow under it.
-  if (ledge) return <View accessible={false} style={styles.ledge} />;
+/** The glass edge and its pale reflection below, as drawn in the design. Every shelf stands on it. */
+export function Glass() {
   return (
     <View accessible={false}>
       <View style={styles.glass} />
@@ -171,16 +169,14 @@ export function ledgesOf<T extends { category: ProductCategory }>(items: readonl
 /**
  * One glass ledge of products, each with its handwritten note above it and a little
  * arrow pointing down at it. Notes alternate tilt and height so neighbours don't collide.
- * `routine` draws it the way Home's wireframe does: a grey ledge, notes written under it.
+ * Home's routine and Profile's shelves are drawn the same way.
  */
 export function ShelfLedge({
   products,
   renderItem,
-  routine = false,
 }: {
   products: readonly ShelfProduct[];
   renderItem?: RenderShelfItem;
-  routine?: boolean;
 }) {
   const [width, setWidth] = useState(0);
   const n = Math.max(products.length, 1);
@@ -195,7 +191,7 @@ export function ShelfLedge({
 
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      {routine ? null : hasNotes ? <View style={styles.noteZone} /> : <View style={styles.noNotes} />}
+      {hasNotes ? <View style={styles.noteZone} /> : <View style={styles.noNotes} />}
       <View style={[styles.row, { height: photoHeight + 6 + (hasTags ? TAG_SPACE : 0) }]}>
         {products.map((p) =>
           renderItem ? (
@@ -218,24 +214,8 @@ export function ShelfLedge({
           ),
         )}
       </View>
-      <Glass ledge={routine} />
-      {routine ? (
-        <View style={styles.notesBelow} accessible={false} importantForAccessibility="no-hide-descendants">
-          {products.map((p, i) => (
-            <View key={`note-${p.key}`} style={styles.column}>
-              {p.note ? (
-                <Text
-                  numberOfLines={1}
-                  style={[styles.noteBelow, { transform: [{ rotate: i % 2 === 1 ? '2deg' : '-3deg' }] }]}
-                >
-                  {p.note}
-                </Text>
-              ) : null}
-            </View>
-          ))}
-        </View>
-      ) : null}
-      {width > 0 && !routine
+      <Glass />
+      {width > 0
         ? products.map((p, i) => {
             if (!p.note) return null;
             const center = column * i + column / 2;
@@ -304,16 +284,6 @@ const styles = StyleSheet.create({
   tagTextStrong: { color: colors.ground },
   tagString: { width: 1, height: 11, backgroundColor: colors.ink },
   pressed: { opacity: 0.6 },
-  ledge: {
-    height: 9,
-    backgroundColor: 'rgba(17, 17, 17, 0.04)',
-    borderWidth: 1,
-    borderColor: colors.ledge,
-    borderRadius: 3,
-    boxShadow: '0 7px 10px -7px rgba(0, 0, 0, 0.3)',
-  },
-  notesBelow: { height: 24, flexDirection: 'row', justifyContent: 'space-around', paddingHorizontal: space.xs },
-  noteBelow: { ...text.handSmall, color: colors.inkHand, textAlign: 'center', paddingTop: 5, overflow: 'visible' },
   glass: { height: 5, backgroundColor: colors.glass, borderRadius: 1, marginTop: 1 },
   glassShadow: { height: 5, backgroundColor: colors.glassShadow },
   noteZone: { height: 78 },

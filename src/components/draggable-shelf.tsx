@@ -177,7 +177,6 @@ export function DraggableShelf({
       {ledgesOf(preview).map((ledge, i) => (
         <ShelfLedge
           key={i}
-          routine
           products={ledge}
           renderItem={(p, photoHeight) => {
             const index = keys.indexOf(p.key);
