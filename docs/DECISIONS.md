@@ -293,3 +293,16 @@ With real catalogue names ("La Roche-Posay Cicaplast Baume B5+ Ultra-Repairing S
 - the product's **short name** on one line (`shortName` in `domain/attention.ts`: no brackets, nothing after a dash, no lower-case "for…/with…" add-ons, no SPF figures; cut off with … if still too long).
 
 The kicker ("EXPIRES SOON") is gone: the badge and headline say it. The full sentence (`title`, `body`) stays for screen readers. The card is always about three lines high.
+
+## D47 · Product page: Yours | Reviews tabs, details as quiet rows
+*19 Nov 2026*
+
+The product page had grown to eight blocks: photo, title, a credit line, Yours with its own header and link, a note with "Edit note", the Opened card, the Buy again card, Your rating, then From everyone. Chosen on the canvas (TidyTabs, on top of TidyAfter):
+
+- **Two tabs under the title, Yours | Reviews · 38**, for catalogue products. Only one half of the page shows at a time; the tab stays put after a save. Products added manually have no reviews, so they have no tabs.
+- **Yours** is the note (tap it to edit; no "Edit note" link), then one list of quiet rows: Used up (when used up), Opened ›, Best before (with the time left), Buy again? ›, and Your rating › for products added manually. A row's editor opens right under it; the cards, the progress bar and the inline chips are gone. It ends with "Only you see this tab."
+- **Reviews** is the summary (average and bars), your public rating ("Rate and review"), then the newest reviews and "See all".
+- **The photo credit is an ⓘ on the photo**; tap it for the credit and the Source link. The licence still gets its credit wherever the photo is shown large.
+- **The stickers open "Where is it?"**, so the link next to the "Yours" heading goes, and so does the heading.
+
+Kept as they were: the one-line meta (shade · category · ★ rating), the shop stack on the photo, ⋯ → Archive, the expired band, the archived panel, Suggest for the catalogue, and the save bar.

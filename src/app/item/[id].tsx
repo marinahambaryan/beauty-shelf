@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,7 +8,7 @@ import { ArchivedPanel, ExpiredBand } from '@/components/archive-panel';
 import { Icon } from '@/components/icons';
 import { RatingInput } from '@/components/rating';
 import { FromEveryone, RatingLine, YourReview } from '@/components/reviews';
-import { PhotoCredit } from '@/components/photo-credit';
+import { CreditBadge } from '@/components/photo-credit';
 import { ShopStack } from '@/components/where-to-buy';
 import { PhotoSoon } from '@/components/photo-soon';
 import { PlacesSheet, Stickers } from '@/components/places';
@@ -30,7 +30,7 @@ import {
 } from '@/components/ui';
 import type { LibraryEntry } from '@/data/library';
 import { useDeleteItem, useUpdateItem } from '@/data/mutations';
-import { useLibraryItem } from '@/data/queries';
+import { useLibraryItem, useRatingSummary } from '@/data/queries';
 import {
   archivePatch,
   categoryLabel,
@@ -78,6 +78,8 @@ export default function ItemScreen() {
   );
   // Outside the Editor, which starts fresh after each save, so "Where is it?" stays open (D42).
   const [placesOpen, setPlacesOpen] = useState(false);
+  // Also outside the Editor, so a save doesn't jump back to Yours.
+  const [tab, setTab] = useState<Tab>('yours');
 
   if (item.isPending) {
     return (
@@ -111,6 +113,8 @@ export default function ItemScreen() {
       notice={notice ?? (params.existing === '1' ? `Already in your library as ${ownershipLabel[entry.ownershipStatus]}.` : null)}
       placesOpen={placesOpen}
       onPlacesOpen={setPlacesOpen}
+      tab={tab}
+      onTab={setTab}
       onSaved={() => setNotice('Changes saved')}
       onReload={() => {
         setNotice(null);
@@ -120,10 +124,16 @@ export default function ItemScreen() {
   );
 }
 
+type Tab = 'yours' | 'reviews';
+/** The row whose editor is open under it on the Yours tab. */
+type Open = 'note' | 'finished' | 'opened' | 'again' | 'rating' | null;
+
 function Editor({
   entry,
   placesOpen,
   onPlacesOpen: setPlacesOpen,
+  tab,
+  onTab,
   notice,
   onSaved,
   onReload,
@@ -131,6 +141,8 @@ function Editor({
   entry: LibraryEntry;
   placesOpen: boolean;
   onPlacesOpen: (open: boolean) => void;
+  tab: Tab;
+  onTab: (tab: Tab) => void;
   notice: string | null;
   onSaved: () => void;
   onReload: () => void;
@@ -138,8 +150,8 @@ function Editor({
   const [form, setForm] = useState<Form>(() => toForm(entry));
   const [errors, setErrors] = useState<{ notes?: string; finishedAt?: string; openedOn?: string }>({});
   const [confirmInline, setConfirmInline] = useState(false);
-  const [editingNote, setEditingNote] = useState(false);
-  const [editingOpened, setEditingOpened] = useState(false);
+  const [open, setOpen] = useState<Open>(null);
+  const toggle = (row: Exclude<Open, null>) => setOpen((o) => (o === row ? null : row));
   const [menuInline, setMenuInline] = useState(false);
   const insets = useSafeAreaInsets();
   const update = useUpdateItem();
@@ -191,14 +203,6 @@ function Editor({
   const conflict = update.isError && toAppError(update.error).kind === 'conflict';
   const note = form.notes.trim();
   const opensOn = draft.openedOn;
-  // How much of its life after opening has passed, for the bar in the Opened card.
-  const used =
-    bestBefore && opensOn && left !== null
-      ? (() => {
-          const total = daysUntil(bestBefore, new Date(`${opensOn}T12:00:00`));
-          return total > 0 ? Math.min(1, Math.max(0, (total - left) / total)) : 1;
-        })()
-      : 0;
   // "Where is it?" (D42): Have and On your list save straight away, like archiving.
   const placed = useUpdateItem();
   const place = (patch: ItemPatch) => {
@@ -233,9 +237,12 @@ function Editor({
   const discard = () => {
     setForm(toForm(entry));
     setErrors({});
-    setEditingNote(false);
-    setEditingOpened(false);
+    setOpen(null);
   };
+  const summary = useRatingSummary(entry.productId);
+  const reviewCount = summary.data?.reviews ?? 0;
+  const tabs = Boolean(entry.productId);
+  const onReviews = tabs && tab === 'reviews';
 
   return (
     <View style={styles.root}>
@@ -261,7 +268,9 @@ function Editor({
           <View style={[styles.heroButton, styles.heroRight, { top: insets.top + 4 }]}>
             <IconButton icon="more" tone="white" size={44} iconSize={20} onPress={openMore} accessibilityLabel="More" />
           </View>
-          <Stickers entry={entry} />
+          <Stickers entry={entry} onPress={() => setPlacesOpen(true)} />
+          {/* Your own photo needs no credit; a catalogue photo does (D43), now as an ⓘ on the photo. */}
+          <CreditBadge credit={entry.photoPath || entry.imagePath ? null : entry.imageCredit} sourceUrl={entry.catalogSourceUrl} />
           {entry.productId ? <ShopStack productId={entry.productId} productName={entry.name} top={insets.top + 60} /> : null}
         </View>
 
@@ -292,9 +301,31 @@ function Editor({
             ) : null}
             {entry.productId ? <RatingLine productId={entry.productId} separator /> : null}
           </View>
-          {/* Your own photo needs no credit; a catalogue photo does (D43). */}
-          <PhotoCredit credit={entry.photoPath || entry.imagePath ? null : entry.imageCredit} sourceUrl={entry.catalogSourceUrl} />
         </View>
+
+        {tabs ? (
+          <View style={styles.tabs} accessibilityRole="tablist">
+            {(
+              [
+                ['yours', 'Yours'],
+                ['reviews', reviewCount ? `Reviews · ${reviewCount}` : 'Reviews'],
+              ] as const
+            ).map(([value, label]) => {
+              const selected = tab === value;
+              return (
+                <Pressable
+                  key={value}
+                  onPress={() => onTab(value)}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected }}
+                  style={[styles.tab, selected && styles.tabSelected]}
+                >
+                  <Text style={[styles.tabLabel, !selected && styles.tabLabelOff]}>{label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
 
         {photoSoon && entry.personalProductId ? <PhotoSoon entry={{ ...entry, personalProductId: entry.personalProductId }} /> : null}
         {notice && !dirty ? <Notice tone="info">{notice}</Notice> : null}
@@ -316,176 +347,152 @@ function Editor({
         {archiver.isError ? <Notice>{toAppError(archiver.error).message}</Notice> : null}
         {remove.isError ? <Notice>{toAppError(remove.error).message}</Notice> : null}
 
-        <View style={styles.section}>
-          <View style={styles.sectionHead}>
-            <Text style={styles.h2} accessibilityRole="header">
-              Yours
-            </Text>
-            {archived ? (
-              <Text style={styles.headHint}>Only you see this</Text>
-            ) : (
-              <Pressable onPress={() => setPlacesOpen(true)} accessibilityRole="button" hitSlop={8} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
-                <Text style={styles.linkLabel}>Where is it?</Text>
-              </Pressable>
-            )}
-          </View>
-
-          {archived ? (
-            <ArchivedPanel entry={entry} />
-          ) : (
-            <>
-              {expired && savedBest && savedLeft !== null ? <ExpiredBand entry={entry} bestBefore={savedBest} daysLeft={savedLeft} /> : null}
-              {placed.isError ? <Notice>{toAppError(placed.error).message}</Notice> : null}
-            </>
-          )}
-
-          {form.ownershipStatus === 'finished' ? (
-            <TextField
-              label="Used up on"
-              placeholder="YYYY-MM-DD"
-              value={form.finishedAt}
-              onChangeText={(v) => set('finishedAt', v)}
-              error={errors.finishedAt}
-              hint={entry.ownershipStatus !== 'finished' ? 'Leave blank to use today.' : undefined}
-              keyboardType="numbers-and-punctuation"
-              autoCorrect={false}
-              maxLength={10}
-              trailing={form.finishedAt !== todayISO() ? <TextAction label="Today" onPress={() => set('finishedAt', todayISO())} /> : null}
-            />
-          ) : null}
-
-          {editingNote ? (
-            <TextField
-              label="Note"
-              placeholder="What you think, how you use it"
-              value={form.notes}
-              onChangeText={(v) => set('notes', v)}
-              error={errors.notes}
-              multiline
-              autoFocus
-              maxLength={5000}
-            />
-          ) : (
-            <View style={styles.noteRow}>
-              {note ? (
-                <Text style={styles.note} numberOfLines={4}>
-                  {note}
-                </Text>
+        {onReviews && entry.productId ? (
+          <FromEveryone
+            bare
+            productId={entry.productId}
+            productName={entry.name}
+            mine={<YourReview productId={entry.productId} productName={entry.name} entryId={entry.id} privateRating={entry.rating} />}
+          />
+        ) : (
+          <>
+            <View style={styles.section}>
+              {archived ? (
+                <ArchivedPanel entry={entry} />
               ) : (
-                <Text style={styles.noteEmpty}>No note yet</Text>
+                <>
+                  {expired && savedBest && savedLeft !== null ? <ExpiredBand entry={entry} bestBefore={savedBest} daysLeft={savedLeft} /> : null}
+                  {placed.isError ? <Notice>{toAppError(placed.error).message}</Notice> : null}
+                </>
               )}
-              <Pressable onPress={() => setEditingNote(true)} accessibilityRole="button" hitSlop={6} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
-                <Text style={styles.linkLabel}>{note ? 'Edit note' : 'Add a note'}</Text>
-              </Pressable>
-            </View>
-          )}
 
-          {form.ownershipStatus !== 'wishlist' ? (
-            editingOpened ? (
-              <View style={[styles.card, styles.cardStrong]}>
-                <View style={styles.cardHead}>
-                  <Text style={styles.cardTitle}>Opened</Text>
-                  <Pressable onPress={() => setEditingOpened(false)} accessibilityRole="button" hitSlop={6} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
-                    <Text style={styles.linkLabel}>Done</Text>
-                  </Pressable>
-                </View>
+              {open === 'note' || errors.notes ? (
                 <TextField
-                  label="Opened on"
-                  placeholder="YYYY-MM-DD"
-                  value={form.openedOn}
-                  onChangeText={(v) => set('openedOn', v)}
-                  error={errors.openedOn}
-                  keyboardType="numbers-and-punctuation"
-                  autoCorrect={false}
-                  maxLength={10}
-                  trailing={form.openedOn !== todayISO() ? <TextAction label="Today" onPress={() => set('openedOn', todayISO())} /> : null}
+                  label="Note"
+                  placeholder="What you think, how you use it"
+                  value={form.notes}
+                  onChangeText={(v) => set('notes', v)}
+                  error={errors.notes}
+                  multiline
+                  autoFocus
+                  maxLength={5000}
                 />
-                <AppText variant="label">Lasts after opening</AppText>
-                <Chips
-                  options={LASTS_MONTHS.map((m) => ({ value: String(m), label: `${m} months` }))}
-                  value={form.lastsMonths ? String(form.lastsMonths) : null}
-                  onChange={(m) => set('lastsMonths', Number(m))}
-                  onClear={() => set('lastsMonths', null)}
-                  accessibilityLabel="Lasts after opening"
-                  scroll
-                />
-                <Text style={styles.cardSub}>The open-jar symbol on the packaging says how many months it lasts.</Text>
-              </View>
-            ) : opensOn ? (
-              <View style={[styles.card, styles.cardStrong]}>
-                <View style={styles.cardHead}>
-                  <View style={styles.cardHeadLeft}>
-                    <Icon name="jar" size={26} strokeWidth={1.6} />
-                    <View style={styles.flex}>
-                      <Text style={styles.cardTitle}>{`Opened ${dateLabel(opensOn)}`}</Text>
-                      <Text style={styles.cardSub}>
-                        {draft.lastsMonths ? `Lasts ${draft.lastsMonths} months after opening` : 'Add how long it lasts to see its best-before date'}
-                      </Text>
-                    </View>
-                  </View>
-                  <Pressable onPress={() => setEditingOpened(true)} accessibilityRole="button" accessibilityLabel="Edit opening date" hitSlop={6} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
-                    <Text style={styles.linkLabel}>Edit</Text>
-                  </Pressable>
-                </View>
-                {bestBefore && left !== null ? (
+              ) : (
+                // The note itself is tapped to edit it.
+                <Pressable
+                  onPress={() => setOpen('note')}
+                  accessibilityRole="button"
+                  accessibilityLabel={note ? `Your note: ${note}. Edit note` : 'Add a note'}
+                  style={({ pressed }) => [styles.noteRow, pressed && styles.pressed]}
+                >
+                  {note ? (
+                    <Text style={styles.note} numberOfLines={4}>
+                      {note}
+                    </Text>
+                  ) : (
+                    <Text style={styles.noteEmpty}>Add a note</Text>
+                  )}
+                  <Icon name="edit" size={16} color={stone[500]} />
+                </Pressable>
+              )}
+
+              <View>
+                {form.ownershipStatus === 'finished' ? (
+                  <Detail
+                    label="Used up"
+                    value={finished.success && draft.finishedAt ? dateLabel(draft.finishedAt.slice(0, 10)) : form.finishedAt || 'Today'}
+                    open={open === 'finished' || Boolean(errors.finishedAt)}
+                    onPress={() => toggle('finished')}
+                  >
+                    <TextField
+                      label="Used up on"
+                      placeholder="YYYY-MM-DD"
+                      value={form.finishedAt}
+                      onChangeText={(v) => set('finishedAt', v)}
+                      error={errors.finishedAt}
+                      hint={entry.ownershipStatus !== 'finished' ? 'Leave blank to use today.' : undefined}
+                      keyboardType="numbers-and-punctuation"
+                      autoCorrect={false}
+                      maxLength={10}
+                      trailing={form.finishedAt !== todayISO() ? <TextAction label="Today" onPress={() => set('finishedAt', todayISO())} /> : null}
+                    />
+                  </Detail>
+                ) : null}
+
+                {form.ownershipStatus !== 'wishlist' ? (
                   <>
-                    <View style={styles.track} accessible={false}>
-                      <View style={[styles.fill, { width: `${Math.round(used * 100)}%` }]} />
-                    </View>
-                    <View style={styles.cardFoot}>
-                      <Text style={styles.cardStrongText}>{`Best before ${dateLabel(bestBefore)}`}</Text>
-                      <Text style={styles.cardSub}>{timeLeftLabel(left)}</Text>
-                    </View>
+                    <Detail
+                      label="Opened"
+                      value={opensOn ? dateLabel(opensOn) : 'Add the date'}
+                      sub={opensOn ? undefined : 'Get a reminder before it expires'}
+                      open={open === 'opened' || Boolean(errors.openedOn)}
+                      onPress={() => toggle('opened')}
+                    >
+                      <TextField
+                        label="Opened on"
+                        placeholder="YYYY-MM-DD"
+                        value={form.openedOn}
+                        onChangeText={(v) => set('openedOn', v)}
+                        error={errors.openedOn}
+                        keyboardType="numbers-and-punctuation"
+                        autoCorrect={false}
+                        maxLength={10}
+                        trailing={form.openedOn !== todayISO() ? <TextAction label="Today" onPress={() => set('openedOn', todayISO())} /> : null}
+                      />
+                      <AppText variant="label">Lasts after opening</AppText>
+                      <Chips
+                        options={LASTS_MONTHS.map((m) => ({ value: String(m), label: `${m} months` }))}
+                        value={form.lastsMonths ? String(form.lastsMonths) : null}
+                        onChange={(m) => set('lastsMonths', Number(m))}
+                        onClear={() => set('lastsMonths', null)}
+                        accessibilityLabel="Lasts after opening"
+                        scroll
+                      />
+                      <Text style={styles.cardSub}>The open-jar symbol on the packaging says how many months it lasts.</Text>
+                    </Detail>
+                    {opensOn ? (
+                      bestBefore && left !== null ? (
+                        <Detail label="Best before" value={dateLabel(bestBefore)} sub={timeLeftLabel(left)} />
+                      ) : (
+                        <Detail label="Best before" value="Add how long it lasts" onPress={() => setOpen('opened')} />
+                      )
+                    ) : null}
                   </>
                 ) : null}
-              </View>
-            ) : (
-              <Pressable
-                onPress={() => setEditingOpened(true)}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.card, styles.cardDashed, styles.cardHeadLeft, pressed && styles.pressed]}
-              >
-                <Icon name="jar" size={26} strokeWidth={1.6} />
-                <View style={styles.flex}>
-                  <Text style={styles.cardTitle}>Opened it? Add the date</Text>
-                  <Text style={styles.cardSub}>Get a reminder before it expires.</Text>
-                </View>
-              </Pressable>
-            )
-          ) : null}
 
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Would you buy it again?</Text>
-            <Chips
-              options={REPURCHASE_INTENTS.map((r) => ({ value: r, label: repurchaseLabel[r] }))}
-              value={form.repurchaseIntent}
-              onChange={(r) => set('repurchaseIntent', r)}
-              onClear={() => set('repurchaseIntent', null)}
-              accessibilityLabel="Would you buy it again?"
-            />
-          </View>
+                <Detail
+                  label="Buy again?"
+                  value={form.repurchaseIntent ? repurchaseLabel[form.repurchaseIntent] : 'Not set'}
+                  open={open === 'again'}
+                  onPress={() => toggle('again')}
+                >
+                  <Chips
+                    options={REPURCHASE_INTENTS.map((r) => ({ value: r, label: repurchaseLabel[r] }))}
+                    value={form.repurchaseIntent}
+                    onChange={(r) => set('repurchaseIntent', r)}
+                    onClear={() => set('repurchaseIntent', null)}
+                    accessibilityLabel="Would you buy it again?"
+                  />
+                </Detail>
 
-          {/* Catalogue products are rated for everyone below; ones added manually keep a private rating. */}
-          {!entry.productId ? (
-            <View style={styles.card}>
-              <View style={styles.cardHead}>
-                <Text style={styles.cardTitle}>Your rating</Text>
-                <Text style={styles.headHint}>Only you</Text>
+                {/* Catalogue products are rated for everyone on the Reviews tab; ones added manually keep a private rating. */}
+                {!entry.productId ? (
+                  <Detail
+                    label="Your rating"
+                    value={form.rating ? `${form.rating} of 5` : 'Not rated'}
+                    open={open === 'rating'}
+                    onPress={() => toggle('rating')}
+                  >
+                    <RatingInput value={form.rating} onChange={(r) => set('rating', r)} />
+                  </Detail>
+                ) : null}
               </View>
-              <RatingInput value={form.rating} onChange={(r) => set('rating', r)} />
+              <Text style={styles.onlyYou}>{tabs ? 'Only you see this tab.' : 'Only you see this.'}</Text>
             </View>
-          ) : null}
-        </View>
 
-        {entry.personalProductId ? <SendToCatalogue personalProductId={entry.personalProductId} quietWhilePending={photoSoon} /> : null}
-
-        {entry.productId ? (
-          <>
-            <YourReview productId={entry.productId} productName={entry.name} entryId={entry.id} privateRating={entry.rating} />
-            <View style={styles.divider} />
-            <FromEveryone productId={entry.productId} productName={entry.name} />
+            {entry.personalProductId ? <SendToCatalogue personalProductId={entry.personalProductId} quietWhilePending={photoSoon} /> : null}
           </>
-        ) : null}
+        )}
       </Screen>
 
       <PlacesSheet
@@ -523,7 +530,63 @@ function Editor({
   );
 }
 
-/** The wireframe's warm greys for this page. */
+/**
+ * One of your details as a quiet row: label, value, a chevron when it opens. Its editor
+ * opens right under it instead of sitting on the page as a card (product page tidy-up).
+ */
+function Detail({
+  label,
+  value,
+  sub,
+  open = false,
+  onPress,
+  children,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  open?: boolean;
+  onPress?: () => void;
+  children?: ReactNode;
+}) {
+  const content = (
+    <>
+      <Text style={styles.detailLabel}>{label}</Text>
+      <View style={styles.detailRight}>
+        <Text style={styles.detailValue}>{value}</Text>
+        {sub ? <Text style={styles.cardSub}>{sub}</Text> : null}
+      </View>
+      {onPress ? (
+        <View style={open ? styles.chevronOpen : undefined}>
+          <Icon name="chevronRight" size={16} strokeWidth={2} color={stone[500]} />
+        </View>
+      ) : (
+        <View style={styles.chevronSpace} />
+      )}
+    </>
+  );
+  return (
+    <View style={styles.detail}>
+      {onPress ? (
+        <Pressable
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityLabel={[label, value, sub].filter(Boolean).join(', ')}
+          accessibilityState={{ expanded: open }}
+          style={({ pressed }) => [styles.detailRow, pressed && styles.pressed]}
+        >
+          {content}
+        </Pressable>
+      ) : (
+        <View style={styles.detailRow} accessible accessibilityLabel={[label, value, sub].filter(Boolean).join(', ')}>
+          {content}
+        </View>
+      )}
+      {open && children ? <View style={styles.detailEditor}>{children}</View> : null}
+    </View>
+  );
+}
+
 
 /** "glowmart.com" from the saved link. */
 const hostOf = (url: string) => {
@@ -554,27 +617,25 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4, marginTop: 2 },
   meta: { ...text.bodySm, color: colors.inkSoft },
   section: { gap: space.md },
-  sectionHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  h2: { ...text.lead, color: colors.ink },
-  headHint: { ...text.small, color: colors.inkSoft },
+  // Yours | Reviews under the title; the one you're on is black with an underline.
+  tabs: { flexDirection: 'row', borderBottomWidth: 1, borderColor: colors.rule, marginTop: -space.sm },
+  tab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderColor: 'transparent', marginBottom: -1 },
+  tabSelected: { borderColor: colors.ink },
+  tabLabel: { ...text.strong, color: colors.ink },
+  tabLabelOff: { color: colors.inkMuted },
+  onlyYou: { ...text.small, color: colors.inkSoft },
+  detail: { borderBottomWidth: 1, borderColor: colors.rule },
+  detailRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 52, paddingVertical: 6 },
+  detailLabel: { flex: 1, ...text.body, color: colors.ink },
+  detailRight: { alignItems: 'flex-end', flexShrink: 1 },
+  detailValue: { ...text.strong, color: colors.ink, textAlign: 'right' },
+  chevronOpen: { transform: [{ rotate: '90deg' }] },
+  chevronSpace: { width: 16 },
+  detailEditor: { gap: space.md, paddingBottom: space.lg },
   noteRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, minHeight: 44 },
   note: { flex: 1, fontFamily: fonts.hand, fontSize: 24, lineHeight: 26, color: colors.inkHand, transform: [{ rotate: '-1.5deg' }] },
   noteEmpty: { flex: 1, ...text.bodySm, color: colors.inkSoft },
-  link: { minHeight: 32, justifyContent: 'center' },
-  linkLabel: { ...text.bodySm, color: colors.ink, textDecorationLine: 'underline' },
-  // Cards: hairline by default, black for the opening date, dashed when it's waiting for one.
-  card: { gap: space.sm, paddingVertical: 14, paddingHorizontal: 18, borderRadius: 18, borderWidth: 1, borderColor: colors.border },
-  cardStrong: { borderWidth: 1.5, borderColor: colors.ink, paddingVertical: space.lg, gap: space.md },
-  cardDashed: { borderStyle: 'dashed', borderColor: stone[400] },
-  cardHead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: space.md },
-  cardHeadLeft: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
-  cardTitle: { ...text.strong, color: colors.ink },
   cardSub: { ...text.caption, color: colors.inkSoft },
-  cardStrongText: { ...text.name, color: colors.ink },
-  cardFoot: { flexDirection: 'row', justifyContent: 'space-between', marginTop: -space.xs },
-  track: { height: 8, borderRadius: 4, backgroundColor: colors.rule, overflow: 'hidden' },
-  fill: { height: 8, backgroundColor: colors.ink },
-  divider: { height: 8, backgroundColor: colors.tile, marginHorizontal: -space.xl },
   saveBar: {
     position: 'absolute',
     left: 0,

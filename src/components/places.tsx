@@ -13,16 +13,31 @@ const TILT: Record<Sticker['kind'], string> = { have: '-3deg', list: '2deg', use
  * Stickers on the product's photo (D42): HAVE, ON YOUR LIST, USED UP ×2, or one grey
  * ARCHIVED sticker. Stuck slightly askew, like labels on a jar.
  */
-export function Stickers({ entry }: { entry: LibraryEntry }) {
+export function Stickers({ entry, onPress }: { entry: LibraryEntry; onPress?: () => void }) {
   const stickers = stickersOf(entry);
   if (!stickers.length) return null;
+  const tiles = stickers.map((s) => (
+    <View key={s.kind} style={[styles.sticker, styles[s.kind], { transform: [{ rotate: TILT[s.kind] }] }]}>
+      <Text style={[styles.stickerLabel, s.kind === 'have' && styles.onInk, s.kind === 'archived' && styles.soft]}>{s.label}</Text>
+    </View>
+  ));
+  // On the product page the stickers open "Where is it?" (product page tidy-up).
+  if (onPress && !entry.archivedAt) {
+    return (
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${placesSentence(entry)}. Where is it?`}
+        hitSlop={8}
+        style={({ pressed }) => [styles.stickers, pressed && styles.pressed]}
+      >
+        {tiles}
+      </Pressable>
+    );
+  }
   return (
     <View style={styles.stickers} pointerEvents="none" accessible accessibilityLabel={placesSentence(entry)}>
-      {stickers.map((s) => (
-        <View key={s.kind} style={[styles.sticker, styles[s.kind], { transform: [{ rotate: TILT[s.kind] }] }]}>
-          <Text style={[styles.stickerLabel, s.kind === 'have' && styles.onInk, s.kind === 'archived' && styles.soft]}>{s.label}</Text>
-        </View>
-      ))}
+      {tiles}
     </View>
   );
 }
@@ -114,6 +129,7 @@ function Row({ title, sub, value, disabled, onChange }: { title: string; sub: st
 }
 
 const styles = StyleSheet.create({
+  pressed: { opacity: 0.6 },
   flex: { flex: 1 },
   stickers: { position: 'absolute', left: 14, bottom: 14, alignItems: 'flex-start', gap: 6 },
   sticker: { height: 24, paddingHorizontal: 9, borderRadius: 7, justifyContent: 'center' },

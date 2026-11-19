@@ -135,16 +135,31 @@ export function ReviewRow({ review }: { review: PublicReview }) {
 }
 
 /** "From everyone": the average, how the stars spread, and the newest written reviews. */
-export function FromEveryone({ productId, productName }: { productId: string; productName: string }) {
+export function FromEveryone({
+  productId,
+  productName,
+  bare = false,
+  mine,
+}: {
+  productId: string;
+  productName: string;
+  /** No "From everyone" title, for the product page's Reviews tab. */
+  bare?: boolean;
+  /** Your own rating, shown between the summary and the reviews. */
+  mine?: ReactNode;
+}) {
   const summary = useRatingSummary(productId);
   const reviews = useReviews(productId, 3);
   const s = summary.data;
-  if (summary.isPending || !s) return null;
+  if (summary.isPending || !s) return mine ? <>{mine}</> : null;
 
-  return (
-    <Block title="From everyone">
+  const body = (
+    <>
       {!s.ratings || s.average === null ? (
-        <AppText variant="bodySoft">No ratings yet — be the first.</AppText>
+        <>
+          <AppText variant="bodySoft">No ratings yet — be the first.</AppText>
+          {mine}
+        </>
       ) : (
         <>
           <View style={styles.summary}>
@@ -170,6 +185,7 @@ export function FromEveryone({ productId, productName }: { productId: string; pr
               })}
             </View>
           </View>
+          {mine}
           {(reviews.data ?? []).map((r) => (
             <ReviewRow key={r.id} review={r} />
           ))}
@@ -182,8 +198,9 @@ export function FromEveryone({ productId, productName }: { productId: string; pr
           ) : null}
         </>
       )}
-    </Block>
+    </>
   );
+  return bare ? <View style={styles.block}>{body}</View> : <Block title="From everyone">{body}</Block>;
 }
 
 const styles = StyleSheet.create({

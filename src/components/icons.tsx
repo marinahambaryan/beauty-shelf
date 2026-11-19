@@ -34,7 +34,8 @@ export type IconName =
   | 'external'
   | 'arrowRight'
   | 'usedUp'
-  | 'archive';
+  | 'archive'
+  | 'info';
 
 /**
  * Line icons drawn on a 24-unit grid, matching the design canvas. Decorative: the
@@ -109,6 +110,11 @@ export function Icon({
         <>
           <Circle {...stroke} cx={12} cy={12} r={8.5} />
           <Path {...stroke} d="M12 7.5V12l3 2" />
+        </>
+      ) : name === 'info' ? (
+        <>
+          <Circle {...stroke} cx={12} cy={12} r={8.5} />
+          <Path {...stroke} d="M12 11v5.5M12 7.8v.01" />
         </>
       ) : name === 'settings' ? (
         <>

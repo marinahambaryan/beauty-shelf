@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Calmer product page**: two tabs under the title, **Yours** and **Reviews**. Yours is your note (tap it to edit) and a short list (Opened, Best before, Buy again?) whose rows open their editor underneath; Reviews has the ratings, your public rating and the newest reviews. The photo credit is an ⓘ on the photo, and the stickers open Where is it?. (D47)
 - **Needs you, shorter**: the card shows the product's picture with the reminder's icon on its corner, a two- or three-word headline ("3 weeks left", "Opened yet?") and the product's short name on one line, instead of a long sentence with the full name. (D46)
 - **One shelf look**: your routine on Home now stands on the same glass as Profile's shelves, with each note handwritten above its product and an arrow pointing down. Empty shelves use the glass too. (D45)
 - **Where to buy**: the shops that sell a catalogue product sit on its photo as a small stack of initials; tap it and they fan out with their names, each opening the shop's page. The catalogue team adds and orders the links in the admin console, which can now also replace a product's photo with another Open Beauty Facts photo, a photo from a shop page (with permission) or an upload; the credit follows the photo. (D44)
