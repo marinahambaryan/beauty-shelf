@@ -349,3 +349,10 @@ The open-jar chips (D49) were heavy and still didn't cover products that print a
 *21 Nov 2026*
 
 On Add it yourself the seven category chips wrapped onto two rows. Chosen on the canvas (Cat6Scroll, over guessing, a single row, shelf shapes, icon tiles, a four-way switch and emoji): one row that scrolls sideways to the screen's edge, each chip with a small line icon in front of its word (lipstick, bottle, comb, pump, perfume, brush, three dots). `Chips` options can now carry an `icon`; the icons are `CATEGORY_ICON` in `components/icons.tsx`. Search, the Have tray and Archived keep their plain chips.
+
+## D52 · Add it yourself: titled groups, placeholders instead of labels
+*21 Nov 2026*
+
+The form was a long list of labels over boxes. Fields are now grouped under short titles (17 pt semibold): **Details** (Brand, Product name, Shade or size), **Category**, **Where you found it** (the link), **Add to**, **Note**. Inside a group, text fields carry their name as the placeholder instead of a label above the box ("Brand", "Shade or size (optional)", "Opened on (YYYY-MM-DD)"); screen readers still hear the name (`hideLabel`). Choice groups that aren't text fields (Opened?, Expiry, Used it up, Buy again, Your rating) keep their small labels. Hints and errors still appear under the field.
+
+Trade-off: once something is typed, the placeholder is gone, so the group titles and the order of the fields have to say what each box is.

@@ -185,12 +185,16 @@ export default function AddManuallyScreen() {
         </View>
       ) : null}
 
+      {/* Grouped fields with a title; labels sit inside the fields as placeholders (D52). */}
+      <Group title="Details">
       <Controller
         control={control}
         name="brand"
         render={({ field, fieldState }) => (
           <TextField
             label="Brand"
+            hideLabel
+            placeholder="Brand"
             hint={missing.has('brand') && !field.value ? 'We couldn’t read the brand.' : undefined}
             value={field.value}
             onChangeText={field.onChange}
@@ -208,6 +212,8 @@ export default function AddManuallyScreen() {
         render={({ field, fieldState }) => (
           <TextField
             label="Product name"
+            hideLabel
+            placeholder="Product name"
             hint={missing.has('name') && !field.value ? 'We couldn’t read the name.' : undefined}
             value={field.value}
             onChangeText={field.onChange}
@@ -225,6 +231,8 @@ export default function AddManuallyScreen() {
         render={({ field, fieldState }) => (
           <TextField
             label="Shade or size (optional)"
+            hideLabel
+            placeholder="Shade or size (optional)"
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
@@ -250,11 +258,13 @@ export default function AddManuallyScreen() {
         />
       ) : null}
 
+      </Group>
+
       <Controller
         control={control}
         name="category"
         render={({ field }) => (
-          <Field label="Category">
+          <Group title="Category">
             {/* One row of icon chips that scrolls sideways (D51, canvas Cat6Scroll). */}
             <View style={styles.bleed}>
               <Chips
@@ -265,26 +275,27 @@ export default function AddManuallyScreen() {
                 scroll
               />
             </View>
-          </Field>
+          </Group>
         )}
       />
 
       {fromLink ? null : (
-        <Field label="Link (optional)" hint="Where you found it. It shows under Where to buy.">
+        <Group title="Where you found it">
           <TextField
-          label="Link (optional)"
-          hideLabel
-          placeholder="Paste a link"
-          leading={<Icon name="link" size={16} color={colors.inkMuted} />}
-          value={link}
-          onChangeText={setLink}
-          error={extraErrors.link}
-          keyboardType="url"
-          autoCapitalize="none"
-          autoCorrect={false}
-          maxLength={2000}
+            label="Link (optional)"
+            hideLabel
+            placeholder="Paste a link (optional)"
+            hint="It shows under Where to buy."
+            leading={<Icon name="link" size={16} color={colors.inkMuted} />}
+            value={link}
+            onChangeText={setLink}
+            error={extraErrors.link}
+            keyboardType="url"
+            autoCapitalize="none"
+            autoCorrect={false}
+            maxLength={2000}
           />
-        </Field>
+        </Group>
       )}
 
       <View style={styles.yours}>
@@ -299,7 +310,7 @@ export default function AddManuallyScreen() {
         name="status"
         render={({ field }) => (
           // The same Used up · Have · Want switch as the product page (design system).
-          <Field label="Add to">
+          <Group title="Add to">
             <Segmented
               options={OWNERSHIP_STATUSES.map((s) => ({ value: s, label: ownershipLabel[s] }))}
               value={field.value}
@@ -307,7 +318,7 @@ export default function AddManuallyScreen() {
               accessibilityLabel="Add to"
             />
 
-          </Field>
+          </Group>
         )}
       />
 
@@ -328,7 +339,8 @@ export default function AddManuallyScreen() {
           {extras.opened === 'date' ? (
             <TextField
               label="Opened on"
-              placeholder="YYYY-MM-DD"
+              hideLabel
+              placeholder="Opened on (YYYY-MM-DD)"
               value={extras.openedOn}
               onChangeText={(v) => put({ openedOn: v })}
               error={extraErrors.openedOn}
@@ -403,7 +415,8 @@ export default function AddManuallyScreen() {
           {extras.usedUp === 'date' ? (
             <TextField
               label="Used up on"
-              placeholder="YYYY-MM-DD"
+              hideLabel
+              placeholder="Used up on (YYYY-MM-DD)"
               value={extras.finishedOn}
               onChangeText={(v) => put({ finishedOn: v })}
               error={extraErrors.finishedOn}
@@ -434,16 +447,19 @@ export default function AddManuallyScreen() {
         control={control}
         name="notes"
         render={({ field, fieldState }) => (
-          <TextField
-            label="Note (optional)"
-            placeholder="Where you got it, what you think so far"
-            value={field.value}
-            onChangeText={field.onChange}
-            onBlur={field.onBlur}
-            error={fieldState.error?.message}
-            multiline
-            maxLength={5000}
-          />
+          <Group title="Note">
+            <TextField
+              label="Note (optional)"
+              hideLabel
+              placeholder="Where you got it, what you think so far (optional)"
+              value={field.value}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+              error={fieldState.error?.message}
+              multiline
+              maxLength={5000}
+            />
+          </Group>
         )}
       />
 
@@ -467,6 +483,18 @@ export default function AddManuallyScreen() {
   );
 }
 
+/** A titled group of fields; the fields inside use placeholders instead of labels (D52). */
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={styles.group}>
+      <Text style={styles.groupTitle} accessibilityRole="header">
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
 /** A labelled choice, labelled like a text field so the form reads as one list. */
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
@@ -482,6 +510,8 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 
 const styles = StyleSheet.create({
   field: { gap: space.sm },
+  group: { gap: space.sm },
+  groupTitle: { ...text.section, color: colors.ink },
   // Lets the chips scroll to the screen's edge.
   bleed: { marginRight: -space.xl },
   expiry: { marginTop: space.sm, borderTopWidth: 1, borderColor: colors.rule },
