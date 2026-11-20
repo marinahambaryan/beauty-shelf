@@ -1,16 +1,32 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 
 import { Icon } from '@/components/icons';
 
 import { PhotoField } from '@/components/photo-field';
+import { RatingInput } from '@/components/rating';
 import { Bottle } from '@/components/shelf';
-import { AppText, Button, Chips, Notice, Screen, Segmented, TextField, TopBar } from '@/components/ui';
+import { AppText, Button, Chips, Notice, Screen, Segmented, TextAction, TextField, TopBar } from '@/components/ui';
+import { SHELF_CAPACITY } from '@/data/collections';
 import { useAddManually } from '@/data/mutations';
-import { CATEGORIES, categoryLabel, OWNERSHIP_STATUSES, ownershipLabel, type ProductCategory } from '@/domain/library';
+import { useShelf } from '@/data/queries';
+import { extrasPatch, NO_EXTRAS, productLinkSchema, type AddExtras } from '@/domain/add-extras';
+import {
+  CATEGORIES,
+  categoryLabel,
+  dateLabel,
+  expiresOn,
+  LASTS_MONTHS,
+  OWNERSHIP_STATUSES,
+  ownershipLabel,
+  REPURCHASE_INTENTS,
+  repurchaseLabel,
+  todayISO,
+  type ProductCategory,
+} from '@/domain/library';
 import { personalProductSchema, type PersonalProductForm, type PersonalProductInput } from '@/domain/validation';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
@@ -57,6 +73,15 @@ export default function AddManuallyScreen() {
   // catalogue has its own photo. Suggesting it for the catalogue is on by default.
   const [suggest, setSuggest] = useState(fromLink);
   const [saving, setSaving] = useState(false);
+  // The "Yours" answers and the link live outside the form's schema: they're optional extras (D49).
+  const [extras, setExtras] = useState<AddExtras>(NO_EXTRAS);
+  const [extraErrors, setExtraErrors] = useState<{ openedOn?: string; finishedOn?: string; link?: string }>({});
+  const [link, setLink] = useState('');
+  const routine = useShelf().shelf;
+  const onShelf = routine?.items.filter((i) => i.libraryItemId).length ?? 0;
+  const shelfFull = onShelf >= SHELF_CAPACITY;
+  const [toShelf, setToShelf] = useState(true);
+  const put = (patch: Partial<AddExtras>) => setExtras((x) => ({ ...x, ...patch }));
   const variants = parseList(params.variants);
   const missing = new Set((params.missing ?? '').split(',').filter(Boolean));
   const startCategory = (CATEGORIES as readonly string[]).includes(params.category ?? '') ? (params.category as ProductCategory) : null;
@@ -72,27 +97,43 @@ export default function AddManuallyScreen() {
       notes: '',
     },
   });
-  const [category, name] = useWatch({ control, name: ['category', 'name'] });
+  const [category, name, status] = useWatch({ control, name: ['category', 'name', 'status'] });
 
-  const onSubmit = handleSubmit((values) =>
+  const onSubmit = handleSubmit((values) => {
+    const { patch, errors } = extrasPatch(values.status, extras);
+    const typedLink = fromLink ? { success: true as const, data: params.source ?? null } : productLinkSchema.safeParse(link);
+    const linkError = typedLink.success ? undefined : typedLink.error.issues[0]?.message;
+    setExtraErrors({ ...errors, link: linkError });
+    if (errors.openedOn || errors.finishedOn || linkError) return;
     add.mutate(
       {
         ...values,
         photoUri: photo,
-        sourceUrl: fromLink && params.source ? params.source : null,
+        sourceUrl: typedLink.success ? typedLink.data : null,
+        patch,
+        routine:
+          values.status === 'owned' && toShelf && !shelfFull
+            ? {
+                shelf: routine ? { id: routine.id, version: routine.version } : null,
+                placements: (routine?.items ?? []).flatMap((i) => (i.libraryItemId ? [{ libraryItemId: i.libraryItemId, note: i.note }] : [])),
+                name: routine?.name ?? 'My shelf',
+              }
+            : undefined,
       },
       {
-        onSuccess: async (id) => {
+        onSuccess: async ({ id, partial }) => {
           if (fromLink && suggest) {
             setSaving(true);
             await suggestFromLink(requireSupabase(), id, { pageImages: parseList(params.images).slice(0, 6), barcode: params.barcode ?? null });
             setSaving(false);
           }
-          router.replace({ pathname: '/item/[id]', params: { id, added: '1' } });
+          router.replace({ pathname: '/item/[id]', params: { id, added: '1', ...(partial ? { partial: '1' } : {}) } });
         },
       },
-    ),
-  );
+    );
+  });
+  const bestBefore =
+    extras.opened === 'today' ? expiresOn(todayISO(), extras.lastsMonths) : extras.opened === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(extras.openedOn) ? expiresOn(extras.openedOn, extras.lastsMonths) : null;
 
   return (
     <Screen bottomInset>
@@ -120,6 +161,9 @@ export default function AddManuallyScreen() {
         <AppText variant="bodySoft">For anything that isn’t in the catalogue. Only you can see it.</AppText>
       )}
 
+      <Text style={styles.part} accessibilityRole="header">
+        The product
+      </Text>
       <PhotoField
         uri={photo}
         onChange={setPhoto}
@@ -213,6 +257,28 @@ export default function AddManuallyScreen() {
         )}
       />
 
+      {fromLink ? null : (
+        <TextField
+          label="Link (optional)"
+          hint="Where you found it. It opens from the product page."
+          placeholder="Paste a link"
+          value={link}
+          onChangeText={setLink}
+          error={extraErrors.link}
+          keyboardType="url"
+          autoCapitalize="none"
+          autoCorrect={false}
+          maxLength={2000}
+        />
+      )}
+
+      <View style={styles.yours}>
+        <Text style={styles.part} accessibilityRole="header">
+          Yours
+        </Text>
+        <AppText variant="bodySoft">Only you see this</AppText>
+      </View>
+
       <Controller
         control={control}
         name="status"
@@ -225,6 +291,108 @@ export default function AddManuallyScreen() {
               onChange={field.onChange}
               accessibilityLabel="Add to"
             />
+
+      {status === 'owned' ? (
+        <>
+          <Field label="Opened?" hint="So we can remind you before it’s past its best.">
+            <Chips
+              options={[
+                { value: 'no', label: 'Not yet' },
+                { value: 'today', label: 'Today' },
+                { value: 'date', label: 'Pick a date' },
+              ]}
+              value={extras.opened}
+              onChange={(v) => put({ opened: v as AddExtras['opened'] })}
+              accessibilityLabel="Opened?"
+            />
+          </Field>
+          {extras.opened === 'date' ? (
+            <TextField
+              label="Opened on"
+              placeholder="YYYY-MM-DD"
+              value={extras.openedOn}
+              onChangeText={(v) => put({ openedOn: v })}
+              error={extraErrors.openedOn}
+              keyboardType="numbers-and-punctuation"
+              autoCorrect={false}
+              maxLength={10}
+            />
+          ) : null}
+          {extras.opened !== 'no' ? (
+            <Field label="Lasts after opening" hint="The open-jar symbol on the pack says how many months.">
+              <Chips
+                options={LASTS_MONTHS.map((m) => ({ value: String(m), label: `${m} months` }))}
+                value={extras.lastsMonths ? String(extras.lastsMonths) : null}
+                onChange={(m) => put({ lastsMonths: Number(m) })}
+                onClear={() => put({ lastsMonths: null })}
+                accessibilityLabel="Lasts after opening"
+                scroll
+              />
+              {bestBefore ? <AppText variant="bodySoft">{`Best before ${dateLabel(bestBefore)}`}</AppText> : null}
+            </Field>
+          ) : null}
+          <View style={[styles.suggest, styles.center, shelfFull && styles.disabled]}>
+            <View style={[styles.flex, styles.lines]}>
+              <Text style={styles.soonTitle}>Put it on my routine shelf</Text>
+              <Text style={styles.small}>
+                {shelfFull ? `Your shelf holds ${SHELF_CAPACITY}. Replace one from Home to add this.` : `Next to what you use now · ${onShelf} of ${SHELF_CAPACITY}`}
+              </Text>
+            </View>
+            {/* The same switch as "Where is it?" (D42). */}
+            <Switch
+              value={toShelf && !shelfFull}
+              onValueChange={setToShelf}
+              disabled={shelfFull}
+              accessibilityLabel="Put it on my routine shelf"
+              trackColor={{ false: colors.ledge, true: colors.ink }}
+              thumbColor={colors.ground}
+              ios_backgroundColor={colors.ledge}
+            />
+          </View>
+        </>
+      ) : null}
+
+      {status === 'finished' ? (
+        <>
+          <Field label="Used it up">
+            <Chips
+              options={[
+                { value: 'today', label: 'Today' },
+                { value: 'week', label: 'Last week' },
+                { value: 'date', label: 'Pick a date' },
+              ]}
+              value={extras.usedUp}
+              onChange={(v) => put({ usedUp: v as AddExtras['usedUp'] })}
+              accessibilityLabel="Used it up"
+            />
+          </Field>
+          {extras.usedUp === 'date' ? (
+            <TextField
+              label="Used up on"
+              placeholder="YYYY-MM-DD"
+              value={extras.finishedOn}
+              onChangeText={(v) => put({ finishedOn: v })}
+              error={extraErrors.finishedOn}
+              keyboardType="numbers-and-punctuation"
+              autoCorrect={false}
+              maxLength={10}
+              trailing={<TextAction label="Today" onPress={() => put({ finishedOn: todayISO() })} />}
+            />
+          ) : null}
+          <Field label="Would you buy it again?">
+            <Chips
+              options={REPURCHASE_INTENTS.map((r) => ({ value: r, label: repurchaseLabel[r] }))}
+              value={extras.again}
+              onChange={(r) => put({ again: r })}
+              onClear={() => put({ again: null })}
+              accessibilityLabel="Would you buy it again?"
+            />
+          </Field>
+          <Field label="Your rating" hint="Only you see it.">
+            <RatingInput value={extras.rating} onChange={(r) => put({ rating: r })} />
+          </Field>
+        </>
+      ) : null}
           </Field>
         )}
       />
@@ -267,10 +435,13 @@ export default function AddManuallyScreen() {
 }
 
 /** A labelled choice, labelled like a text field so the form reads as one list. */
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <View style={styles.field}>
-      <AppText variant="label">{label}</AppText>
+      <View>
+        <AppText variant="label">{label}</AppText>
+        {hint ? <AppText variant="bodySoft">{hint}</AppText> : null}
+      </View>
       {children}
     </View>
   );
@@ -278,6 +449,11 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 const styles = StyleSheet.create({
   field: { gap: space.sm },
+  // "The product" and "Yours": the two parts of the form, like the product page's tabs.
+  part: { ...text.subheading, color: colors.ink },
+  yours: { gap: space.xs, paddingTop: space.xl, borderTopWidth: 1, borderColor: colors.rule },
+  center: { alignItems: 'center' },
+  disabled: { opacity: 0.4 },
   flex: { flex: 1 },
   lines: { gap: space.xs },
   // Hugs the photo above it: closer than the screen's section gap.

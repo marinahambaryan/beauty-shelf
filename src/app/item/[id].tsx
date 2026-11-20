@@ -69,12 +69,12 @@ const toForm = (e: LibraryEntry): Form => ({
 const savedDraft = (e: LibraryEntry): ItemDraft => ({ ...toForm(e), finishedAt: e.finishedAt, openedOn: e.openedOn, notes: e.notes });
 
 export default function ItemScreen() {
-  const params = useLocalSearchParams<{ id: string; added?: string; existing?: string }>();
+  const params = useLocalSearchParams<{ id: string; added?: string; existing?: string; partial?: string }>();
   const item = useLibraryItem(params.id);
   const entry = item.entry;
   // Lives here, not in the editor, so it survives the editor starting fresh after a save.
   const [notice, setNotice] = useState<string | null>(() =>
-    params.added === '1' ? 'Added to library' : null,
+    params.added === '1' ? (params.partial === '1' ? 'Added to library. Some details didn’t save — add them below.' : 'Added to library') : null,
   );
   // Outside the Editor, which starts fresh after each save, so "Where is it?" stays open (D42).
   const [placesOpen, setPlacesOpen] = useState(false);

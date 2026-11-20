@@ -266,6 +266,17 @@ export async function addManually(
 }
 
 /**
+ * What Add it yourself also asked (opened, used up, rating…), applied to the new entry right
+ * after it's created, using the version it was created with.
+ */
+export async function applyToNewItem(db: Supabase, id: string, patch: ItemPatch) {
+  if (!Object.keys(patch).length) return;
+  const { data, error } = await db.from('library_items').select('version').eq('id', id).single();
+  if (error) throw error;
+  await updateLibraryItem(db, { id, version: data.version, patch });
+}
+
+/**
  * Sets (uri) or removes (null) the person's own photo of an entry. The new file is uploaded
  * before the row changes, and the old one is removed only once nothing points at it.
  */

@@ -318,3 +318,16 @@ With real catalogue names every Diary row was a two-line sentence ("Added **Puri
 - **Times only under Today.** Yesterday's header already says the day; This week keeps the weekday and Earlier the date, since their headers don't.
 
 Screen readers still hear the full sentence with the full name.
+
+## D49 · Add it yourself asks for "Yours" up front
+*20 Nov 2026*
+
+Adding a product yourself used to stop at brand, name, category, status and a note; everything else (opening date, how long it lasts, whether you'd buy it again, a rating, a place on the routine shelf) had to be set on the product page afterwards. Chosen on the canvas (AddHave / AddUsedUp / AddWant), the form now has two parts:
+
+- **The product**: photo, brand, name, shade or size, category, and a new **Link (optional)**, saved as the product's link and opened from its page. "sephora.com/…" gets https:// in front (`productLinkSchema`).
+- **Yours** (only you see this): the Used up · Have · Want switch, then what fits it:
+  - **Have**: Opened? Not yet / Today / Pick a date; once opened, Lasts after opening with the best-before date; and **Put it on my routine shelf** (on by default; off with a note when the shelf already holds 18).
+  - **Used up**: Used it up Today / Last week / Pick a date; Would you buy it again?; your rating (private, as for every product added manually).
+  - **Want**: nothing extra.
+
+The product is created first, as before; the answers are then applied to the new entry with its version, and the shelf is saved with the product at the end (`useAddManually`, `extrasPatch`). If one of those follow-ups fails, the product is still added and its page says "Some details didn't save — add them below." Only the answers for the chosen place count, so switching from Used up to Have drops the rating. No database change.

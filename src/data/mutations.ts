@@ -6,6 +6,7 @@ import { useUserId } from '@/lib/auth';
 import { requireSupabase } from '@/lib/supabase';
 import {
   addManually,
+  applyToNewItem,
   addVariantToLibrary,
   deleteLibraryItem,
   setLibraryOrder,
@@ -57,8 +58,35 @@ export function useAddManually() {
   const userId = useUserId();
   const refresh = useRefreshLibrary();
   return useMutation({
-    mutationFn: (input: PersonalProductInput & { photoUri: string | null; sourceUrl?: string | null; imageFromShop?: boolean }) =>
-      addManually(requireSupabase(), userId, input),
+    /**
+     * Creates the product, then applies what else the form asked (D49): the "Yours" answers,
+     * and a place on the routine shelf. The product is added either way; `partial` says if
+     * one of those follow-ups didn't save, so the product page can say so.
+     */
+    mutationFn: async (
+      input: PersonalProductInput & {
+        photoUri: string | null;
+        sourceUrl?: string | null;
+        imageFromShop?: boolean;
+        patch?: ItemPatch;
+        routine?: { shelf: { id: string; version: number } | null; placements: ShelfPlacement[]; name: string };
+      },
+    ): Promise<{ id: string; partial: boolean }> => {
+      const db = requireSupabase();
+      const id = await addManually(db, userId, input);
+      let partial = false;
+      try {
+        if (input.patch) await applyToNewItem(db, id, input.patch);
+      } catch {
+        partial = true;
+      }
+      try {
+        if (input.routine) await saveShelfLayout(db, input.routine.shelf, [...input.routine.placements, { libraryItemId: id, note: null }], input.routine.name);
+      } catch {
+        partial = true;
+      }
+      return { id, partial };
+    },
     onSuccess: () => refresh(),
   });
 }
