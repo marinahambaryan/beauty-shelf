@@ -6,7 +6,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 
 import { Icon } from '@/components/icons';
 
-import { LastsChoice } from '@/components/pao';
+import { ExpiryRow, LastsPicker, monthsLabel, PackPicker, packLabel, startingPackDate } from '@/components/expiry';
 import { PhotoField } from '@/components/photo-field';
 import { RatingInput } from '@/components/rating';
 import { Bottle } from '@/components/shelf';
@@ -15,6 +15,7 @@ import { SHELF_CAPACITY } from '@/data/collections';
 import { useAddManually } from '@/data/mutations';
 import { useShelf } from '@/data/queries';
 import { extrasPatch, NO_EXTRAS, productLinkSchema, type AddExtras } from '@/domain/add-extras';
+import { usualLasts } from '@/domain/expiry';
 import {
   CATEGORIES,
   categoryLabel,
@@ -75,7 +76,9 @@ export default function AddManuallyScreen() {
   const [saving, setSaving] = useState(false);
   // The "Yours" answers and the link live outside the form's schema: they're optional extras (D49).
   // As on the wireframe: opened today, lasting 12 months, until you say otherwise.
-  const [extras, setExtras] = useState<AddExtras>({ ...NO_EXTRAS, opened: 'today', lastsMonths: 12 });
+  const [extras, setExtras] = useState<AddExtras>({ ...NO_EXTRAS, opened: 'today' });
+  // Which expiry row is open under "When does it expire?" (D50).
+  const [expiryOpen, setExpiryOpen] = useState<'lasts' | 'pack' | null>(null);
   const [extraErrors, setExtraErrors] = useState<{ openedOn?: string; finishedOn?: string; link?: string }>({});
   const [link, setLink] = useState('');
   const routine = useShelf().shelf;
@@ -101,7 +104,7 @@ export default function AddManuallyScreen() {
   const [category, name, status] = useWatch({ control, name: ['category', 'name', 'status'] });
 
   const onSubmit = handleSubmit((values) => {
-    const { patch, errors } = extrasPatch(values.status, extras);
+    const { patch, errors } = extrasPatch(values.status, { ...extras, lastsMonths: lasts });
     const typedLink = fromLink ? { success: true as const, data: params.source ?? null } : productLinkSchema.safeParse(link);
     const linkError = typedLink.success ? undefined : typedLink.error.issues[0]?.message;
     setExtraErrors({ ...errors, link: linkError });
@@ -133,8 +136,11 @@ export default function AddManuallyScreen() {
       },
     );
   });
-  const bestBefore =
-    extras.opened === 'today' ? expiresOn(todayISO(), extras.lastsMonths) : extras.opened === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(extras.openedOn) ? expiresOn(extras.openedOn, extras.lastsMonths) : null;
+  // Until you pick one, After opening starts on what packs like this usually say (D50).
+  const usual = usualLasts(category, name ?? '');
+  const lasts = extras.lastsMonths ?? usual?.months ?? null;
+  const openedOn = extras.opened === 'today' ? todayISO() : extras.opened === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(extras.openedOn) ? extras.openedOn : null;
+  const bestBefore = expiresOn(openedOn, lasts, extras.packOn);
 
   return (
     <Screen bottomInset>
@@ -327,17 +333,35 @@ export default function AddManuallyScreen() {
               maxLength={10}
             />
           ) : null}
-          {extras.opened !== 'no' ? (
-            <Field label="Lasts after opening" hint="Pick the open-jar symbol that matches the pack.">
-              <LastsChoice
-                options={[6, 12, 24]}
-                value={extras.lastsMonths}
-                onChange={(m) => put({ lastsMonths: m })}
-                onClear={() => put({ lastsMonths: null })}
-              />
-              {bestBefore ? <AppText variant="bodySoft">{`Best before ${dateLabel(bestBefore)}`}</AppText> : null}
-            </Field>
-          ) : null}
+          <View>
+            <AppText variant="label">When does it expire?</AppText>
+            <AppText variant="bodySoft">Fill in either, or both. We use the earlier one.</AppText>
+            <View style={styles.expiry}>
+              <ExpiryRow
+                label="After opening"
+                value={lasts ? monthsLabel(lasts) : 'Add'}
+                jar={lasts}
+                sub={lasts ? (extras.lastsMonths === null && usual ? `Usual for ${usual.kind}` : 'From the pack') : undefined}
+                open={expiryOpen === 'lasts'}
+                onPress={() => setExpiryOpen((o) => (o === 'lasts' ? null : 'lasts'))}
+              >
+                <LastsPicker value={lasts ?? 12} onChange={(m) => put({ lastsMonths: m })} usual={usual} />
+              </ExpiryRow>
+              <ExpiryRow
+                label="Date on the pack"
+                value={extras.packOn ? packLabel(extras.packOn) : 'Add'}
+                open={expiryOpen === 'pack'}
+                onPress={() => {
+                  if (!extras.packOn) put({ packOn: startingPackDate() });
+                  setExpiryOpen((o) => (o === 'pack' ? null : 'pack'));
+                }}
+                last
+              >
+                <PackPicker value={extras.packOn ?? startingPackDate()} onChange={(iso) => put({ packOn: iso })} />
+              </ExpiryRow>
+            </View>
+            {bestBefore ? <AppText variant="bodySoft">{`Best before ${dateLabel(bestBefore)}`}</AppText> : null}
+          </View>
           <View style={[styles.suggest, styles.center, shelfFull && styles.disabled]}>
             <View style={[styles.flex, styles.lines]}>
               <Text style={styles.soonTitle}>Put it on my routine shelf</Text>
@@ -455,6 +479,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 
 const styles = StyleSheet.create({
   field: { gap: space.sm },
+  expiry: { marginTop: space.sm, borderTopWidth: 1, borderColor: colors.rule },
   // "The product" and "Yours": the two parts of the form, like the product page's tabs.
   part: { ...text.subheading, color: colors.ink },
   yours: { gap: space.xs, paddingTop: space.xl, borderTopWidth: 1, borderColor: colors.rule },

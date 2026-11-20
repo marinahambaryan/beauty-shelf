@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ArchivedPanel, ExpiredBand } from '@/components/archive-panel';
 import { Icon } from '@/components/icons';
-import { LastsChoice } from '@/components/pao';
+import { ExpiryRow, LastsPicker, monthsLabel, PackPicker, packLabel, startingPackDate } from '@/components/expiry';
 import { RatingInput } from '@/components/rating';
 import { FromEveryone, RatingLine, YourReview } from '@/components/reviews';
 import { CreditBadge } from '@/components/photo-credit';
@@ -39,7 +39,6 @@ import {
   daysUntil,
   expiresOn,
   itemPatch,
-  LASTS_MONTHS,
   ownershipLabel,
   REPURCHASE_INTENTS,
   repurchaseLabel,
@@ -50,6 +49,7 @@ import {
   type ItemPatch,
 } from '@/domain/library';
 import { finishedDateSchema, noteSchema, openedDateSchema } from '@/domain/validation';
+import { usualLasts } from '@/domain/expiry';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
 import { colors, fonts, radius, space, stone, text } from '@/theme/tokens';
@@ -65,6 +65,7 @@ const toForm = (e: LibraryEntry): Form => ({
   finishedAt: e.finishedAt ?? '',
   openedOn: e.openedOn ?? '',
   lastsMonths: e.lastsMonths,
+  packExpiresOn: e.packExpiresOn,
   notes: e.notes ?? '',
 });
 const savedDraft = (e: LibraryEntry): ItemDraft => ({ ...toForm(e), finishedAt: e.finishedAt, openedOn: e.openedOn, notes: e.notes });
@@ -127,7 +128,7 @@ export default function ItemScreen() {
 
 type Tab = 'yours' | 'reviews';
 /** The row whose editor is open under it on the Yours tab. */
-type Open = 'note' | 'finished' | 'opened' | 'again' | 'rating' | null;
+type Open = 'note' | 'finished' | 'opened' | 'lasts' | 'pack' | 'again' | 'rating' | null;
 
 function Editor({
   entry,
@@ -173,7 +174,8 @@ function Editor({
   };
   const patch = itemPatch(savedDraft(entry), draft);
   const dirty = Object.keys(patch).length > 0 || !notes.success || !finished.success || !opened.success;
-  const bestBefore = expiresOn(draft.openedOn, draft.lastsMonths);
+  const bestBefore = expiresOn(draft.openedOn, draft.lastsMonths, draft.packExpiresOn);
+  const usual = usualLasts(entry.category, entry.name);
   const left = bestBefore ? daysUntil(bestBefore) : null;
 
   const save = () => {
@@ -231,7 +233,7 @@ function Editor({
       { text: 'Cancel', style: 'cancel' },
     ]);
   };
-  const savedBest = expiresOn(entry.openedOn, entry.lastsMonths);
+  const savedBest = expiresOn(entry.openedOn, entry.lastsMonths, entry.packExpiresOn);
   const savedLeft = savedBest ? daysUntil(savedBest) : null;
   const expired = !archived && entry.ownershipStatus === 'owned' && savedBest && savedLeft !== null && savedLeft < 0;
   const photoSoon = Boolean(entry.personalProductId && entry.sourceUrl && !entry.imageUrl && !entry.productId);
@@ -444,22 +446,33 @@ function Editor({
                         maxLength={10}
                         trailing={form.openedOn !== todayISO() ? <TextAction label="Today" onPress={() => set('openedOn', todayISO())} /> : null}
                       />
-                      <AppText variant="label">Lasts after opening</AppText>
-                      <LastsChoice
-                        options={LASTS_MONTHS}
-                        value={form.lastsMonths}
-                        onChange={(m) => set('lastsMonths', m)}
-                        onClear={() => set('lastsMonths', null)}
-                      />
-                      <Text style={styles.cardSub}>Pick the open-jar symbol that matches the pack.</Text>
                     </Detail>
-                    {opensOn ? (
-                      bestBefore && left !== null ? (
-                        <Detail label="Best before" value={dateLabel(bestBefore)} sub={timeLeftLabel(left)} />
-                      ) : (
-                        <Detail label="Best before" value="Add how long it lasts" onPress={() => setOpen('opened')} />
-                      )
-                    ) : null}
+                    {/* How long it lasts and the date on the pack, each opening in place (D50). */}
+                    <ExpiryRow
+                      label="After opening"
+                      value={form.lastsMonths ? monthsLabel(form.lastsMonths) : 'Add'}
+                      jar={form.lastsMonths}
+                      sub={form.lastsMonths ? undefined : usual ? `${usual.kind.charAt(0).toUpperCase()}${usual.kind.slice(1)} usually say ${usual.months}M` : undefined}
+                      open={open === 'lasts'}
+                      onPress={() => {
+                        if (!form.lastsMonths && open !== 'lasts') set('lastsMonths', usual?.months ?? 12);
+                        toggle('lasts');
+                      }}
+                    >
+                      <LastsPicker value={form.lastsMonths ?? usual?.months ?? 12} onChange={(m) => set('lastsMonths', m)} usual={usual} />
+                    </ExpiryRow>
+                    <ExpiryRow
+                      label="Date on the pack"
+                      value={form.packExpiresOn ? packLabel(form.packExpiresOn) : 'Add'}
+                      open={open === 'pack'}
+                      onPress={() => {
+                        if (!form.packExpiresOn && open !== 'pack') set('packExpiresOn', startingPackDate());
+                        toggle('pack');
+                      }}
+                    >
+                      <PackPicker value={form.packExpiresOn ?? startingPackDate()} onChange={(iso) => set('packExpiresOn', iso)} />
+                    </ExpiryRow>
+                    {bestBefore && left !== null ? <Detail label="Best before" value={dateLabel(bestBefore)} sub={timeLeftLabel(left)} /> : null}
                   </>
                 ) : null}
 

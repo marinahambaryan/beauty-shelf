@@ -9,6 +9,7 @@ const saved: ItemDraft = {
   finishedAt: null,
   openedOn: null,
   lastsMonths: null,
+  packExpiresOn: null,
   notes: null,
 };
 

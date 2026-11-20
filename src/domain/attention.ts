@@ -14,6 +14,7 @@ export type AttentionEntry = {
   finishedAt: string | null;
   openedOn: string | null;
   lastsMonths: number | null;
+  packExpiresOn?: string | null;
   /** Archived products get no reminders, except a lent one when it's time to ask for it back (D37). */
   archivedAt?: string | null;
   archiveReason?: string | null;
@@ -168,7 +169,7 @@ export function attentionCards(
       continue;
     }
     if (e.ownershipStatus === 'owned') {
-      const best = expiresOn(e.openedOn, e.lastsMonths);
+      const best = expiresOn(e.openedOn, e.lastsMonths, e.packExpiresOn ?? null);
       if (best) {
         const days = daysUntil(best, now);
         if (days <= EXPIRY_WINDOW_DAYS && days >= -EXPIRY_WINDOW_DAYS) {

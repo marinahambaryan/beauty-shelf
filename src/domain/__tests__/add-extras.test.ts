@@ -13,8 +13,9 @@ describe('extrasPatch', () => {
     expect(extrasPatch('owned', { ...NO_EXTRAS, opened: 'date', openedOn: '2026-09-02' }, now).patch).toEqual({ opened_on: '2026-09-02' });
     expect(extrasPatch('owned', { ...NO_EXTRAS, opened: 'date', openedOn: '' }, now).errors.openedOn).toBe('Enter the date you opened it.');
     expect(extrasPatch('owned', { ...NO_EXTRAS, opened: 'date', openedOn: '2/9/26' }, now).errors.openedOn).toBe('Use a date like 2026-10-28.');
-    // Months without an opening date mean nothing yet.
-    expect(extrasPatch('owned', { ...NO_EXTRAS, lastsMonths: 12 }, now).patch).toEqual({});
+    // How long it lasts and the pack date are kept even before it's opened (D50).
+    expect(extrasPatch('owned', { ...NO_EXTRAS, lastsMonths: 12, packOn: '2028-05-31' }, now).patch).toEqual({ lasts_months: 12, pack_expires_on: '2028-05-31' });
+    expect(extrasPatch('wishlist', { ...NO_EXTRAS, lastsMonths: 12, packOn: '2028-05-31' }, now).patch).toEqual({});
   });
 
   it('Used up: when, buy again and the rating; Have answers are dropped', () => {

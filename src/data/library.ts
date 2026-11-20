@@ -40,6 +40,8 @@ export type LibraryEntry = {
   finishedAt: string | null;
   openedOn: string | null;
   lastsMonths: number | null;
+  /** The date printed on the pack, that month's last day (D50). */
+  packExpiresOn: string | null;
   /** Archived (D37): set when you're done with it in a way that isn't "used up". */
   archivedAt: string | null;
   archiveReason: ArchiveReason | null;
@@ -63,7 +65,7 @@ export type LibraryEntry = {
 
 const LIBRARY_SELECT = `
   id, catalog_variant_id, personal_product_id, photo_path, ownership_status, usage_status, rating, notes, repurchase_intent,
-  finished_at, opened_on, lasts_months, position, created_at, updated_at, version,
+  finished_at, opened_on, lasts_months, pack_expires_on, position, created_at, updated_at, version,
   archived_at, archive_reason, archive_note, lent_to, remind_on, on_list, times_used_up,
   product_variants(label, image_url, product_id, products(name, category, image_url, image_credit, source_url, brands(name))),
   personal_products(brand_name, name, category, variant_label, image_path, source_url, linked_variant_id,
@@ -89,6 +91,7 @@ export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
       finishedAt: row.finished_at,
       openedOn: row.opened_on,
       lastsMonths: row.lasts_months,
+      packExpiresOn: row.pack_expires_on,
       archivedAt: row.archived_at,
       archiveReason: isArchiveReason(row.archive_reason) ? row.archive_reason : null,
       archiveNote: row.archive_note,

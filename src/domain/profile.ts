@@ -28,6 +28,7 @@ export type ProfileItem = {
   finishedAt: string | null;
   openedOn: string | null;
   lastsMonths: number | null;
+  packExpiresOn?: string | null;
   position: number | null;
   createdAt: string;
   updatedAt: string;
@@ -48,7 +49,7 @@ export function sortProfile<T extends ProfileItem>(items: readonly T[], sort: Pr
     case 'expiring': {
       const byName = sortLibrary(copy, 'name');
       const dated = byName
-        .map((item) => ({ item, best: expiresOn(item.openedOn, item.lastsMonths) }))
+        .map((item) => ({ item, best: expiresOn(item.openedOn, item.lastsMonths, item.packExpiresOn ?? null) }))
         .filter((x): x is { item: T; best: string } => x.best !== null)
         .sort((a, b) => a.best.localeCompare(b.best))
         .map((x) => x.item);
@@ -102,7 +103,7 @@ export function listLine(item: ProfileItem, now: Date = new Date(), tab: Ownersh
     return { text: withNote(times > 1 ? `${when} · ×${times}` : when), warn: false };
   }
   if (item.ownershipStatus === 'wishlist') return { text: note ? `“${note}”` : '', warn: false };
-  const best = expiresOn(item.openedOn, item.lastsMonths);
+  const best = expiresOn(item.openedOn, item.lastsMonths, item.packExpiresOn ?? null);
   if (best) {
     const days = daysUntil(best, now);
     if (days <= 30) {

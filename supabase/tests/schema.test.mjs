@@ -560,6 +560,19 @@ describe('opening date and how long it lasts', () => {
     assert.equal(theirs.length, 0, 'opening dates are private like the rest of the library');
   });
 
+  test('the date on the pack is private, editable and kept in range (D50)', async () => {
+    const u = await createUser('packdate');
+    const bob = await createUser('packdate-bob');
+    const item = await as(u, (q) => addVariant(q, LIP_ROSEWOOD));
+    const id = item.library_item_id;
+    await as(u, (q) => q("update library_items set pack_expires_on = '2028-05-31' where id = $1", [id]));
+    const [row] = await as(u, (q) => q('select pack_expires_on from library_items where id = $1', [id]));
+    assert.ok(row.pack_expires_on);
+    await expectDenied(u, (q) => q("update library_items set pack_expires_on = '1999-12-31' where id = $1", [id]), /check constraint/);
+    const theirs = await as(bob, (q) => q('select pack_expires_on from library_items where id = $1', [id]));
+    assert.equal(theirs.length, 0);
+  });
+
   test('changing status and opening in one save logs both', async () => {
     const u = await createUser('opener2');
     const item = await as(u, (q) => addVariant(q, LIP_CINEMA_RED, 'wishlist'));

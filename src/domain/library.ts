@@ -147,6 +147,8 @@ export type ItemDraft = {
   openedOn: string | null;
   /** How long it lasts after opening (the open-jar symbol), in months. */
   lastsMonths: number | null;
+  /** The date printed on the pack, stored as that month's last day (D50). */
+  packExpiresOn: string | null;
   notes: string | null;
 };
 
@@ -158,6 +160,7 @@ export type ItemPatch = Partial<{
   finished_at: string | null;
   opened_on: string | null;
   lasts_months: number | null;
+  pack_expires_on: string | null;
   notes: string | null;
   archived_at: string | null;
   archive_reason: ArchiveReason | null;
@@ -212,6 +215,7 @@ export function itemPatch(saved: ItemDraft, draft: ItemDraft): ItemPatch {
   if (draft.ownershipStatus === 'finished' && draft.finishedAt !== saved.finishedAt) patch.finished_at = draft.finishedAt;
   if (draft.openedOn !== saved.openedOn) patch.opened_on = draft.openedOn;
   if (draft.lastsMonths !== saved.lastsMonths) patch.lasts_months = draft.lastsMonths;
+  if (draft.packExpiresOn !== saved.packExpiresOn) patch.pack_expires_on = draft.packExpiresOn;
   if ((draft.notes ?? null) !== (saved.notes ?? null)) patch.notes = draft.notes;
   return patch;
 }
@@ -236,8 +240,16 @@ const isoOf = (y: number, m: number, d: number) =>
 /**
  * Best before: the opening date plus the months it lasts, as YYYY-MM-DD. A day that
  * doesn't exist in the target month falls back to that month's last day (31 Aug + 6 → 28 Feb).
+ * With the date on the pack (D50), the earlier of the two; the pack date counts even
+ * before it's opened.
  */
-export function expiresOn(openedOn: string | null, lastsMonths: number | null): string | null {
+export function expiresOn(openedOn: string | null, lastsMonths: number | null, packOn: string | null = null): string | null {
+  const afterOpening = afterOpeningOn(openedOn, lastsMonths);
+  if (afterOpening && packOn) return afterOpening < packOn ? afterOpening : packOn;
+  return afterOpening ?? packOn;
+}
+
+function afterOpeningOn(openedOn: string | null, lastsMonths: number | null): string | null {
   if (!openedOn || !lastsMonths) return null;
   const [y, m, d] = openedOn.split('-').map(Number) as [number, number, number];
   const total = m - 1 + lastsMonths;

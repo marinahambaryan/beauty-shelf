@@ -334,3 +334,13 @@ The product is created first, as before; the answers are then applied to the new
 
 *Updated 20 Nov: built to match the wireframe exactly.* The title sits left, next to Back (`TopBar titleAlign="left"`); your photo stands on a small white card (`PhotoField framed`); the link's hint sits under its label and the link now **shows under Where to buy** on the product page (`ShopStack own=`), as a single shop; Opened? starts on Today with 12 months picked; Lasts after opening offers 6, 12 or 24 months; Buy again reads Yes · Maybe · No, and **Yes or Maybe puts it on your list** (`on_list`, as Buy it again does, D42); Want says "It goes on your list. When you buy it, switch it to Have on its page." (the wireframe's "I bought it" button doesn't exist).
 
+
+## D50 · When it expires: one light jar with a wheel, and the date on the pack
+*20 Nov 2026*
+
+The open-jar chips (D49) were heavy and still didn't cover products that print a date instead. Chosen on the canvas (JarV4, after C + B): under **When does it expire?** ("Fill in either, or both. We use the earlier one."), two quiet rows that open in place, on Add it yourself and on the product page:
+
+- **After opening**: one light open-jar symbol with the months written on it, beside a short wheel of 3, 6, 9, 12, 18, 24 and 36 months; the number in the jar follows the wheel. "Another number" swaps the wheel for a field (1–60). Until you choose, it starts on what packs like this usually say (`usualLasts`: creams and skincare 12M, mascara and liner 6M, lip products 18M, perfume 36M), labelled "Usual for creams"; when we can't tell, it says Add.
+- **Date on the pack**: month and year wheels ("Often after 'EXP' or an hourglass"), stored as that month's last day in a new private column, `library_items.pack_expires_on`.
+
+**Best before** is the earlier of opened + months and the pack date (`expiresOn(opened, months, pack)`), so the pack date counts even before a product is opened; reminders, the expired band and Profile's Expiring sort all use it. How long it lasts and the pack date are saved for Have even before it's opened. The open-jar chips (`LastsChoice`) are gone; `JarMark` stays for the small symbol in the row.

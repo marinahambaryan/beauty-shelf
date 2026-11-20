@@ -81,6 +81,7 @@ const entry = (over: Partial<LibraryEntry> = {}): LibraryEntry => ({
   finishedAt: null,
   openedOn: null,
   lastsMonths: null,
+  packExpiresOn: null,
   archivedAt: null,
   archiveReason: null,
   archiveNote: null,

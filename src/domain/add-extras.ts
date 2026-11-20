@@ -12,6 +12,8 @@ export type AddExtras = {
   opened: 'no' | 'today' | 'date';
   openedOn: string;
   lastsMonths: number | null;
+  /** The date printed on the pack, as that month's last day (D50). */
+  packOn: string | null;
   /** Used up: today, about a week ago, or on a date typed as YYYY-MM-DD. */
   usedUp: 'today' | 'week' | 'date';
   finishedOn: string;
@@ -23,6 +25,7 @@ export const NO_EXTRAS: AddExtras = {
   opened: 'no',
   openedOn: '',
   lastsMonths: null,
+  packOn: null,
   usedUp: 'today',
   finishedOn: '',
   again: null,
@@ -50,7 +53,11 @@ export function extrasPatch(
       else if (!parsed.data) errors.openedOn = 'Enter the date you opened it.';
       else patch.opened_on = parsed.data;
     }
+  }
+  // How long it lasts and the date on the pack are worth keeping before it's opened (D50).
+  if (status === 'owned') {
     if (x.lastsMonths) patch.lasts_months = x.lastsMonths;
+    if (x.packOn) patch.pack_expires_on = x.packOn;
   }
   if (status === 'finished') {
     if (x.usedUp === 'week') patch.finished_at = daysAgo(7, now);
