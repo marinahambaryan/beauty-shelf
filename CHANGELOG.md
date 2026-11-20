@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Floating labels**: every text field shows its name inside the box, and the name moves up onto the border when you tap in or type, so a filled field still says what it is. (D53)
 - **Add it yourself, grouped**: fields sit in titled groups (Details, Category, Where you found it, Add to, Note) and show their names as placeholders inside the boxes instead of labels above them. (D52)
 - **Category, one row**: Add it yourself shows the categories as one sideways-scrolling row of chips with a small icon each, instead of two rows of plain chips. (D51)
 - **When it expires**: After opening is now one light open-jar symbol with a wheel of months (or any number you type), starting on what packs like it usually say; and you can add the **date on the pack**. Best before uses whichever comes first, even before you open it. Needs the `pack_date` migration (applied to hosted). (D50)

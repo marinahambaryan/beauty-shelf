@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { ShopLink } from '@/data/catalog';
 import { useShopLinks } from '@/data/queries';
+import { useReduceMotion } from '@/lib/reduce-motion';
 import { colors, fonts, space, text } from '@/theme/tokens';
 import { Icon } from './icons';
 
@@ -135,21 +136,6 @@ export function ShopStack({
 const initialOf = (shop: string) => (shop.trim()[0] ?? '?').toUpperCase();
 
 /** Whether the person asked their phone for less motion. */
-function useReduceMotion() {
-  const [reduce, setReduce] = useState(false);
-  useEffect(() => {
-    let live = true;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then((v) => live && setReduce(v))
-      .catch(() => undefined);
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce);
-    return () => {
-      live = false;
-      sub.remove();
-    };
-  }, []);
-  return reduce;
-}
 
 const styles = StyleSheet.create({
   dim: { backgroundColor: 'rgba(246, 246, 244, 0.6)' },

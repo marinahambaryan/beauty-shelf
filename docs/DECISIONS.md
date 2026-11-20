@@ -356,3 +356,8 @@ On Add it yourself the seven category chips wrapped onto two rows. Chosen on the
 The form was a long list of labels over boxes. Fields are now grouped under short titles (17 pt semibold): **Details** (Brand, Product name, Shade or size), **Category**, **Where you found it** (the link), **Add to**, **Note**. Inside a group, text fields carry their name as the placeholder instead of a label above the box ("Brand", "Shade or size (optional)", "Opened on (YYYY-MM-DD)"); screen readers still hear the name (`hideLabel`). Choice groups that aren't text fields (Opened?, Expiry, Used it up, Buy again, Your rating) keep their small labels. Hints and errors still appear under the field.
 
 Trade-off: once something is typed, the placeholder is gone, so the group titles and the order of the fields have to say what each box is.
+
+## D53 · Floating labels on every text field
+*21 Nov 2026*
+
+D52's placeholders vanished once you typed, so a filled box no longer said what it was. Mocked on the canvas (AddHave, AddUsedUp, AddWant) and chosen: the field's name sits inside the empty box like a placeholder, then moves up onto the top border (12 pt, on a white notch) while the field is focused or filled; it turns ink while focused and red on an error. A field's real `placeholder` is now only a format hint ("YYYY-MM-DD", "https://") and shows once the label has moved up. This is the standard `TextField`, so every form in the app works this way; `hideLabel` stays for fields that need no visible name (the Add from a link box). The move takes 160 ms and jumps when Reduce Motion is on. Fields get 8 pt above them so a raised label never touches what's above; groups on Add it yourself space their fields 12 pt apart.

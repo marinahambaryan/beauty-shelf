@@ -1,6 +1,8 @@
-import { useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useState, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator,
+  Animated,
+  Easing,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,6 +19,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useOnline } from '@/lib/connectivity';
+import { useReduceMotion } from '@/lib/reduce-motion';
 import { colors, fonts, radius, space, tabBarClearance, text, touchTarget, type } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
 
@@ -313,7 +316,11 @@ const buttonVariants: Record<ButtonVariant, { bg: string; fg: string; border: st
   danger: { bg: colors.danger, fg: colors.ground, border: colors.danger },
 };
 
-/** An outlined field with its label above, like the design's search bar. */
+/**
+ * An outlined field whose label sits inside it like a placeholder, then floats up onto
+ * the border while the field is focused or filled (D53). The real `placeholder` (a format
+ * hint such as "YYYY-MM-DD") only shows once the label has moved out of the way.
+ */
 export function TextField({
   label,
   error,
@@ -322,6 +329,7 @@ export function TextField({
   trailing,
   leading,
   hideLabel = false,
+  placeholder,
   onFocus,
   onBlur,
   ...rest
@@ -331,17 +339,47 @@ export function TextField({
   hint?: string;
   trailing?: ReactNode;
   leading?: ReactNode;
-  /** The label is still read by screen readers. */
+  /** No visible label; use `placeholder` instead. The label is still read by screen readers. */
   hideLabel?: boolean;
 }) {
   const [focused, setFocused] = useState(false);
+  const filled = `${rest.value ?? rest.defaultValue ?? ''}`.length > 0;
+  const up = focused || filled;
+  const reduceMotion = useReduceMotion();
+  const [lift] = useState(() => new Animated.Value(up ? 1 : 0));
+
+  useEffect(() => {
+    Animated.timing(lift, {
+      toValue: up ? 1 : 0,
+      duration: reduceMotion ? 0 : 160,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: false,
+    }).start();
+  }, [up, lift, reduceMotion]);
+
+  const inside = space.lg + (leading ? LEADING : 0);
+  const floating = hideLabel ? null : (
+    <Animated.Text
+      accessible={false}
+      pointerEvents="none"
+      numberOfLines={1}
+      style={[
+        styles.floatLabel,
+        {
+          top: lift.interpolate({ inputRange: [0, 1], outputRange: [LABEL_INSIDE, LABEL_ON_BORDER] }),
+          left: lift.interpolate({ inputRange: [0, 1], outputRange: [inside, space.md] }),
+          fontSize: lift.interpolate({ inputRange: [0, 1], outputRange: [16, 12] }),
+          paddingHorizontal: lift.interpolate({ inputRange: [0, 1], outputRange: [0, space.xs] }),
+          color: error ? colors.danger : focused ? colors.ink : colors.inkMuted,
+        },
+      ]}
+    >
+      {label}
+    </Animated.Text>
+  );
+
   return (
-    <View style={styles.field}>
-      {hideLabel ? null : (
-        <AppText variant="label" accessible={false}>
-          {label}
-        </AppText>
-      )}
+    <View style={[styles.field, !hideLabel && styles.fieldFloating]}>
       <View
         style={[
           styles.inputBox,
@@ -354,6 +392,7 @@ export function TextField({
         <TextInput
           accessibilityLabel={label}
           accessibilityHint={error ?? hint}
+          placeholder={hideLabel || up ? placeholder : undefined}
           placeholderTextColor={colors.inkMuted}
           selectionColor={colors.ink}
           onFocus={(e) => {
@@ -368,6 +407,7 @@ export function TextField({
           {...rest}
         />
         {trailing}
+        {floating}
       </View>
       {error ? (
         <AppText variant="bodySoft" style={styles.danger} accessibilityLiveRegion="polite" selectable>
@@ -379,6 +419,12 @@ export function TextField({
     </View>
   );
 }
+
+/** Where the floating label sits: centred in the empty field, or across the top border. */
+const LABEL_INSIDE = 14;
+const LABEL_ON_BORDER = -9;
+/** Room taken by a leading icon (16pt icon + the row gap). */
+const LEADING = 16 + space.md;
 
 /** The search bar: magnifier, input, a clear button while there is text, and an optional action. */
 export function SearchField({
@@ -675,6 +721,14 @@ const styles = StyleSheet.create({
   buttonPlain: { minHeight: touchTarget },
   buttonLabel: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 20 },
   field: { gap: space.sm },
+  fieldFloating: { paddingTop: space.sm },
+  floatLabel: {
+    position: 'absolute',
+    maxWidth: '85%',
+    fontFamily: fonts.regular,
+    lineHeight: 18,
+    backgroundColor: colors.ground,
+  },
   inputBox: {
     minHeight: 52,
     flexDirection: 'row',

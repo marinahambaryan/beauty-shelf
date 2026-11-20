@@ -185,7 +185,7 @@ export default function AddManuallyScreen() {
         </View>
       ) : null}
 
-      {/* Grouped fields with a title; labels sit inside the fields as placeholders (D52). */}
+      {/* Grouped fields with a title; labels sit inside the fields and float up when filled (D52, D53). */}
       <Group title="Details">
       <Controller
         control={control}
@@ -193,8 +193,6 @@ export default function AddManuallyScreen() {
         render={({ field, fieldState }) => (
           <TextField
             label="Brand"
-            hideLabel
-            placeholder="Brand"
             hint={missing.has('brand') && !field.value ? 'We couldn’t read the brand.' : undefined}
             value={field.value}
             onChangeText={field.onChange}
@@ -212,8 +210,6 @@ export default function AddManuallyScreen() {
         render={({ field, fieldState }) => (
           <TextField
             label="Product name"
-            hideLabel
-            placeholder="Product name"
             hint={missing.has('name') && !field.value ? 'We couldn’t read the name.' : undefined}
             value={field.value}
             onChangeText={field.onChange}
@@ -231,8 +227,6 @@ export default function AddManuallyScreen() {
         render={({ field, fieldState }) => (
           <TextField
             label="Shade or size (optional)"
-            hideLabel
-            placeholder="Shade or size (optional)"
             value={field.value}
             onChangeText={field.onChange}
             onBlur={field.onBlur}
@@ -283,8 +277,6 @@ export default function AddManuallyScreen() {
         <Group title="Where you found it">
           <TextField
             label="Link (optional)"
-            hideLabel
-            placeholder="Paste a link (optional)"
             hint="It shows under Where to buy."
             leading={<Icon name="link" size={16} color={colors.inkMuted} />}
             value={link}
@@ -339,8 +331,7 @@ export default function AddManuallyScreen() {
           {extras.opened === 'date' ? (
             <TextField
               label="Opened on"
-              hideLabel
-              placeholder="Opened on (YYYY-MM-DD)"
+              placeholder="YYYY-MM-DD"
               value={extras.openedOn}
               onChangeText={(v) => put({ openedOn: v })}
               error={extraErrors.openedOn}
@@ -415,8 +406,7 @@ export default function AddManuallyScreen() {
           {extras.usedUp === 'date' ? (
             <TextField
               label="Used up on"
-              hideLabel
-              placeholder="Used up on (YYYY-MM-DD)"
+              placeholder="YYYY-MM-DD"
               value={extras.finishedOn}
               onChangeText={(v) => put({ finishedOn: v })}
               error={extraErrors.finishedOn}
@@ -450,8 +440,7 @@ export default function AddManuallyScreen() {
           <Group title="Note">
             <TextField
               label="Note (optional)"
-              hideLabel
-              placeholder="Where you got it, what you think so far (optional)"
+              placeholder="Where you got it, what you think so far"
               value={field.value}
               onChangeText={field.onChange}
               onBlur={field.onBlur}
@@ -483,7 +472,7 @@ export default function AddManuallyScreen() {
   );
 }
 
-/** A titled group of fields; the fields inside use placeholders instead of labels (D52). */
+/** A titled group of fields; the fields inside use floating labels (D52, D53). */
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View style={styles.group}>
@@ -510,7 +499,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 
 const styles = StyleSheet.create({
   field: { gap: space.sm },
-  group: { gap: space.sm },
+  group: { gap: space.md },
   groupTitle: { ...text.section, color: colors.ink },
   // Lets the chips scroll to the screen's edge.
   bleed: { marginRight: -space.xl },
