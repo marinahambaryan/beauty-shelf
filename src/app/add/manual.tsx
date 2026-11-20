@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 
@@ -8,7 +8,7 @@ import { Icon } from '@/components/icons';
 
 import { PhotoField } from '@/components/photo-field';
 import { Bottle } from '@/components/shelf';
-import { AppText, Button, Chips, Notice, Screen, Section, TextField, TopBar } from '@/components/ui';
+import { AppText, Button, Chips, Notice, Screen, Segmented, TextField, TopBar } from '@/components/ui';
 import { useAddManually } from '@/data/mutations';
 import { CATEGORIES, categoryLabel, OWNERSHIP_STATUSES, ownershipLabel, type ProductCategory } from '@/domain/library';
 import { personalProductSchema, type PersonalProductForm, type PersonalProductInput } from '@/domain/validation';
@@ -16,7 +16,7 @@ import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
 import { suggestFromLink } from '@/data/submissions';
 import { requireSupabase } from '@/lib/supabase';
-import { colors, space, stone, text } from '@/theme/tokens';
+import { colors, radius, space, stone, text, touchTarget } from '@/theme/tokens';
 
 type Params = {
   name?: string;
@@ -111,7 +111,7 @@ export default function AddManuallyScreen() {
             </Pressable>
           ) : null}
           {missing.size ? (
-            <Notice>{'This shop only shared part of the details. Fill in the rest.'}</Notice>
+            <Notice tone="info">{'This shop only shared part of the details. Fill in the rest.'}</Notice>
           ) : (
             <AppText variant="bodySoft">Check the details, then add it. Only you can see it.</AppText>
           )}
@@ -186,14 +186,14 @@ export default function AddManuallyScreen() {
           control={control}
           name="variantLabel"
           render={({ field }) => (
-            <Section label={`On the page · ${variants.length}`}>
+            <Field label={`On the page · ${variants.length}`}>
               <Chips
                 options={variants.map((v) => ({ value: v, label: v }))}
                 value={variants.includes(field.value ?? '') ? field.value : null}
                 onChange={field.onChange}
                 accessibilityLabel="Shades or sizes on the page"
               />
-            </Section>
+            </Field>
           )}
         />
       ) : null}
@@ -202,14 +202,14 @@ export default function AddManuallyScreen() {
         control={control}
         name="category"
         render={({ field }) => (
-          <Section label="Category">
+          <Field label="Category">
             <Chips
               options={CATEGORIES.map((c) => ({ value: c, label: categoryLabel[c] }))}
               value={field.value}
               onChange={field.onChange}
               accessibilityLabel="Category"
             />
-          </Section>
+          </Field>
         )}
       />
 
@@ -217,14 +217,15 @@ export default function AddManuallyScreen() {
         control={control}
         name="status"
         render={({ field }) => (
-          <Section label="Add to">
-            <Chips
+          // The same Used up · Have · Want switch as the product page (design system).
+          <Field label="Add to">
+            <Segmented
               options={OWNERSHIP_STATUSES.map((s) => ({ value: s, label: ownershipLabel[s] }))}
               value={field.value}
               onChange={field.onChange}
               accessibilityLabel="Add to"
             />
-          </Section>
+          </Field>
         )}
       />
 
@@ -254,7 +255,7 @@ export default function AddManuallyScreen() {
           style={({ pressed }) => [styles.suggest, pressed && styles.pressed]}
         >
           <View style={[styles.check, suggest && styles.checkOn]}>{suggest ? <Icon name="check" size={14} color={colors.ground} strokeWidth={3} /> : null}</View>
-          <View style={styles.flex}>
+          <View style={[styles.flex, styles.lines]}>
             <Text style={styles.soonTitle}>Suggest it for the catalogue</Text>
             <Text style={styles.small}>So others can find it and rate it. We send the brand, name, size and the link — never your notes.</Text>
           </View>
@@ -265,15 +266,37 @@ export default function AddManuallyScreen() {
   );
 }
 
+/** A labelled choice, labelled like a text field so the form reads as one list. */
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <View style={styles.field}>
+      <AppText variant="label">{label}</AppText>
+      {children}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  field: { gap: space.sm },
   flex: { flex: 1 },
-  soon: { gap: 2, marginTop: -space.sm },
+  lines: { gap: space.xs },
+  // Hugs the photo above it: closer than the screen's section gap.
+  soon: { gap: space.xs, marginTop: -space.sm },
   soonTitle: { ...text.strong, color: colors.ink },
-  suggest: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start', padding: 14, borderRadius: 16, borderWidth: 1, borderColor: colors.border },
-  check: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, borderColor: stone[500], alignItems: 'center', justifyContent: 'center' },
+  suggest: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start', padding: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border },
+  check: { width: 24, height: 24, borderRadius: radius.sm, borderWidth: 1.5, borderColor: stone[500], alignItems: 'center', justifyContent: 'center' },
   checkOn: { backgroundColor: colors.ink, borderColor: colors.ink },
-  source: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: space.md, borderRadius: 16, backgroundColor: colors.wash },
+  source: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: touchTarget,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.full,
+    backgroundColor: colors.wash,
+  },
   sourceLabel: { ...text.caption, color: colors.ink },
-  small: { ...text.caption, color: colors.inkSoft, marginTop: -space.sm },
-  pressed: { opacity: 0.5 },
+  small: { ...text.caption, color: colors.inkSoft },
+  pressed: { opacity: 0.55 },
 });
