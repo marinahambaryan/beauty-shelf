@@ -262,6 +262,7 @@ export default function AddManuallyScreen() {
           label="Link (optional)"
           hint="Where you found it. It opens from the product page."
           placeholder="Paste a link"
+          leading={<Icon name="link" size={16} color={colors.inkMuted} />}
           value={link}
           onChangeText={setLink}
           error={extraErrors.link}
@@ -292,9 +293,13 @@ export default function AddManuallyScreen() {
               accessibilityLabel="Add to"
             />
 
+          </Field>
+        )}
+      />
+
       {status === 'owned' ? (
         <>
-          <Field label="Opened?" hint="So we can remind you before it’s past its best.">
+          <Field label="Opened?" hint="We’ll remind you before it’s past its best.">
             <Chips
               options={[
                 { value: 'no', label: 'Not yet' },
@@ -319,7 +324,7 @@ export default function AddManuallyScreen() {
             />
           ) : null}
           {extras.opened !== 'no' ? (
-            <Field label="Lasts after opening" hint="The open-jar symbol on the pack says how many months.">
+            <Field label="Lasts after opening" hint="The open-jar symbol on the pack says how long.">
               <Chips
                 options={LASTS_MONTHS.map((m) => ({ value: String(m), label: `${m} months` }))}
                 value={extras.lastsMonths ? String(extras.lastsMonths) : null}
@@ -335,7 +340,7 @@ export default function AddManuallyScreen() {
             <View style={[styles.flex, styles.lines]}>
               <Text style={styles.soonTitle}>Put it on my routine shelf</Text>
               <Text style={styles.small}>
-                {shelfFull ? `Your shelf holds ${SHELF_CAPACITY}. Replace one from Home to add this.` : `Next to what you use now · ${onShelf} of ${SHELF_CAPACITY}`}
+                {shelfFull ? `Your shelf holds ${SHELF_CAPACITY}. Replace one from Home to add this.` : `It stands next to what you use now · ${onShelf} of ${SHELF_CAPACITY}`}
               </Text>
             </View>
             {/* The same switch as "Where is it?" (D42). */}
@@ -393,9 +398,8 @@ export default function AddManuallyScreen() {
           </Field>
         </>
       ) : null}
-          </Field>
-        )}
-      />
+
+      {status === 'wishlist' ? <AppText variant="bodySoft">It goes in Want, with everything you’d like to try.</AppText> : null}
 
       <Controller
         control={control}
