@@ -1,5 +1,6 @@
 import type { Database } from '@/data/database.types';
-import { archiveReasonLabel, isArchiveReason, ownershipLabel, type OwnershipStatus } from '@/domain/library';
+import { shortName } from '@/domain/attention';
+import { archiveReasonLabel, isArchiveReason, ownershipLabel, type OwnershipStatus, type ProductCategory } from '@/domain/library';
 
 export type ProductEventType = Database['public']['Enums']['product_event_type'];
 
@@ -53,6 +54,38 @@ export function eventParts(e: Pick<ProductEvent, 'type' | 'from' | 'to' | 'reaso
   }
 }
 
+/**
+ * What happened, in a few words, for the small grey line above the product's short name in
+ * the Diary (D48): "Opened", "Added to Have", "Lent to Ana", "Archived · expired".
+ */
+export function eventVerb(e: Pick<ProductEvent, 'type' | 'from' | 'to' | 'reason' | 'lentTo'>): string {
+  switch (e.type) {
+    case 'added':
+      return `Added to ${place(e.to)}`;
+    case 'finished':
+      return 'Used up';
+    case 'repurchased':
+      return 'Bought again';
+    case 'purchased':
+      return 'Bought';
+    case 'opened':
+      return 'Opened';
+    case 'status_changed':
+      return `Now in ${place(e.to)}`;
+    case 'archived':
+      if (e.reason === 'lent') return e.lentTo ? `Lent to ${e.lentTo}` : 'Lent';
+      return isArchiveReason(e.reason) ? `Archived · ${archiveReasonLabel[e.reason].toLowerCase()}` : 'Archived';
+    case 'restored':
+      return 'Brought back';
+    case 'catalogued':
+      return 'In the catalogue';
+    case 'listed':
+      return 'On your list';
+    case 'unlisted':
+      return 'Off your list';
+  }
+}
+
 /** One line of recent activity, in the app's words: "Moved Rose Balm from Want to Have". */
 export function describeEvent(e: Pick<ProductEvent, 'type' | 'from' | 'to' | 'reason' | 'lentTo'>, name: string): string {
   const p = eventParts(e, name);
@@ -81,8 +114,25 @@ export type DiaryEntry = EventParts & {
   time: string;
   /** The whole line with its day, for screen readers. */
   label: string;
+  /** "Opened", "Added to Have" (eventVerb). */
+  verb: string;
+  /** The product's short name, for one line (shortName). */
+  short: string;
+  imageUrl: string | null;
+  category: ProductCategory;
+  /** The local day it happened on, "2026-11-12", to fold same-day rows. */
+  day: string;
 };
-export type DiaryGroup = { key: 'today' | 'yesterday' | 'week' | 'earlier'; title: string; entries: DiaryEntry[] };
+/**
+ * A Diary row: one event, or the same thing done to several products on the same day,
+ * folded into one ("Added to Have · 3 products") that opens to show them (D48).
+ */
+export type DiaryRow =
+  | { kind: 'one'; entry: DiaryEntry }
+  | { kind: 'many'; id: string; verb: string; type: ProductEventType; time: string; label: string; entries: DiaryEntry[] };
+export type DiaryGroup = { key: 'today' | 'yesterday' | 'week' | 'earlier'; title: string; entries: DiaryEntry[]; rows: DiaryRow[] };
+/** What the Diary needs to know about a product: its name, and its picture when it has one. */
+export type DiaryProduct = { name: string; imageUrl?: string | null; category?: ProductCategory };
 
 const GROUP_TITLES: Record<DiaryGroup['key'], string> = {
   today: 'Today',
@@ -97,20 +147,25 @@ const GROUP_TITLES: Record<DiaryGroup['key'], string> = {
  */
 export function diaryGroups(
   events: readonly ProductEvent[],
-  names: ReadonlyMap<string, string>,
+  products: ReadonlyMap<string, string | DiaryProduct>,
   now: Date = new Date(),
 ): DiaryGroup[] {
   const groups = new Map<DiaryGroup['key'], DiaryEntry[]>();
   const sorted = [...events].sort((a, b) => b.at.localeCompare(a.at));
   for (const e of sorted) {
-    const name = names.get(e.libraryItemId);
-    if (!name) continue;
+    const found = products.get(e.libraryItemId);
+    if (!found) continue;
+    const product: DiaryProduct = typeof found === 'string' ? { name: found } : found;
+    const name = product.name;
     const then = new Date(e.at);
     const days = Math.round((startOfDay(now) - startOfDay(then)) / DAY);
     const key: DiaryGroup['key'] = days <= 0 ? 'today' : days === 1 ? 'yesterday' : days < 7 ? 'week' : 'earlier';
+    // Times only for today; yesterday's header already says the day (D48).
     const time =
-      key === 'today' || key === 'yesterday'
+      key === 'today'
         ? `${then.getHours()}:${String(then.getMinutes()).padStart(2, '0')}`
+        : key === 'yesterday'
+          ? ''
         : key === 'week'
           ? then.toLocaleDateString('en-GB', { weekday: 'short' })
           : whenLabel(e.at, now);
@@ -122,12 +177,46 @@ export function diaryGroups(
       libraryItemId: e.libraryItemId,
       type: e.type,
       time,
-      label: `${line}, ${key === 'today' || key === 'yesterday' ? `${GROUP_TITLES[key].toLowerCase()} at ${time}` : key === 'week' ? whenLabel(e.at, now) : time}`,
+      label: `${line}, ${key === 'today' ? `today at ${time}` : key === 'yesterday' ? 'yesterday' : key === 'week' ? whenLabel(e.at, now) : time}`,
+      verb: eventVerb(e),
+      short: shortName(name),
+      imageUrl: product.imageUrl ?? null,
+      category: product.category ?? 'other',
+      day: `${then.getFullYear()}-${String(then.getMonth() + 1).padStart(2, '0')}-${String(then.getDate()).padStart(2, '0')}`,
     };
     groups.set(key, [...(groups.get(key) ?? []), entry]);
   }
   return (['today', 'yesterday', 'week', 'earlier'] as const).flatMap((key) => {
     const entries = groups.get(key);
-    return entries ? [{ key, title: GROUP_TITLES[key], entries }] : [];
+    return entries ? [{ key, title: GROUP_TITLES[key], entries, rows: foldRows(entries) }] : [];
   });
+}
+
+/** Folds events next to each other that did the same thing on the same day into one row. */
+export function foldRows(entries: readonly DiaryEntry[]): DiaryRow[] {
+  const rows: DiaryRow[] = [];
+  let run: DiaryEntry[] = [];
+  const flush = () => {
+    const first = run[0];
+    if (!first) return;
+    if (run.length === 1) rows.push({ kind: 'one', entry: first });
+    else
+      rows.push({
+        kind: 'many',
+        id: `${first.day}:${first.verb}:${first.id}`,
+        verb: first.verb,
+        type: first.type,
+        time: first.time,
+        label: `${first.verb}, ${run.length} products: ${run.map((e) => e.short).join(', ')}${first.time ? `, ${first.time}` : ''}`,
+        entries: run,
+      });
+    run = [];
+  };
+  for (const e of entries) {
+    const last = run[run.length - 1];
+    if (last && (last.day !== e.day || last.verb !== e.verb)) flush();
+    run.push(e);
+  }
+  flush();
+  return rows;
 }

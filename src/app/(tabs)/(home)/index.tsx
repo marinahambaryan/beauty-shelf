@@ -93,7 +93,10 @@ export default function HomeScreen() {
     return { arranged: list.length > 0, products: list };
   }, [data, shelf.shelf, moved]);
 
-  const diary = useMemo(() => diaryGroups(events.data ?? [], new Map(data.map((e) => [e.id, e.name]))), [events.data, data]);
+  const diary = useMemo(
+    () => diaryGroups(events.data ?? [], new Map(data.map((e) => [e.id, { name: e.name, imageUrl: e.imageUrl, category: e.category }]))),
+    [events.data, data],
+  );
 
   // Notes on the glass are written in the shelf editor; everything else happens here (D41).
   const editNotes = () =>

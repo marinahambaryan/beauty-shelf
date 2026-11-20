@@ -1,4 +1,4 @@
-import { describeEvent, diaryGroups, eventParts, type ProductEvent, whenLabel } from '@/domain/events';
+import { describeEvent, diaryGroups, eventParts, eventVerb, type DiaryProduct, type ProductEvent, whenLabel } from '@/domain/events';
 
 describe('describeEvent', () => {
   test('speaks in Want / Have / Used up', () => {
@@ -66,7 +66,8 @@ describe('diaryGroups', () => {
       ['5', '9:40'],
       ['2', '9:05'],
     ]);
-    expect(groups[1]?.entries[0]?.time).toBe('21:02');
+    expect(groups[1]?.entries[0]?.time).toBe('');
+    expect(groups[1]?.entries[0]?.label).toBe('Opened Rose Balm, yesterday');
     expect(groups[2]?.entries[0]?.time).toBe('Mon');
     expect(groups[3]?.entries[0]).toMatchObject({ before: 'Added ', product: 'Serum C', after: ' to Have', time: '1 Nov' });
     expect(groups[0]?.entries[0]?.label).toBe('Opened Serum C, today at 9:40');
@@ -104,5 +105,61 @@ describe('archiveLine', () => {
 describe('catalogued line (D38)', () => {
   it('reads naturally', () => {
     expect(describeEvent({ type: 'catalogued', from: null, to: 'owned' }, 'Dew Drops Toner')).toBe('Dew Drops Toner joined the catalogue');
+  });
+});
+
+describe('eventVerb', () => {
+  const base = { from: null, to: null } as const;
+  it('says what happened in a few words', () => {
+    expect(eventVerb({ ...base, type: 'added', to: 'owned' })).toBe('Added to Have');
+    expect(eventVerb({ ...base, type: 'status_changed', from: 'wishlist', to: 'owned' })).toBe('Now in Have');
+    expect(eventVerb({ ...base, type: 'archived', reason: 'lent', lentTo: 'Ana' })).toBe('Lent to Ana');
+    expect(eventVerb({ ...base, type: 'archived', reason: 'expired' })).toBe('Archived · expired');
+    expect(eventVerb({ ...base, type: 'catalogued' })).toBe('In the catalogue');
+  });
+});
+
+describe('diary rows', () => {
+  const now = new Date(2026, 10, 12, 20, 0);
+  const ev = (id: string, item: string, at: Date, type: ProductEvent['type'] = 'added'): ProductEvent => ({
+    id,
+    libraryItemId: item,
+    type,
+    from: null,
+    to: type === 'added' ? 'owned' : null,
+    at: at.toISOString(),
+  });
+  const products = new Map<string, string | DiaryProduct>([
+    ['a', { name: 'Purito Mighty Bamboo Panthenol Cream (80 ml)', imageUrl: 'https://x/a.jpg', category: 'skincare' as const }],
+    ['b', { name: 'Relief Sun SPF 50+', category: 'skincare' as const }],
+    ['c', 'Lip Sleeping Mask'],
+  ]);
+
+  it('folds the same thing done on the same day into one row', () => {
+    const [today] = diaryGroups(
+      [
+        ev('1', 'a', new Date(2026, 10, 12, 9, 5)),
+        ev('2', 'b', new Date(2026, 10, 12, 9, 4)),
+        ev('3', 'c', new Date(2026, 10, 12, 9, 3)),
+        ev('4', 'a', new Date(2026, 10, 12, 9, 12), 'opened'),
+      ],
+      products,
+      now,
+    );
+    expect(today?.rows.map((r) => r.kind)).toEqual(['one', 'many']);
+    const many = today?.rows[1];
+    expect(many?.kind === 'many' && many.entries.map((e) => e.short)).toEqual(['Purito Mighty Bamboo Panthenol Cream', 'Relief Sun', 'Lip Sleeping Mask']);
+    expect(many?.kind === 'many' && many.label).toBe('Added to Have, 3 products: Purito Mighty Bamboo Panthenol Cream, Relief Sun, Lip Sleeping Mask, 9:05');
+    expect(today?.entries[1]).toMatchObject({ verb: 'Added to Have', imageUrl: 'https://x/a.jpg', category: 'skincare' });
+    expect(today?.entries[3]).toMatchObject({ imageUrl: null, category: 'other' });
+  });
+
+  it('keeps different days and different actions apart', () => {
+    const groups = diaryGroups(
+      [ev('1', 'a', new Date(2026, 10, 10, 9, 0)), ev('2', 'b', new Date(2026, 10, 9, 9, 0)), ev('3', 'c', new Date(2026, 10, 9, 8, 0), 'opened')],
+      products,
+      now,
+    );
+    expect(groups[0]?.rows.map((r) => r.kind)).toEqual(['one', 'one', 'one']);
   });
 });

@@ -306,3 +306,15 @@ The product page had grown to eight blocks: photo, title, a credit line, Yours w
 - **The stickers open "Where is it?"**, so the link next to the "Yours" heading goes, and so does the heading.
 
 Kept as they were: the one-line meta (shade · category · ★ rating), the shop stack on the photo, ⋯ → Archive, the expired band, the archived panel, Suggest for the catalogue, and the save bar.
+
+## D48 · Diary: pictures, a few words, and same-day actions folded
+*20 Nov 2026*
+
+With real catalogue names every Diary row was a two-line sentence ("Added **Purito Seoul Mighty Bamboo Panthenol Cream** to Have · 9:05"). Chosen on the canvas (Diary3Grouped):
+
+- Each row is the **product's picture** on a small white tile (its photo, else the drawn bottle) with **what happened as a black badge**, like the Needs you card (D46).
+- Next to it, **a few grey words** for what happened (`eventVerb`: "Opened", "Added to Have", "Now in Have", "Lent to Ana", "Archived · expired") over the **short name** in bold on one line (`shortName`, D46).
+- **The same thing done to several products on the same day folds into one row**: overlapping pictures, "Added to Have · 3 products"; tap it to open the products underneath, each opening its page (`foldRows`).
+- **Times only under Today.** Yesterday's header already says the day; This week keeps the weekday and Earlier the date, since their headers don't.
+
+Screen readers still hear the full sentence with the full name.
