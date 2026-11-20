@@ -226,7 +226,7 @@ export function ExpiryRow({
   label: string;
   value: string;
   sub?: string;
-  /** Months to show as a small open-jar symbol beside the value. */
+  /** Months to show as a small open-jar symbol beside the value; null shows an empty jar instead of the value. */
   jar?: number | null;
   open: boolean;
   onPress: () => void;
@@ -245,8 +245,9 @@ export function ExpiryRow({
         <Text style={styles.rowLabel}>{label}</Text>
         <View style={styles.rowRight}>
           <View style={styles.rowValue}>
-            {jar ? <JarMark months={jar} size={24} /> : null}
-            <Text style={[styles.rowValueText, value === 'Add' && styles.soft]}>{value}</Text>
+            {jar !== undefined ? <JarMark months={jar} size={jar ? 24 : 28} color={jar ? colors.ink : stone[500]} /> : null}
+            {/* Not set yet: the empty jar says it; screen readers still hear "Add". */}
+            {jar === null ? null : <Text style={[styles.rowValueText, value === 'Add' && styles.soft]}>{value}</Text>}
           </View>
           {sub ? <Text style={styles.rowSub}>{sub}</Text> : null}
         </View>
