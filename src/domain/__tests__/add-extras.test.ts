@@ -19,7 +19,8 @@ describe('extrasPatch', () => {
 
   it('Used up: when, buy again and the rating; Have answers are dropped', () => {
     const x = { ...NO_EXTRAS, opened: 'today' as const, usedUp: 'week' as const, again: 'yes' as const, rating: 4 };
-    expect(extrasPatch('finished', x, now).patch).toEqual({ finished_at: '2026-11-13', repurchase_intent: 'yes', rating: 4 });
+    expect(extrasPatch('finished', x, now).patch).toEqual({ finished_at: '2026-11-13', repurchase_intent: 'yes', on_list: true, rating: 4 });
+    expect(extrasPatch('finished', { ...NO_EXTRAS, again: 'no' }, now).patch).toEqual({ repurchase_intent: 'no' });
     expect(extrasPatch('finished', NO_EXTRAS, now).patch).toEqual({});
     expect(extrasPatch('finished', { ...NO_EXTRAS, usedUp: 'date', finishedOn: '2026-12-01' }, now).errors.finishedOn).toBe('That date hasn’t happened yet.');
   });

@@ -271,7 +271,11 @@ function Editor({
           <Stickers entry={entry} onPress={() => setPlacesOpen(true)} />
           {/* Your own photo needs no credit; a catalogue photo does (D43), now as an ⓘ on the photo. */}
           <CreditBadge credit={entry.photoPath || entry.imagePath ? null : entry.imageCredit} sourceUrl={entry.catalogSourceUrl} />
-          {entry.productId ? <ShopStack productId={entry.productId} productName={entry.name} top={insets.top + 60} /> : null}
+          {entry.productId ? (
+            <ShopStack productId={entry.productId} productName={entry.name} top={insets.top + 60} />
+          ) : entry.sourceUrl ? (
+            <ShopStack productId={null} own={entry.sourceUrl} productName={entry.name} top={insets.top + 60} />
+          ) : null}
         </View>
 
         <View style={styles.titleBlock}>

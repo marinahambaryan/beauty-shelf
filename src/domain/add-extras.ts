@@ -61,6 +61,8 @@ export function extrasPatch(
       else if (parsed.data) patch.finished_at = parsed.data;
     }
     if (x.again) patch.repurchase_intent = x.again;
+    // Yes or Maybe puts it on your list, as Buy it again does (D42).
+    if (x.again === 'yes' || x.again === 'unsure') patch.on_list = true;
     if (x.rating) patch.rating = x.rating;
   }
   return { patch, errors };

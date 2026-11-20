@@ -19,7 +19,6 @@ import {
   categoryLabel,
   dateLabel,
   expiresOn,
-  LASTS_MONTHS,
   OWNERSHIP_STATUSES,
   ownershipLabel,
   REPURCHASE_INTENTS,
@@ -74,7 +73,8 @@ export default function AddManuallyScreen() {
   const [suggest, setSuggest] = useState(fromLink);
   const [saving, setSaving] = useState(false);
   // The "Yours" answers and the link live outside the form's schema: they're optional extras (D49).
-  const [extras, setExtras] = useState<AddExtras>(NO_EXTRAS);
+  // As on the wireframe: opened today, lasting 12 months, until you say otherwise.
+  const [extras, setExtras] = useState<AddExtras>({ ...NO_EXTRAS, opened: 'today', lastsMonths: 12 });
   const [extraErrors, setExtraErrors] = useState<{ openedOn?: string; finishedOn?: string; link?: string }>({});
   const [link, setLink] = useState('');
   const routine = useShelf().shelf;
@@ -137,7 +137,7 @@ export default function AddManuallyScreen() {
 
   return (
     <Screen bottomInset>
-      <TopBar onBack={() => goBack('/search')} title={fromLink ? 'New product' : 'Add it yourself'} />
+      <TopBar onBack={() => goBack('/search')} title={fromLink ? 'New product' : 'Add it yourself'} titleAlign="left" />
       {fromLink ? (
         <>
           {params.source ? (
@@ -168,6 +168,7 @@ export default function AddManuallyScreen() {
         uri={photo}
         onChange={setPhoto}
         busy={add.isPending && Boolean(photo)}
+        framed
         placeholder={<Bottle uri={null} category={category} name={name || 'Product'} scale={1.6} />}
       />
       {fromLink && !photo ? (
@@ -258,9 +259,10 @@ export default function AddManuallyScreen() {
       />
 
       {fromLink ? null : (
-        <TextField
+        <Field label="Link (optional)" hint="Where you found it. It shows under Where to buy.">
+          <TextField
           label="Link (optional)"
-          hint="Where you found it. It opens from the product page."
+          hideLabel
           placeholder="Paste a link"
           leading={<Icon name="link" size={16} color={colors.inkMuted} />}
           value={link}
@@ -270,7 +272,8 @@ export default function AddManuallyScreen() {
           autoCapitalize="none"
           autoCorrect={false}
           maxLength={2000}
-        />
+          />
+        </Field>
       )}
 
       <View style={styles.yours}>
@@ -326,12 +329,11 @@ export default function AddManuallyScreen() {
           {extras.opened !== 'no' ? (
             <Field label="Lasts after opening" hint="The open-jar symbol on the pack says how long.">
               <Chips
-                options={LASTS_MONTHS.map((m) => ({ value: String(m), label: `${m} months` }))}
+                options={[6, 12, 24].map((m) => ({ value: String(m), label: `${m} months` }))}
                 value={extras.lastsMonths ? String(extras.lastsMonths) : null}
                 onChange={(m) => put({ lastsMonths: Number(m) })}
                 onClear={() => put({ lastsMonths: null })}
                 accessibilityLabel="Lasts after opening"
-                scroll
               />
               {bestBefore ? <AppText variant="bodySoft">{`Best before ${dateLabel(bestBefore)}`}</AppText> : null}
             </Field>
@@ -384,22 +386,22 @@ export default function AddManuallyScreen() {
               trailing={<TextAction label="Today" onPress={() => put({ finishedOn: todayISO() })} />}
             />
           ) : null}
-          <Field label="Would you buy it again?">
+          <Field label="Would you buy it again?" hint="Yes or Maybe puts it on your list.">
             <Chips
-              options={REPURCHASE_INTENTS.map((r) => ({ value: r, label: repurchaseLabel[r] }))}
+              options={REPURCHASE_INTENTS.map((r) => ({ value: r, label: r === 'unsure' ? 'Maybe' : repurchaseLabel[r] }))}
               value={extras.again}
               onChange={(r) => put({ again: r })}
               onClear={() => put({ again: null })}
               accessibilityLabel="Would you buy it again?"
             />
           </Field>
-          <Field label="Your rating" hint="Only you see it.">
+          <Field label="Your rating" hint="Only you see it">
             <RatingInput value={extras.rating} onChange={(r) => put({ rating: r })} />
           </Field>
         </>
       ) : null}
 
-      {status === 'wishlist' ? <AppText variant="bodySoft">It goes in Want, with everything you’d like to try.</AppText> : null}
+      {status === 'wishlist' ? <AppText variant="bodySoft">It goes on your list. When you buy it, switch it to Have on its page.</AppText> : null}
 
       <Controller
         control={control}

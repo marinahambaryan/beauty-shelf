@@ -120,18 +120,21 @@ export function TopBar({
   icon = 'back',
   title,
   right,
+  titleAlign = 'center',
 }: {
   onBack: () => void;
   backLabel?: string;
   icon?: 'back' | 'close';
   title?: string;
   right?: ReactNode;
+  /** 'left' puts the title next to the back button, as on Add it yourself. */
+  titleAlign?: 'center' | 'left';
 }) {
   return (
     <View style={styles.topBar}>
       <IconButton icon={icon} onPress={onBack} accessibilityLabel={backLabel} tone="plain" />
       {title ? (
-        <AppText variant="section" style={styles.topBarTitle} accessibilityRole="header" numberOfLines={1}>
+        <AppText variant="section" style={[styles.topBarTitle, titleAlign === 'left' && styles.topBarTitleLeft]} accessibilityRole="header" numberOfLines={1}>
           {title}
         </AppText>
       ) : (
@@ -689,6 +692,7 @@ const styles = StyleSheet.create({
   clear: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginHorizontal: -space.md, marginBottom: -space.sm },
   topBarTitle: { flex: 1, textAlign: 'center' },
+  topBarTitleLeft: { textAlign: 'left' },
   topBarRight: { minWidth: 44, alignItems: 'flex-end' },
   textAction: { minHeight: touchTarget, justifyContent: 'center' },
   textActionLabel: { ...text.strong, color: colors.ink },

@@ -20,8 +20,20 @@ const VISIBLE = 3;
  * Nothing shows until the product has a shop link. Put it last inside the photo area, which
  * must clip (`overflow: 'hidden'`); `top` keeps it clear of the buttons above.
  */
-export function ShopStack({ productId, productName, top }: { productId: string; productName: string; top: number }) {
-  const links = useShopLinks(productId).data ?? [];
+export function ShopStack({
+  productId,
+  productName,
+  top,
+  own,
+}: {
+  productId: string | null;
+  productName: string;
+  top: number;
+  /** A product you added yourself: the one link you saved with it (D49). */
+  own?: string | null;
+}) {
+  const fetched = useShopLinks(own ? null : productId).data ?? [];
+  const links: ShopLink[] = own ? [ownLink(own)] : fetched;
   const [open, setOpen] = useState(false);
   const [progress] = useState(() => new Animated.Value(0));
   const reduceMotion = useReduceMotion();
@@ -180,3 +192,14 @@ const styles = StyleSheet.create({
   caption: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 1.2, color: colors.ink },
   pressed: { opacity: 0.6 },
 });
+
+/** The link saved with a product you added yourself, as a shop: "sephora.com". */
+function ownLink(url: string): ShopLink {
+  let host = url;
+  try {
+    host = new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    // Keep the address as typed.
+  }
+  return { id: 'own', shop: host, url, host };
+}

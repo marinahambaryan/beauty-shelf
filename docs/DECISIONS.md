@@ -331,3 +331,6 @@ Adding a product yourself used to stop at brand, name, category, status and a no
   - **Want**: nothing extra.
 
 The product is created first, as before; the answers are then applied to the new entry with its version, and the shelf is saved with the product at the end (`useAddManually`, `extrasPatch`). If one of those follow-ups fails, the product is still added and its page says "Some details didn't save — add them below." Only the answers for the chosen place count, so switching from Used up to Have drops the rating. No database change.
+
+*Updated 20 Nov: built to match the wireframe exactly.* The title sits left, next to Back (`TopBar titleAlign="left"`); your photo stands on a small white card (`PhotoField framed`); the link's hint sits under its label and the link now **shows under Where to buy** on the product page (`ShopStack own=`), as a single shop; Opened? starts on Today with 12 months picked; Lasts after opening offers 6, 12 or 24 months; Buy again reads Yes · Maybe · No, and **Yes or Maybe puts it on your list** (`on_list`, as Buy it again does, D42); Want says "It goes on your list. When you buy it, switch it to Have on its page." (the wireframe's "I bought it" button doesn't exist).
+

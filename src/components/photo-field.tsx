@@ -21,7 +21,10 @@ export function PhotoField({
   removable = true,
   height = 220,
   overlay,
+  framed = false,
 }: {
+  /** Shows the photo on a small white card, like a packshot on the tile. */
+  framed?: boolean;
   /** Height of the picture card. */
   height?: number;
   /** Drawn over the picture's corner, e.g. a back button on the product page. */
@@ -57,7 +60,11 @@ export function PhotoField({
     <View style={styles.wrap}>
       <View style={[styles.frame, { height }]}>
         <View style={StyleSheet.absoluteFill} accessible accessibilityLabel={uri ? 'Photo' : 'No photo yet'} />
-        {uri ? (
+        {uri && framed ? (
+          <View style={[styles.card, { height: height - 44 }]}>
+            <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="contain" transition={150} />
+          </View>
+        ) : uri ? (
           <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="contain" transition={150} />
         ) : (
           (placeholder ?? <AppText variant="small">No photo yet</AppText>)
@@ -105,5 +112,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.78)',
   },
   busyText: { color: colors.ink },
+  card: { aspectRatio: 0.7, borderRadius: radius.lg, backgroundColor: colors.ground, overflow: 'hidden' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.xl, paddingHorizontal: space.xs },
 });

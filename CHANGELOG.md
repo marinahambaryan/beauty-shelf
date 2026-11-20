@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Add it yourself, as on the wireframe**: title beside Back, your photo on a white card, the link shown under Where to buy on the product page, Opened? starting on Today with 12 months, Buy again Yes · Maybe · No (Yes or Maybe puts it on your list). (D49)
 - **Add it yourself, more of yours up front**: the form is now The product (with a new optional link) and Yours. For Have it asks when you opened it and how long it lasts, and can put it straight on your routine shelf; for Used up, when, whether you'd buy it again and your rating. (D49)
 - **Add it yourself, tidied to the design system**: Add to is the same Used up · Have · Want switch as the product page; Category and Add to are labelled like the text fields; "This shop only shared part of the details" is an info note, not an error; the From the shop pill is a full tap target; spacing and corners use the tokens.
 - **Shorter Diary**: each row is the product's picture with a small badge for what happened, a few words ("Opened", "Added to Have") and the product's short name on one line. The same thing done to several products on one day folds into one row, "Added to Have · 3 products", that opens to show them. Times show only for today. (D48)
