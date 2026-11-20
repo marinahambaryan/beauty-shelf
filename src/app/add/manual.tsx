@@ -6,6 +6,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 
 import { Icon } from '@/components/icons';
 
+import { LastsChoice } from '@/components/pao';
 import { PhotoField } from '@/components/photo-field';
 import { RatingInput } from '@/components/rating';
 import { Bottle } from '@/components/shelf';
@@ -327,13 +328,12 @@ export default function AddManuallyScreen() {
             />
           ) : null}
           {extras.opened !== 'no' ? (
-            <Field label="Lasts after opening" hint="The open-jar symbol on the pack says how long.">
-              <Chips
-                options={[6, 12, 24].map((m) => ({ value: String(m), label: `${m} months` }))}
-                value={extras.lastsMonths ? String(extras.lastsMonths) : null}
-                onChange={(m) => put({ lastsMonths: Number(m) })}
+            <Field label="Lasts after opening" hint="Pick the open-jar symbol that matches the pack.">
+              <LastsChoice
+                options={[6, 12, 24]}
+                value={extras.lastsMonths}
+                onChange={(m) => put({ lastsMonths: m })}
                 onClear={() => put({ lastsMonths: null })}
-                accessibilityLabel="Lasts after opening"
               />
               {bestBefore ? <AppText variant="bodySoft">{`Best before ${dateLabel(bestBefore)}`}</AppText> : null}
             </Field>

@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Open-jar symbols**: "Lasts after opening" is picked by the symbol from the pack (a jar with 6M, 12M, 24M on it) instead of "12 months", on Add it yourself and the product page.
 - **Add it yourself, as on the wireframe**: title beside Back, your photo on a white card, the link shown under Where to buy on the product page, Opened? starting on Today with 12 months, Buy again Yes · Maybe · No (Yes or Maybe puts it on your list). (D49)
 - **Add it yourself, more of yours up front**: the form is now The product (with a new optional link) and Yours. For Have it asks when you opened it and how long it lasts, and can put it straight on your routine shelf; for Used up, when, whether you'd buy it again and your rating. (D49)
 - **Add it yourself, tidied to the design system**: Add to is the same Used up · Have · Want switch as the product page; Category and Add to are labelled like the text fields; "This shop only shared part of the details" is an info note, not an error; the From the shop pill is a full tap target; spacing and corners use the tokens.

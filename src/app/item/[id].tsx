@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ArchivedPanel, ExpiredBand } from '@/components/archive-panel';
 import { Icon } from '@/components/icons';
+import { LastsChoice } from '@/components/pao';
 import { RatingInput } from '@/components/rating';
 import { FromEveryone, RatingLine, YourReview } from '@/components/reviews';
 import { CreditBadge } from '@/components/photo-credit';
@@ -444,15 +445,13 @@ function Editor({
                         trailing={form.openedOn !== todayISO() ? <TextAction label="Today" onPress={() => set('openedOn', todayISO())} /> : null}
                       />
                       <AppText variant="label">Lasts after opening</AppText>
-                      <Chips
-                        options={LASTS_MONTHS.map((m) => ({ value: String(m), label: `${m} months` }))}
-                        value={form.lastsMonths ? String(form.lastsMonths) : null}
-                        onChange={(m) => set('lastsMonths', Number(m))}
+                      <LastsChoice
+                        options={LASTS_MONTHS}
+                        value={form.lastsMonths}
+                        onChange={(m) => set('lastsMonths', m)}
                         onClear={() => set('lastsMonths', null)}
-                        accessibilityLabel="Lasts after opening"
-                        scroll
                       />
-                      <Text style={styles.cardSub}>The open-jar symbol on the packaging says how many months it lasts.</Text>
+                      <Text style={styles.cardSub}>Pick the open-jar symbol that matches the pack.</Text>
                     </Detail>
                     {opensOn ? (
                       bestBefore && left !== null ? (
