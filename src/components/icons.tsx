@@ -35,7 +35,14 @@ export type IconName =
   | 'arrowRight'
   | 'usedUp'
   | 'archive'
-  | 'info';
+  | 'info'
+  | 'catMakeup'
+  | 'catSkincare'
+  | 'catHaircare'
+  | 'catBody'
+  | 'catFragrance'
+  | 'catTools'
+  | 'catOther';
 
 /**
  * Line icons drawn on a 24-unit grid, matching the design canvas. Decorative: the
@@ -111,6 +118,27 @@ export function Icon({
           <Circle {...stroke} cx={12} cy={12} r={8.5} />
           <Path {...stroke} d="M12 7.5V12l3 2" />
         </>
+      ) : name === 'catMakeup' ? (
+        <Path {...stroke} d="M9 21h6V11H9zM10 11V6l4-3v8" />
+      ) : name === 'catSkincare' ? (
+        <Path {...stroke} d="M10 3h4v4h-4zM8 9h8v11a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1zM12 7v2" />
+      ) : name === 'catHaircare' ? (
+        <Path {...stroke} d="M5 4h14v4H5zM7 8v12M10 8v12M13 8v12M16 8v12" />
+      ) : name === 'catBody' ? (
+        <Path {...stroke} d="M10 3h4v3h-4zM9 6h6l1 3v11a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9z" />
+      ) : name === 'catFragrance' ? (
+        <>
+          <Path {...stroke} d="M10 3h4v3h-4zM6 8h12v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z" />
+          <Circle {...stroke} cx={12} cy={14} r={2.5} />
+        </>
+      ) : name === 'catTools' ? (
+        <Path {...stroke} d="M11 13h2v8h-2zM9 3h6l-1 10h-4z" />
+      ) : name === 'catOther' ? (
+        <>
+          <Circle {...stroke} cx={6} cy={12} r={1.3} />
+          <Circle {...stroke} cx={12} cy={12} r={1.3} />
+          <Circle {...stroke} cx={18} cy={12} r={1.3} />
+        </>
       ) : name === 'info' ? (
         <>
           <Circle {...stroke} cx={12} cy={12} r={8.5} />
@@ -180,3 +208,14 @@ export function Icon({
     </Svg>
   );
 }
+
+/** A small line icon for each product category, for the category chips (D51). */
+export const CATEGORY_ICON: Record<'makeup' | 'skincare' | 'haircare' | 'body' | 'fragrance' | 'tools' | 'other', IconName> = {
+  makeup: 'catMakeup',
+  skincare: 'catSkincare',
+  haircare: 'catHaircare',
+  body: 'catBody',
+  fragrance: 'catFragrance',
+  tools: 'catTools',
+  other: 'catOther',
+};

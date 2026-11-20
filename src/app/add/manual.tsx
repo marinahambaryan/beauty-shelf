@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 
-import { Icon } from '@/components/icons';
+import { CATEGORY_ICON, Icon } from '@/components/icons';
 
 import { ExpiryRow, LastsPicker, monthsLabel, PackPicker, packLabel, startingPackDate } from '@/components/expiry';
 import { PhotoField } from '@/components/photo-field';
@@ -255,12 +255,16 @@ export default function AddManuallyScreen() {
         name="category"
         render={({ field }) => (
           <Field label="Category">
-            <Chips
-              options={CATEGORIES.map((c) => ({ value: c, label: categoryLabel[c] }))}
-              value={field.value}
-              onChange={field.onChange}
-              accessibilityLabel="Category"
-            />
+            {/* One row of icon chips that scrolls sideways (D51, canvas Cat6Scroll). */}
+            <View style={styles.bleed}>
+              <Chips
+                options={CATEGORIES.map((c) => ({ value: c, label: categoryLabel[c], icon: CATEGORY_ICON[c] }))}
+                value={field.value}
+                onChange={field.onChange}
+                accessibilityLabel="Category"
+                scroll
+              />
+            </View>
           </Field>
         )}
       />
@@ -478,6 +482,8 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 
 const styles = StyleSheet.create({
   field: { gap: space.sm },
+  // Lets the chips scroll to the screen's edge.
+  bleed: { marginRight: -space.xl },
   expiry: { marginTop: space.sm, borderTopWidth: 1, borderColor: colors.rule },
   // "The product" and "Yours": the two parts of the form, like the product page's tabs.
   part: { ...text.subheading, color: colors.ink },

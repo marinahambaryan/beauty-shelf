@@ -344,3 +344,8 @@ The open-jar chips (D49) were heavy and still didn't cover products that print a
 - **Date on the pack**: month and year wheels ("Often after 'EXP' or an hourglass"), stored as that month's last day in a new private column, `library_items.pack_expires_on`.
 
 **Best before** is the earlier of opened + months and the pack date (`expiresOn(opened, months, pack)`), so the pack date counts even before a product is opened; reminders, the expired band and Profile's Expiring sort all use it. How long it lasts and the pack date are saved for Have even before it's opened. The open-jar chips (`LastsChoice`) are gone; `JarMark` stays for the small symbol in the row.
+
+## D51 · Category as one scrolling row of icon chips
+*21 Nov 2026*
+
+On Add it yourself the seven category chips wrapped onto two rows. Chosen on the canvas (Cat6Scroll, over guessing, a single row, shelf shapes, icon tiles, a four-way switch and emoji): one row that scrolls sideways to the screen's edge, each chip with a small line icon in front of its word (lipstick, bottle, comb, pump, perfume, brush, three dots). `Chips` options can now carry an `icon`; the icons are `CATEGORY_ICON` in `components/icons.tsx`. Search, the Have tray and Archived keep their plain chips.

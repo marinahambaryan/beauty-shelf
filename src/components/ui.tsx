@@ -480,7 +480,8 @@ export function Chips<T extends string>({
   accessibilityLabel,
   scroll = false,
 }: {
-  options: readonly { value: T; label: string }[];
+  /** An optional line icon in front of the label, e.g. the category chips (D51). */
+  options: readonly { value: T; label: string; icon?: IconName }[];
   value: T | null;
   onChange: (v: T) => void;
   onClear?: () => void;
@@ -498,8 +499,9 @@ export function Chips<T extends string>({
         accessibilityLabel={o.label}
         accessibilityHint={selected && onClear ? 'Tap again to clear' : undefined}
         hitSlop={{ top: 4, bottom: 4 }}
-        style={({ pressed }) => [styles.chip, selected && styles.chipSelected, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.chip, o.icon && styles.chipWithIcon, selected && styles.chipSelected, pressed && styles.pressed]}
       >
+        {o.icon ? <Icon name={o.icon} size={18} strokeWidth={1.8} color={selected ? colors.ground : colors.ink} /> : null}
         <Text style={[styles.chipLabel, selected && styles.chipLabelSelected]} numberOfLines={1}>
           {o.label}
         </Text>
@@ -711,6 +713,7 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', gap: space.sm },
   chip: { height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center' },
   chipSelected: { backgroundColor: colors.ink },
+  chipWithIcon: { flexDirection: 'row', gap: 6, height: 40, paddingLeft: 10, paddingRight: 14 },
   chipLabel: { ...text.strongSm, color: colors.ink },
   chipLabelSelected: { color: colors.ground },
   segmented: { flexDirection: 'row', padding: 4, borderRadius: 26, borderWidth: 1, borderColor: colors.border },
