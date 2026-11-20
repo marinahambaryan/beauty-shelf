@@ -335,7 +335,6 @@ export default function AddManuallyScreen() {
           ) : null}
           <View>
             <AppText variant="label">Expiry</AppText>
-            <AppText variant="bodySoft">Whichever comes first</AppText>
             <View style={styles.expiry}>
               <ExpiryRow
                 label="After opening"
