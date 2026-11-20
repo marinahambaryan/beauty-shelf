@@ -7,7 +7,7 @@ import { colors, fonts, radius, space, touchTarget } from '@/theme/tokens';
  * The open-jar symbol from the pack ("period after opening"): a jar with its lid lifted and
  * the months printed on it, "12M". Decorative: the control around it says "12 months".
  */
-export function JarMark({ months, size = 36, color = colors.ink }: { months: number; size?: number; color?: string }) {
+export function JarMark({ months, size = 44, color = colors.ink }: { months: number; size?: number; color?: string }) {
   const stroke = { stroke: color, strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
   return (
     <Svg width={size} height={size} viewBox="0 0 40 40" pointerEvents="none">
@@ -19,7 +19,7 @@ export function JarMark({ months, size = 36, color = colors.ink }: { months: num
         fill={color}
         fontFamily={fonts.bold}
         fontWeight="700"
-        fontSize={months >= 10 ? 9 : 11}
+        fontSize={months >= 10 ? 10 : 12}
         textAnchor="middle"
       >
         {`${months}M`}
@@ -68,8 +68,8 @@ export function LastsChoice({
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   choice: {
-    minWidth: 64,
-    minHeight: touchTarget + 8,
+    minWidth: 72,
+    minHeight: touchTarget + 12,
     paddingHorizontal: space.md,
     borderRadius: radius.full,
     backgroundColor: colors.chip,
