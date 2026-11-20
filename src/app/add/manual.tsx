@@ -334,8 +334,8 @@ export default function AddManuallyScreen() {
             />
           ) : null}
           <View>
-            <AppText variant="label">When does it expire?</AppText>
-            <AppText variant="bodySoft">Fill in either, or both. We use the earlier one.</AppText>
+            <AppText variant="label">Expiry</AppText>
+            <AppText variant="bodySoft">Whichever comes first</AppText>
             <View style={styles.expiry}>
               <ExpiryRow
                 label="After opening"
