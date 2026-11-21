@@ -425,7 +425,7 @@ Which photo shows (`shownOwnPhotoPath` in `data/library.ts`): a product you adde
 Hosted was cleared of catalogue products, so the local seed is now empty too and `supabase db reset` leaves no products. The old sample products, the Open Beauty Facts products and their shop links moved unchanged to `supabase/tests/fixtures/catalog.sql`, which `scripts/db-test.sh` loads (on the local stack only when `products` is empty). `npm run demo:user` creates the account with an empty library.
 *Reversal:* point `[db.seed] sql_paths` at the fixture again.
 
-## D64 · Profile's empty tabs: the tab's icon, big
+## D65 · Profile's empty tabs: the tab's icon, big
 *22 Nov 2026*
 
 The small dashed shelf on an empty Empties, Have or Want tab is replaced by the tab's own icon (empty jar, tick, cart with a heart; D58) large in a soft round tile, then a centred title, one line and one button (canvas EmptyIcon, chosen over faded products, ways to add, a handwritten note, how-it-works steps and suggestions from other tabs; suggestions are kept in mind for later). Have: "Add a product" and Want: "Find products" both open the Search tab, not the separate Add product sheet (a copy of the same search). Empties has no button: finishing a product is what fills it.

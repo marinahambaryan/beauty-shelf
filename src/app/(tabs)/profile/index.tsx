@@ -27,7 +27,7 @@ const TAB_ORDER: readonly OwnershipStatus[] = ['finished', 'owned', 'wishlist'];
 const isStatus = (v: unknown): v is OwnershipStatus => typeof v === 'string' && (OWNERSHIP_STATUSES as readonly string[]).includes(v);
 
 /**
- * Each tab's empty state (D64, canvas EmptyIcon): the tab's icon, big, then a title, one line
+ * Each tab's empty state (D65, canvas EmptyIcon): the tab's icon, big, then a title, one line
  * and one button. Empties has no button: finishing a product is what fills it.
  */
 const EMPTY: Record<OwnershipStatus, { title: string; body: string; action: { label: string } | null }> = {
