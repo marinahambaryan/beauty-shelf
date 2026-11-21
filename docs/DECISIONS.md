@@ -393,3 +393,8 @@ The finished collection is called **Empties**, the beauty community's own word f
 *21 Nov 2026*
 
 Chosen on the canvas (IconsMixTick, set L): **Have** is a tick in a circle, **Want** is a shopping cart with a heart in it, **Empties** is an empty jar with its lid off (the same jar family as the expiry symbol). Other options were bottle levels, jars, everyday symbols, places, rings, a tube, a lipstick, a drop, bags, a shelf, several "empty" jars and trash bags; a trash bag was set aside because finishing a product should feel like a small win, not like throwing it away. `STATUS_ICON` in `components/icons.tsx` maps each status to its icon. They appear on Profile's tabs, the Add to chips, the "I have it ▾" pill and its dropdown, the "Where is it?" sheet, the stickers on the product photo (HAVE, ON YOUR LIST, USED UP) and the diary's used-up entries. Icons always sit beside the word, never alone.
+
+## D59 · "On your list" is now "Want"
+*21 Nov 2026*
+
+"On your list" didn't say it was the Want collection. Everywhere a person reads it, it now says Want: the sticker on the product photo is **WANT** (with the cart icon), the "Where is it?" switch is **Want** ("Turn on to buy it again."), Profile's lines say "In Want · you have one now", the diary says "Added Rose Balm to Want" / "Took … out of Want", and Add it yourself says "It goes in Want". Code names (`onList`, `onYourList`, `listed`) are unchanged.

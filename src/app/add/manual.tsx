@@ -385,7 +385,7 @@ export default function AddManuallyScreen() {
           <ExpiryRow
             label="Buy again"
             value={extras.again ? (extras.again === 'unsure' ? 'Maybe' : repurchaseLabel[extras.again]) : 'Add'}
-            sub={extras.again === 'yes' || extras.again === 'unsure' ? 'It goes on your list' : undefined}
+            sub={extras.again === 'yes' || extras.again === 'unsure' ? 'It goes in Want too' : undefined}
             open={openRow === 'again'}
             onPress={() => toggle('again')}
           >
@@ -410,7 +410,7 @@ export default function AddManuallyScreen() {
         </View>
       ) : null}
 
-      {status === 'wishlist' ? <Text style={styles.small}>It goes on your list. Nothing else to fill in.</Text> : null}
+      {status === 'wishlist' ? <Text style={styles.small}>It goes in Want. Nothing else to fill in.</Text> : null}
 
       {/* Shade, link and note only appear when asked for (D55). */}
       {shown.shade ? (

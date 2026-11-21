@@ -206,7 +206,7 @@ function Editor({
   const conflict = update.isError && toAppError(update.error).kind === 'conflict';
   const note = form.notes.trim();
   const opensOn = draft.openedOn;
-  // "Where is it?" (D42): Have and On your list save straight away, like archiving.
+  // "Where is it?" (D42): Have and Want save straight away, like archiving.
   const placed = useUpdateItem();
   const place = (patch: ItemPatch) => {
     if (dirty) {

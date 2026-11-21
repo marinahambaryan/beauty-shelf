@@ -48,9 +48,9 @@ export function eventParts(e: Pick<ProductEvent, 'type' | 'from' | 'to' | 'reaso
     case 'catalogued':
       return { before: '', product: name, after: ' joined the catalogue' };
     case 'listed':
-      return { before: 'Put ', product: name, after: ' on your list' };
+      return { before: 'Added ', product: name, after: ' to Want' };
     case 'unlisted':
-      return { before: 'Took ', product: name, after: ' off your list' };
+      return { before: 'Took ', product: name, after: ' out of Want' };
   }
 }
 
@@ -80,9 +80,9 @@ export function eventVerb(e: Pick<ProductEvent, 'type' | 'from' | 'to' | 'reason
     case 'catalogued':
       return 'In the catalogue';
     case 'listed':
-      return 'On your list';
+      return 'Added to Want';
     case 'unlisted':
-      return 'Off your list';
+      return 'Out of Want';
   }
 }
 

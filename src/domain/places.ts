@@ -26,7 +26,7 @@ export function isIn(e: Placed, place: OwnershipStatus): boolean {
 
 export type Sticker = { kind: 'have' | 'list' | 'usedUp' | 'archived'; label: string };
 
-/** The stickers on the product's photo, in that order: HAVE, ON YOUR LIST, USED UP ×2. */
+/** The stickers on the product's photo, in that order: HAVE, WANT, USED UP ×2 (D59). */
 export function stickersOf(e: Placed): Sticker[] {
   if (e.archivedAt) {
     const reason = e.archiveReason ? ` · ${archiveReasonLabel[e.archiveReason].toUpperCase()}` : '';
@@ -34,19 +34,19 @@ export function stickersOf(e: Placed): Sticker[] {
   }
   const out: Sticker[] = [];
   if (e.ownershipStatus === 'owned') out.push({ kind: 'have', label: 'HAVE' });
-  if (onYourList(e)) out.push({ kind: 'list', label: 'ON YOUR LIST' });
+  if (onYourList(e)) out.push({ kind: 'list', label: 'WANT' });
   const n = usedUpCount(e);
   if (n > 0) out.push({ kind: 'usedUp', label: n > 1 ? `USED UP ×${n}` : 'USED UP' });
   return out;
 }
 
-/** The same, in words for screen readers: "You have it, it's on your list, used up 2 times". */
+/** The same, in words for screen readers: "You have it, in Want, used up 2 times". */
 export function placesSentence(e: Placed): string {
   if (e.archivedAt) return 'Archived';
   const n = usedUpCount(e);
   return [
     e.ownershipStatus === 'owned' ? 'You have it' : null,
-    onYourList(e) ? 'on your list' : null,
+    onYourList(e) ? 'in Want' : null,
     n > 0 ? `used up ${n === 1 ? 'once' : `${n} times`}` : null,
   ]
     .filter(Boolean)

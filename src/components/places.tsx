@@ -13,7 +13,7 @@ const TILT: Record<Sticker['kind'], string> = { have: '-3deg', list: '2deg', use
 const STICKER_ICON: Partial<Record<Sticker['kind'], IconName>> = { have: 'have', list: 'want', usedUp: 'empties' };
 
 /**
- * Stickers on the product's photo (D42): HAVE, ON YOUR LIST, USED UP ×2, or one grey
+ * Stickers on the product's photo (D42): HAVE, WANT, USED UP ×2, or one grey
  * ARCHIVED sticker. Stuck slightly askew, like labels on a jar.
  */
 export function Stickers({ entry, onPress }: { entry: LibraryEntry; onPress?: () => void }) {
@@ -47,7 +47,7 @@ export function Stickers({ entry, onPress }: { entry: LibraryEntry; onPress?: ()
 }
 
 /**
- * "Where is it?": Have and On your list are switches that save at once; Empties is a count,
+ * "Where is it?": Have and Want are switches that save at once; Empties is a count,
  * since using one up is something you do (Mark used up), not a setting.
  */
 export function PlacesSheet({
@@ -93,8 +93,8 @@ export function PlacesSheet({
         />
         <Row
           icon="want"
-          title="On your list"
-          sub={inWant ? 'It’s in Want. Delete it from ⋯ if you changed your mind.' : 'Want to buy it again. It shows in Want.'}
+          title="Want"
+          sub={inWant ? 'Delete it from ⋯ if you changed your mind.' : 'Turn on to buy it again.'}
           value={onYourList(entry)}
           disabled={busy || inWant}
           onChange={onList}

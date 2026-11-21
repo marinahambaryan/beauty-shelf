@@ -93,10 +93,10 @@ export function listLine(item: ProfileItem, now: Date = new Date(), tab: Ownersh
   // Shown on a tab other than where it is now (D42): say where else it is.
   const times = Math.max(item.timesUsedUp ?? 0, item.ownershipStatus === 'finished' ? 1 : 0);
   if (tab === 'wishlist' && item.ownershipStatus !== 'wishlist') {
-    return { text: item.ownershipStatus === 'owned' ? 'On your list · you have one now' : 'On your list · used up', warn: false };
+    return { text: item.ownershipStatus === 'owned' ? 'In Want · you have one now' : 'In Want · used up', warn: false };
   }
   if (tab === 'finished' && item.ownershipStatus !== 'finished') {
-    return { text: `Used up ${times === 1 ? 'once' : `${times} times`} · ${item.ownershipStatus === 'owned' ? 'you have one now' : 'on your list'}`, warn: false };
+    return { text: `Used up ${times === 1 ? 'once' : `${times} times`} · ${item.ownershipStatus === 'owned' ? 'you have one now' : 'in Want'}`, warn: false };
   }
   if (item.ownershipStatus === 'finished') {
     const when = item.finishedAt ? `Used up ${short(item.finishedAt.slice(0, 10), now)}` : 'Used up';

@@ -57,7 +57,7 @@ describe('listLine', () => {
     expect(listLine(item({ ownershipStatus: 'wishlist', notes: 'for summer' }), now).text).toBe('“for summer”');
     // D42: the same product on other tabs says where else it is.
     expect(listLine(item({ ownershipStatus: 'finished', finishedAt: '2026-11-03', timesUsedUp: 2 }), now).text).toBe('Used up 3 Nov · ×2');
-    expect(listLine(item({ onList: true, timesUsedUp: 2 }), now, 'wishlist').text).toBe('On your list · you have one now');
+    expect(listLine(item({ onList: true, timesUsedUp: 2 }), now, 'wishlist').text).toBe('In Want · you have one now');
     expect(listLine(item({ onList: true, timesUsedUp: 2 }), now, 'finished').text).toBe('Used up 2 times · you have one now');
   });
 });
