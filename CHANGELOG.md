@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Smoother sheets**: the menu and “Where is it?” fade their background in while only the sheet slides up. (D62)
 - **One menu on Profile**: a ☰ button opens Diary, Archived and Settings; it shows a dot when the Diary has something new. (D61)
 - **Diary on Profile**: Home is just your routine; the Diary opens from a clock button next to Settings on Profile, with a dot when something new happened. (D60)
 - **Want, not “On your list”**: the sticker, the “Where is it?” switch, Profile’s lines and the diary all say Want now. (D59)

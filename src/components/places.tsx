@@ -1,11 +1,11 @@
-import { Modal, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import type { LibraryEntry } from '@/data/library';
 import { dateLabel } from '@/domain/library';
 import { onYourList, placesSentence, stickersOf, usedUpCount, type Sticker } from '@/domain/places';
-import { colors, space, stone, text } from '@/theme/tokens';
+import { colors, space, text } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
+import { Sheet } from './sheet';
 import { Button } from './ui';
 
 const TILT: Record<Sticker['kind'], string> = { have: '-3deg', list: '2deg', usedUp: '-1deg', archived: '-2deg' };
@@ -65,7 +65,6 @@ export function PlacesSheet({
   onHave: (have: boolean) => void;
   onList: (on: boolean) => void;
 }) {
-  const insets = useSafeAreaInsets();
   const have = entry.ownershipStatus === 'owned';
   const inWant = entry.ownershipStatus === 'wishlist';
   const times = usedUpCount(entry);
@@ -74,44 +73,44 @@ export function PlacesSheet({
       ? 'Not yet'
       : `${times === 1 ? 'Once' : `${times} times`}${entry.finishedAt ? ` · last on ${dateLabel(entry.finishedAt.slice(0, 10))}` : ''}`;
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
-      <View style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]} accessibilityViewIsModal>
-        <View style={styles.grip} />
-        <Text style={styles.title} accessibilityRole="header">
-          Where is it?
-        </Text>
-        <Text style={styles.sub}>It can be in more than one place.</Text>
+    <Sheet visible={visible} onClose={onClose}>
+      {(close) => (
+        <>
+          <Text style={styles.title} accessibilityRole="header">
+            Where is it?
+          </Text>
+          <Text style={styles.sub}>It can be in more than one place.</Text>
 
-        <Row
-          icon="have"
-          title="Have"
-          sub={have ? 'You have one now. Turn off when you’ve used it up.' : 'Turn on when you have one.'}
-          value={have}
-          disabled={busy}
-          onChange={onHave}
-        />
-        <Row
-          icon="want"
-          title="Want"
-          sub={inWant ? 'Delete it from ⋯ if you changed your mind.' : 'Turn on to buy it again.'}
-          value={onYourList(entry)}
-          disabled={busy || inWant}
-          onChange={onList}
-        />
-        <View style={styles.row}>
-          <Icon name="empties" size={22} />
-          <View style={styles.flex}>
-            <Text style={styles.rowTitle}>Empties</Text>
-            <Text style={styles.rowSub}>{usedLine}</Text>
+          <Row
+            icon="have"
+            title="Have"
+            sub={have ? 'You have one now. Turn off when you’ve used it up.' : 'Turn on when you have one.'}
+            value={have}
+            disabled={busy}
+            onChange={onHave}
+          />
+          <Row
+            icon="want"
+            title="Want"
+            sub={inWant ? 'Delete it from ⋯ if you changed your mind.' : 'Turn on to buy it again.'}
+            value={onYourList(entry)}
+            disabled={busy || inWant}
+            onChange={onList}
+          />
+          <View style={styles.row}>
+            <Icon name="empties" size={22} />
+            <View style={styles.flex}>
+              <Text style={styles.rowTitle}>Empties</Text>
+              <Text style={styles.rowSub}>{usedLine}</Text>
+            </View>
           </View>
-        </View>
 
-        <View style={styles.done}>
-          <Button label="Done" onPress={onClose} />
-        </View>
-      </View>
-    </Modal>
+          <View style={styles.done}>
+            <Button label="Done" onPress={() => close()} />
+          </View>
+        </>
+      )}
+    </Sheet>
   );
 }
 
@@ -162,16 +161,6 @@ const styles = StyleSheet.create({
   stickerLabel: { ...text.kicker, fontSize: 11, lineHeight: 14, letterSpacing: 0.9, color: colors.ink },
   onInk: { color: colors.ground },
   soft: { color: colors.inkSoft },
-  scrim: { flex: 1, backgroundColor: 'rgba(17, 17, 17, 0.28)' },
-  sheet: {
-    backgroundColor: colors.ground,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingTop: 10,
-    paddingHorizontal: space.xl,
-    boxShadow: '0 -10px 30px rgba(0, 0, 0, 0.12)',
-  },
-  grip: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: stone[300], marginBottom: 14 },
   title: { ...text.subheading, color: colors.ink },
   sub: { ...text.bodySm, color: colors.inkSoft, marginTop: 2, marginBottom: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 64, borderBottomWidth: 1, borderColor: colors.rule, paddingVertical: space.sm },

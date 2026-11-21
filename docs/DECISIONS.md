@@ -408,3 +408,8 @@ Home is only your routine now: its Routine · Diary tabs are gone and "Routine" 
 *21 Nov 2026*
 
 Profile's header has one round menu button (☰) instead of the clock and the settings sliders (canvas ProfMenu). It opens a sheet (`components/profile-menu.tsx`) with three rows: **Diary** ("Everything you did, newest first", with an "N new" pill since you last opened it, or "New" if you never have), **Archived** (how many products), **Settings**. The dot from D60 moved onto the menu button. The "Archived · N" link at the bottom of Profile's list is gone; Archived lives in the menu.
+
+## D62 · Bottom sheets: the background fades, only the sheet slides
+*21 Nov 2026*
+
+The menu from D61 (and "Where is it?") used a sliding Modal, which slid the dim background up together with the sheet, so the whole screen seemed to move. A shared `Sheet` (`components/sheet.tsx`) now fades the background in while only the white sheet slides up (280 ms, easing out), and on closing both go together (200 ms) before the next page opens, so a menu row doesn't open a page under a half-closed sheet. With Reduce Motion it appears and goes at once. The Profile menu and "Where is it?" use it.

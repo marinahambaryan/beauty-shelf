@@ -1,9 +1,9 @@
 import { router, type Href } from 'expo-router';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, radius, space, stone, text } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
+import { Sheet } from './sheet';
 
 /**
  * Profile's one menu (D61): Diary, Archived and Settings in a sheet, instead of separate icons in
@@ -21,33 +21,26 @@ export function ProfileMenu({
   diaryNew: number | null;
   archivedCount: number;
 }) {
-  const insets = useSafeAreaInsets();
-  const go = (href: Href) => {
-    onClose();
-    router.push(href);
-  };
   const badge = diaryNew === null ? 'New' : diaryNew > 0 ? `${diaryNew} new` : null;
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
-      <View style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]} accessibilityViewIsModal>
-        <View style={styles.grip} />
-        <Row
-          icon="clock"
-          title="Diary"
-          sub="Everything you did, newest first"
-          badge={badge}
-          onPress={() => go('/diary')}
-        />
-        <Row
-          icon="archive"
-          title="Archived"
-          sub={archivedCount ? `${archivedCount} ${archivedCount === 1 ? 'product' : 'products'}` : 'Nothing archived'}
-          onPress={() => go('/archived')}
-        />
-        <Row icon="sliders" title="Settings" sub="Your account and the app" onPress={() => go('/settings')} last />
-      </View>
-    </Modal>
+    <Sheet visible={visible} onClose={onClose}>
+      {(close) => {
+        // The sheet slides away first, then the page opens.
+        const go = (href: Href) => close(() => router.push(href));
+        return (
+          <>
+            <Row icon="clock" title="Diary" sub="Everything you did, newest first" badge={badge} onPress={() => go('/diary')} />
+            <Row
+              icon="archive"
+              title="Archived"
+              sub={archivedCount ? `${archivedCount} ${archivedCount === 1 ? 'product' : 'products'}` : 'Nothing archived'}
+              onPress={() => go('/archived')}
+            />
+            <Row icon="sliders" title="Settings" sub="Your account and the app" onPress={() => go('/settings')} last />
+          </>
+        );
+      }}
+    </Sheet>
   );
 }
 
@@ -91,16 +84,6 @@ function Row({
 }
 
 const styles = StyleSheet.create({
-  scrim: { flex: 1, backgroundColor: 'rgba(17, 17, 17, 0.28)' },
-  sheet: {
-    backgroundColor: colors.ground,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingTop: 10,
-    paddingHorizontal: space.xl,
-    boxShadow: '0 -10px 30px rgba(0, 0, 0, 0.12)',
-  },
-  grip: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: stone[300], marginBottom: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 64, paddingVertical: space.sm },
   rule: { borderBottomWidth: 1, borderColor: colors.rule },
   icon: { width: 40, height: 40, borderRadius: radius.full, backgroundColor: colors.tile, alignItems: 'center', justifyContent: 'center' },
