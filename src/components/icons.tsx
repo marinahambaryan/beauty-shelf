@@ -26,6 +26,7 @@ export type IconName =
   | 'star'
   | 'globe'
   | 'list'
+  | 'menu'
   | 'sort'
   | 'sliders'
   | 'jar'
@@ -171,6 +172,8 @@ export function Icon({
           fill={filled ? color : 'none'}
           d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"
         />
+      ) : name === 'menu' ? (
+        <Path {...stroke} d="M4 7h16M4 12h16M4 17h16" />
       ) : name === 'list' ? (
         <Path {...stroke} d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01" />
       ) : name === 'sort' ? (

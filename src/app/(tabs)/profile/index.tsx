@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon, STATUS_ICON, type IconName } from '@/components/icons';
 import { openItem } from '@/components/ProductRow';
+import { ProfileMenu } from '@/components/profile-menu';
 import { Bottle, ledgesOf, ShelfLedge, type ShelfProduct } from '@/components/shelf';
 import { EmptyShelf, EmptyWords, PillButton, TAB_SPOTS } from '@/components/empty-shelf';
 import { ErrorState, LoadingState, Screen } from '@/components/ui';
@@ -98,6 +99,7 @@ export default function ProfileScreen() {
   const events = useRecentEvents();
   const diarySeen = useDiarySeen();
   const diaryNew = hasNewSince(events.data?.[0]?.at, diarySeen);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   return (
     <Screen contentStyle={styles.content}>
@@ -113,27 +115,23 @@ export default function ProfileScreen() {
             <Text style={styles.meta}>{data.length ? `${data.length} ${data.length === 1 ? 'product' : 'products'}` : 'No products yet'}</Text>
           </View>
         </View>
-        <View style={styles.headerRight}>
-          {/* The Diary lives here now (D60); a dot while something happened since you last looked. */}
-          <Pressable
-            onPress={() => router.push('/diary')}
-            accessibilityRole="button"
-            accessibilityLabel={diaryNew ? 'Diary, something new' : 'Diary'}
-            style={({ pressed }) => [styles.diary, pressed && styles.pressed]}
-          >
-            <Icon name="clock" size={22} strokeWidth={1.75} />
-            {diaryNew ? <View style={styles.dot} /> : null}
-          </Pressable>
-          <Pressable
-            onPress={() => router.push('/settings')}
-            accessibilityRole="button"
-            accessibilityLabel="Settings"
-            style={({ pressed }) => [styles.settings, pressed && styles.pressed]}
-          >
-            <Icon name="sliders" size={22} strokeWidth={1.75} />
-          </Pressable>
-        </View>
+        {/* One menu: Diary, Archived, Settings (D61); a dot while the Diary has something new (D60). */}
+        <Pressable
+          onPress={() => setMenuOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={diaryNew ? 'Menu, something new in your Diary' : 'Menu'}
+          style={({ pressed }) => [styles.diary, pressed && styles.pressed]}
+        >
+          <Icon name="menu" size={22} strokeWidth={1.9} />
+          {diaryNew ? <View style={styles.dot} /> : null}
+        </Pressable>
       </View>
+      <ProfileMenu
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        diaryNew={diaryNew ? (diarySeen ? (events.data ?? []).filter((e) => e.at > diarySeen).length : null) : 0}
+        archivedCount={archivedCount}
+      />
 
       <View style={styles.tabs} accessibilityRole="tablist">
         {TAB_ORDER.map((s) => {
@@ -243,18 +241,6 @@ export default function ProfileScreen() {
           ))}
         </View>
       )}
-      {archivedCount ? (
-        <Pressable
-          onPress={() => router.push('/archived')}
-          accessibilityRole="link"
-          accessibilityLabel={`Archived, ${archivedCount} ${archivedCount === 1 ? 'product' : 'products'}`}
-          style={({ pressed }) => [styles.archivedLink, pressed && styles.pressed]}
-        >
-          <Icon name="archive" size={18} />
-          <Text style={styles.archivedText}>{`Archived · ${archivedCount}`}</Text>
-          <Icon name="chevronRight" size={16} />
-        </Pressable>
-      ) : null}
     </Screen>
   );
 }
@@ -311,13 +297,11 @@ function ListRow({ entry, tab, inRoutine }: { entry: LibraryEntry; tab: Ownershi
 }
 
 const styles = StyleSheet.create({
-  archivedLink: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48, borderTopWidth: 1, borderColor: colors.border, marginTop: space.sm },
-  archivedText: { flex: 1, ...text.label, color: colors.ink },
   empty: { gap: space.xl, paddingTop: space.xl },
   flex: { flex: 1 },
   pressed: { opacity: 0.55 },
   content: { gap: space.lg },
-  // Header: 52 pt avatar, name 20 semibold, a soft 13 pt line, the settings sliders at the right.
+  // Header: 52 pt avatar, name 20 semibold, a soft 13 pt line, the menu button at the right (D61).
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.xs },
   headerLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },
   avatar: {
@@ -333,8 +317,6 @@ const styles = StyleSheet.create({
   avatarText: { ...text.subheading, color: colors.ink },
   name: { ...text.subheading, color: colors.ink },
   meta: { ...text.caption, color: colors.inkSoft },
-  settings: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  headerRight: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   diary: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.wash, alignItems: 'center', justifyContent: 'center' },
   dot: {
     position: 'absolute',

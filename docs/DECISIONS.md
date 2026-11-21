@@ -403,3 +403,8 @@ Chosen on the canvas (IconsMixTick, set L): **Have** is a tick in a circle, **Wa
 *21 Nov 2026*
 
 Home is only your routine now: its Routine · Diary tabs are gone and "Routine" is the page's title. The Diary is its own screen (`app/diary.tsx`), opened from a round clock button next to Settings on Profile (canvas ProfDiaryButton). It keeps the list as built in D48 (pictures, folded rows), not the photo grid that was mocked. The button shows a small black dot while something happened since you last opened the Diary; opening it clears the dot. When you last looked is remembered on this device (`lib/diary-seen.ts`), and `hasNewSince` in `domain/events.ts` decides the dot. Other placements mocked: a Library | Diary switch, a Recent strip above the tabs, and a month line under your name.
+
+## D61 · One menu on Profile: Diary · Archived · Settings
+*21 Nov 2026*
+
+Profile's header has one round menu button (☰) instead of the clock and the settings sliders (canvas ProfMenu). It opens a sheet (`components/profile-menu.tsx`) with three rows: **Diary** ("Everything you did, newest first", with an "N new" pill since you last opened it, or "New" if you never have), **Archived** (how many products), **Settings**. The dot from D60 moved onto the menu button. The "Archived · N" link at the bottom of Profile's list is gone; Archived lives in the menu.
