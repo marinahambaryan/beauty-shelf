@@ -30,17 +30,17 @@ const isStatus = (v: unknown): v is OwnershipStatus => typeof v === 'string' && 
  * Each tab's empty state (D64, canvas EmptyIcon): the tab's icon, big, then a title, one line
  * and one button. Empties has no button: finishing a product is what fills it.
  */
-const EMPTY: Record<OwnershipStatus, { title: string; body: string; action: { label: string; href: '/add' | '/search' } | null }> = {
+const EMPTY: Record<OwnershipStatus, { title: string; body: string; action: { label: string } | null }> = {
   finished: { title: 'No empties yet', body: 'Finish a product and it lands here, with how long it lasted.', action: null },
   owned: {
     title: 'Nothing in Have yet',
     body: 'What you own lives here. Add one and it can go on your shelf.',
-    action: { label: 'Add a product', href: '/add' },
+    action: { label: 'Add a product' },
   },
   wishlist: {
     title: 'Nothing in Want yet',
     body: 'Save products you’d like to try, and buy-agains from Empties.',
-    action: { label: 'Find products', href: '/search' },
+    action: { label: 'Find products' },
   },
 };
 
@@ -237,7 +237,7 @@ export default function ProfileScreen() {
             center
             title={EMPTY[status].title}
             body={EMPTY[status].body}
-            action={emptyAction ? <PillButton label={emptyAction.label} onPress={() => router.push(emptyAction.href)} /> : undefined}
+            action={emptyAction ? <PillButton label={emptyAction.label} onPress={() => router.navigate('/search')} /> : undefined}
           />
         </View>
       ) : prefs.view === 'shelf' ? (
