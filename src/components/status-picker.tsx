@@ -9,7 +9,7 @@ import { Icon } from './icons';
 const CHOICES: { value: OwnershipStatus; label: string; where: string }[] = [
   { value: 'owned', label: 'I have it', where: 'It goes in Have' },
   { value: 'wishlist', label: 'I want it', where: 'It goes in Want' },
-  { value: 'finished', label: 'I used it up', where: 'It goes in Used up' },
+  { value: 'finished', label: 'I finished it', where: 'It goes in Empties' },
 ];
 
 const MENU_WIDTH = 260;

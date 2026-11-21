@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Empties**: the Used up collection is now called Empties (Have · Want · Empties). The dates and “Mark used up” keep their wording. (D57)
 - **Share with everyone, by default**: products you add yourself go to review for the catalogue unless you switch it off; their page shows Only you · In review · In the catalogue · Not added under the title. (D56)
 - **Add it yourself, shorter**: small photo beside Brand and Name, one guessed category chip, Have and Used up as tappable lines with their answers, and Shade, Link and Note behind “+” chips. (D55)
 - **Add it yourself, where it goes**: the top of the page reads “Adding something [I have it ▾]”; the pill opens a dropdown (I have it · I want it · I used it up) instead of the Used up · Have · Want switch further down. (D54)

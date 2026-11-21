@@ -23,11 +23,11 @@ const TAB_ORDER: readonly OwnershipStatus[] = ['finished', 'owned', 'wishlist'];
 /** The wireframe's greys for this section. */
 const isStatus = (v: unknown): v is OwnershipStatus => typeof v === 'string' && (OWNERSHIP_STATUSES as readonly string[]).includes(v);
 
-/** Each tab's empty state, as on the wireframe. Used up has no button: there's nothing to do yet. */
+/** Each tab's empty state, as on the wireframe. Empties has no button: there's nothing to do yet. */
 const EMPTY: Record<OwnershipStatus, { title: string; body: string; find: boolean }> = {
   finished: {
-    title: 'Nothing used up yet',
-    body: 'Use up a product and it lands here, with the date, so you know how long it lasted.',
+    title: 'No empties yet',
+    body: 'Finish a product and it lands here, with the date, so you know how long it lasted.',
     find: false,
   },
   owned: { title: 'Nothing in Have yet', body: 'What you have lives here. Add one and it can go on your shelf.', find: true },
@@ -37,7 +37,7 @@ const EMPTY: Record<OwnershipStatus, { title: string; body: string; find: boolea
 const describeEntry = (e: LibraryEntry) => [e.brand, e.name, e.variant].filter(Boolean).join(', ');
 
 /**
- * Your profile: everything in your library, split into Want · Have · Used up. Each tab
+ * Your profile: everything in your library, split into Want · Have · Empties. Each tab
  * shows as a shelf (with your notes on the glass) or a list, sorted your way. Your own
  * routine order is set on Home.
  */
@@ -62,7 +62,7 @@ export default function ProfileScreen() {
   // Your public review name, else the name you gave when signing up (private), else your email's first part.
   const signUpName = typeof session?.user.user_metadata?.name === 'string' ? session.user.user_metadata.name.trim() : '';
   const name = profile.data?.displayName?.trim() || signUpName || session?.user.email?.split('@')[0] || 'You';
-  // Used up · Have · Want hold what isn't archived; archived products have their own list (D37).
+  // Empties · Have · Want hold what isn't archived; archived products have their own list (D37).
   const data = useMemo(() => (library.data ?? []).filter((e) => !e.archivedAt), [library.data]);
   const archivedCount = useMemo(() => (library.data ?? []).filter((e) => e.archivedAt).length, [library.data]);
   // A product shows on every tab it's in (D42): have one, on your list, used up before.

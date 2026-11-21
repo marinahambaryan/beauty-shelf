@@ -575,7 +575,7 @@ export function Chips<T extends string>({
   );
 }
 
-/** One choice of a few, as a single pill with the current one filled black: "Want | Have | Used up". */
+/** One choice of a few, as a single pill with the current one filled black: "Want | Have | Empties". */
 export function Segmented<T extends string>({
   options,
   value,

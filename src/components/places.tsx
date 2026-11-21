@@ -43,7 +43,7 @@ export function Stickers({ entry, onPress }: { entry: LibraryEntry; onPress?: ()
 }
 
 /**
- * "Where is it?": Have and On your list are switches that save at once; Used up is a count,
+ * "Where is it?": Have and On your list are switches that save at once; Empties is a count,
  * since using one up is something you do (Mark used up), not a setting.
  */
 export function PlacesSheet({
@@ -95,7 +95,7 @@ export function PlacesSheet({
         />
         <View style={styles.row}>
           <View style={styles.flex}>
-            <Text style={styles.rowTitle}>Used up</Text>
+            <Text style={styles.rowTitle}>Empties</Text>
             <Text style={styles.rowSub}>{usedLine}</Text>
           </View>
         </View>

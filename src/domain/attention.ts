@@ -225,8 +225,8 @@ export function attentionCards(
           ...about(e),
           kicker: 'BUY AGAIN?',
           title: `Used up ${e.name} — buy it again?`,
-          body: 'You said you would. It stays in Used up and shows in Want until you buy it.',
-          // On your list as well as Used up (D42), so its history and count stay where they are.
+          body: 'You said you would. It stays in Empties and shows in Want until you buy it.',
+          // On your list as well as Empties (D42), so its history and count stay where they are.
           action: { label: 'Add to Want', patch: { on_list: true } },
           laterLabel: 'Later',
         });

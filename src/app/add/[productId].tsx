@@ -141,7 +141,7 @@ export default function AddProductScreen() {
                   }}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: selected }}
-                  accessibilityLabel={[variantName(v), have ? `In your library as ${ownershipLabel[have.status]}` : null]
+                  accessibilityLabel={[variantName(v), have ? `Already in ${ownershipLabel[have.status]}` : null]
                     .filter(Boolean)
                     .join(', ')}
                   style={({ pressed }) => [styles.choice, pressed && styles.pressed]}
@@ -165,7 +165,7 @@ export default function AddProductScreen() {
 
       {existing ? (
         <Section>
-          <Notice tone="info">{`Already in your library as ${ownershipLabel[existing.status]}.`}</Notice>
+          <Notice tone="info">{`Already in ${ownershipLabel[existing.status]}.`}</Notice>
           <Button label="Open it" variant="secondary" onPress={() => openItem(existing.id, 'existing')} />
         </Section>
       ) : (

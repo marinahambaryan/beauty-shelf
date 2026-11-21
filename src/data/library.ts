@@ -306,5 +306,5 @@ export async function setLibraryOrder(db: Supabase, status: OwnershipStatus, ids
   if (error) throw error;
 }
 
-/** Your library now: everything that isn't archived (Used up · Have · Want, the routine, reminders). */
+/** Your library now: everything that isn't archived (Empties · Have · Want, the routine, reminders). */
 export const isActive = (e: Pick<LibraryEntry, 'archivedAt'>) => !e.archivedAt;

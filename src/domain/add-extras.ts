@@ -5,7 +5,7 @@ import { finishedDateSchema, openedDateSchema } from '@/domain/validation';
 
 /**
  * The "Yours" part of Add it yourself: what you'd otherwise set on the product page right
- * after adding it. Which questions are asked depends on where it goes (Have, Used up, Want).
+ * after adding it. Which questions are asked depends on where it goes (Have, Empties, Want).
  */
 export type AddExtras = {
   /** Have: not opened yet, opened today, or on a date typed as YYYY-MM-DD. */
@@ -36,7 +36,7 @@ const daysAgo = (n: number, now: Date) => todayISO(new Date(now.getFullYear(), n
 
 /**
  * The patch to apply to the new library item, or the field errors to show. Only answers that
- * belong to the chosen place count: switching from Used up to Have drops the rating.
+ * belong to the chosen place count: switching from Empties to Have drops the rating.
  */
 export function extrasPatch(
   status: OwnershipStatus,

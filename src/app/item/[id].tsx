@@ -112,7 +112,7 @@ export default function ItemScreen() {
     <Editor
       key={`${entry.id}:${entry.version}`}
       entry={entry}
-      notice={notice ?? (params.existing === '1' ? `Already in your library as ${ownershipLabel[entry.ownershipStatus]}.` : null)}
+      notice={notice ?? (params.existing === '1' ? `Already in ${ownershipLabel[entry.ownershipStatus]}.` : null)}
       placesOpen={placesOpen}
       onPlacesOpen={setPlacesOpen}
       tab={tab}

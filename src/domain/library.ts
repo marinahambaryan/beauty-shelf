@@ -6,7 +6,7 @@ export type UsageStatus = Enums['usage_status'];
 export type RepurchaseIntent = Enums['repurchase_intent'];
 export type ProductCategory = Enums['product_category'];
 
-/** As the app shows them everywhere, like Profile's tabs: Used up · Have · Want. */
+/** As the app shows them everywhere, like Profile's tabs: Empties · Have · Want (D57). */
 export const OWNERSHIP_STATUSES: readonly OwnershipStatus[] = ['finished', 'owned', 'wishlist'];
 export const USAGE_STATUSES: readonly UsageStatus[] = ['unopened', 'using', 'paused'];
 export const CATEGORIES: readonly ProductCategory[] = [
@@ -16,7 +16,7 @@ export const CATEGORIES: readonly ProductCategory[] = [
 export const ownershipLabel: Record<OwnershipStatus, string> = {
   wishlist: 'Want',
   owned: 'Have',
-  finished: 'Used up',
+  finished: 'Empties',
 };
 export const usageLabel: Record<UsageStatus, string> = {
   unopened: 'Unopened',
