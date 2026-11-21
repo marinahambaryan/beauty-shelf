@@ -7,7 +7,8 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { CATEGORY_ICON, Icon } from '@/components/icons';
 
 import { ExpiryRow, LastsPicker, monthsLabel, PackPicker, packLabel, startingPackDate } from '@/components/expiry';
-import { PhotoField } from '@/components/photo-field';
+import { guessCategory } from '../../../supabase/functions/_shared/product-page';
+import { PhotoThumb } from '@/components/photo-field';
 import { RatingInput } from '@/components/rating';
 import { StatusPicker } from '@/components/status-picker';
 import { Bottle } from '@/components/shelf';
@@ -76,8 +77,9 @@ export default function AddManuallyScreen() {
   // The "Yours" answers and the link live outside the form's schema: they're optional extras (D49).
   // As on the wireframe: opened today, lasting 12 months, until you say otherwise.
   const [extras, setExtras] = useState<AddExtras>({ ...NO_EXTRAS, opened: 'today' });
-  // Which expiry row is open under "When does it expire?" (D50).
-  const [expiryOpen, setExpiryOpen] = useState<'lasts' | 'pack' | null>(null);
+  // Which line of the Yours card is open (D55); each one shows its answer until tapped.
+  const [openRow, setOpenRow] = useState<Row | null>(null);
+  const toggle = (r: Row) => setOpenRow((o) => (o === r ? null : r));
   const [extraErrors, setExtraErrors] = useState<{ openedOn?: string; finishedOn?: string; link?: string }>({});
   const [link, setLink] = useState('');
   const routine = useShelf().shelf;
@@ -88,8 +90,13 @@ export default function AddManuallyScreen() {
   const variants = parseList(params.variants);
   const missing = new Set((params.missing ?? '').split(',').filter(Boolean));
   const startCategory = (CATEGORIES as readonly string[]).includes(params.category ?? '') ? (params.category as ProductCategory) : null;
+  // Optional fields stay behind "+" chips until wanted (D55).
+  const [shown, setShown] = useState({ shade: Boolean(params.variant) || variants.length > 1, link: false, note: false });
+  // The category follows the name until it's picked by hand (or came from the shop).
+  const [catTouched, setCatTouched] = useState(Boolean(startCategory));
+  const [catOpen, setCatOpen] = useState(false);
 
-  const { control, handleSubmit } = useForm<PersonalProductForm, unknown, PersonalProductInput>({
+  const { control, handleSubmit, setValue } = useForm<PersonalProductForm, unknown, PersonalProductInput>({
     resolver: zodResolver(personalProductSchema),
     defaultValues: {
       brand: params.brand ?? '',
@@ -107,6 +114,8 @@ export default function AddManuallyScreen() {
     const typedLink = fromLink ? { success: true as const, data: params.source ?? null } : productLinkSchema.safeParse(link);
     const linkError = typedLink.success ? undefined : typedLink.error.issues[0]?.message;
     setExtraErrors({ ...errors, link: linkError });
+    if (errors.openedOn) setOpenRow('opened');
+    else if (errors.finishedOn) setOpenRow('used');
     if (errors.openedOn || errors.finishedOn || linkError) return;
     add.mutate(
       {
@@ -140,6 +149,7 @@ export default function AddManuallyScreen() {
   const lasts = extras.lastsMonths ?? usual?.months ?? null;
   const openedOn = extras.opened === 'today' ? todayISO() : extras.opened === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(extras.openedOn) ? extras.openedOn : null;
   const bestBefore = expiresOn(openedOn, lasts, extras.packOn);
+  const finishedOn = /^\d{4}-\d{2}-\d{2}$/.test(extras.finishedOn) ? extras.finishedOn : null;
 
   return (
     <Screen bottomInset>
@@ -162,245 +172,223 @@ export default function AddManuallyScreen() {
           ) : null}
         </>
       ) : null}
-      {/* Where it goes, as a sentence at the top (D54); the questions under Yours follow it. */}
+      {/* Where it goes, as a sentence at the top (D54); the Yours card follows it. */}
       <Controller
         control={control}
         name="status"
         render={({ field }) => <StatusPicker value={field.value} onChange={field.onChange} />}
       />
 
-      <Text style={styles.part} accessibilityRole="header">
-        The product
-      </Text>
-      <PhotoField
-        uri={photo}
-        onChange={setPhoto}
-        busy={add.isPending && Boolean(photo)}
-        framed
-        placeholder={<Bottle uri={null} category={category} name={name || 'Product'} scale={1.6} />}
-      />
-      {fromLink && !photo ? (
-        <View style={styles.soon}>
-          <Text style={styles.soonTitle}>Photo coming soon</Text>
-          <Text style={styles.small}>We don’t use shop photos. Until it’s in the catalogue, it stands on your shelf as a drawing. You can add your own photo above.</Text>
-        </View>
-      ) : null}
-
-      {/* Grouped fields with a title; labels sit inside the fields and float up when filled (D52, D53). */}
-      <Group title="Details">
-      <Controller
-        control={control}
-        name="brand"
-        render={({ field, fieldState }) => (
-          <TextField
-            label="Brand"
-            hint={missing.has('brand') && !field.value ? 'We couldn’t read the brand.' : undefined}
-            value={field.value}
-            onChangeText={field.onChange}
-            onBlur={field.onBlur}
-            error={fieldState.error?.message}
-            autoCapitalize="words"
-            maxLength={120}
-            returnKeyType="next"
-          />
-        )}
-      />
-      <Controller
-        control={control}
-        name="name"
-        render={({ field, fieldState }) => (
-          <TextField
-            label="Product name"
-            hint={missing.has('name') && !field.value ? 'We couldn’t read the name.' : undefined}
-            value={field.value}
-            onChangeText={field.onChange}
-            onBlur={field.onBlur}
-            error={fieldState.error?.message}
-            autoCapitalize="sentences"
-            maxLength={200}
-            returnKeyType="next"
-          />
-        )}
-      />
-      <Controller
-        control={control}
-        name="variantLabel"
-        render={({ field, fieldState }) => (
-          <TextField
-            label="Shade or size (optional)"
-            value={field.value}
-            onChangeText={field.onChange}
-            onBlur={field.onBlur}
-            error={fieldState.error?.message}
-            maxLength={120}
-          />
-        )}
-      />
-      {variants.length > 1 ? (
-        <Controller
-          control={control}
-          name="variantLabel"
-          render={({ field }) => (
-            <Field label={`On the page · ${variants.length}`}>
-              <Chips
-                options={variants.map((v) => ({ value: v, label: v }))}
-                value={variants.includes(field.value ?? '') ? field.value : null}
-                onChange={field.onChange}
-                accessibilityLabel="Shades or sizes on the page"
-              />
-            </Field>
-          )}
+      {/* A small photo beside Brand and Name, like a contact card (D55). */}
+      <View style={styles.product}>
+        <PhotoThumb
+          uri={photo}
+          onChange={setPhoto}
+          busy={add.isPending && Boolean(photo)}
+          placeholder={<Bottle uri={null} category={category} name={name || 'Product'} scale={0.9} />}
         />
+        <View style={styles.names}>
+          <Controller
+            control={control}
+            name="brand"
+            render={({ field, fieldState }) => (
+              <TextField
+                label="Brand"
+                hint={missing.has('brand') && !field.value ? 'We couldn’t read the brand.' : undefined}
+                value={field.value}
+                onChangeText={field.onChange}
+                onBlur={field.onBlur}
+                error={fieldState.error?.message}
+                autoCapitalize="words"
+                maxLength={120}
+                returnKeyType="next"
+              />
+            )}
+          />
+          <Controller
+            control={control}
+            name="name"
+            render={({ field, fieldState }) => (
+              <TextField
+                label="Product name"
+                hint={missing.has('name') && !field.value ? 'We couldn’t read the name.' : undefined}
+                value={field.value}
+                onChangeText={(v) => {
+                  field.onChange(v);
+                  const guess = catTouched ? null : guessCategory(v);
+                  if (guess) setValue('category', guess);
+                }}
+                onBlur={field.onBlur}
+                error={fieldState.error?.message}
+                autoCapitalize="sentences"
+                maxLength={200}
+                multiline
+                blurOnSubmit
+                returnKeyType="next"
+              />
+            )}
+          />
+        </View>
+      </View>
+      {fromLink && !photo ? (
+        <Text style={styles.small}>Photo coming soon: we don’t use shop photos. Until it’s in the catalogue, it stands on your shelf as a drawing.</Text>
       ) : null}
 
-      </Group>
-
+      {/* One chip with the category, guessed from the name; tap it for the full row (D51, D55). */}
       <Controller
         control={control}
         name="category"
-        render={({ field }) => (
-          <Group title="Category">
-            {/* One row of icon chips that scrolls sideways (D51, canvas Cat6Scroll). */}
+        render={({ field }) =>
+          catOpen ? (
             <View style={styles.bleed}>
               <Chips
                 options={CATEGORIES.map((c) => ({ value: c, label: categoryLabel[c], icon: CATEGORY_ICON[c] }))}
                 value={field.value}
-                onChange={field.onChange}
+                onChange={(c) => {
+                  field.onChange(c);
+                  setCatTouched(true);
+                  setCatOpen(false);
+                }}
                 accessibilityLabel="Category"
                 scroll
               />
             </View>
-          </Group>
-        )}
+          ) : (
+            <View style={styles.catRow}>
+              <Pressable
+                onPress={() => setCatOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel={`Category: ${categoryLabel[field.value]}. Change`}
+                style={({ pressed }) => [styles.catChip, pressed && styles.pressed]}
+              >
+                <Icon name={CATEGORY_ICON[field.value]} size={18} />
+                <Text style={styles.catLabel}>{categoryLabel[field.value]}</Text>
+                <Icon name="chevronDown" size={14} strokeWidth={2.4} />
+              </Pressable>
+              {!catTouched && guessCategory(name ?? '') === field.value ? <Text style={styles.small}>Guessed from the name</Text> : null}
+            </View>
+          )
+        }
       />
 
-      {fromLink ? null : (
-        <Group title="Where you found it">
-          <TextField
-            label="Link (optional)"
-            hint="It shows under Where to buy."
-            leading={<Icon name="link" size={16} color={colors.inkMuted} />}
-            value={link}
-            onChangeText={setLink}
-            error={extraErrors.link}
-            keyboardType="url"
-            autoCapitalize="none"
-            autoCorrect={false}
-            maxLength={2000}
-          />
-        </Group>
-      )}
-
-      <View style={styles.yours}>
-        <Text style={styles.part} accessibilityRole="header">
-          Yours
-        </Text>
-        <AppText variant="bodySoft">Only you see this</AppText>
-      </View>
-
+      {/* Yours: each question is one line with its answer; tap a line to change it (D55). */}
       {status === 'owned' ? (
-        <>
-          <Field label="Opened?" hint="We’ll remind you before it’s past its best.">
-            <Chips
-              options={[
-                { value: 'no', label: 'Not yet' },
-                { value: 'today', label: 'Today' },
-                { value: 'date', label: 'Pick a date' },
-              ]}
-              value={extras.opened}
-              onChange={(v) => put({ opened: v as AddExtras['opened'] })}
-              accessibilityLabel="Opened?"
-            />
-          </Field>
-          {extras.opened === 'date' ? (
-            <TextField
-              label="Opened on"
-              placeholder="YYYY-MM-DD"
-              value={extras.openedOn}
-              onChangeText={(v) => put({ openedOn: v })}
-              error={extraErrors.openedOn}
-              keyboardType="numbers-and-punctuation"
-              autoCorrect={false}
-              maxLength={10}
-            />
-          ) : null}
-          <View>
-            <AppText variant="label">Expiry</AppText>
-            <View style={styles.expiry}>
-              <ExpiryRow
-                label="After opening"
-                value={lasts ? monthsLabel(lasts) : 'Add'}
-                jar={lasts}
-                sub={lasts ? (extras.lastsMonths === null && usual ? `Usual for ${usual.kind}` : 'From the pack') : undefined}
-                open={expiryOpen === 'lasts'}
-                onPress={() => setExpiryOpen((o) => (o === 'lasts' ? null : 'lasts'))}
-              >
-                <LastsPicker value={lasts ?? 12} onChange={(m) => put({ lastsMonths: m })} usual={usual} />
-              </ExpiryRow>
-              <ExpiryRow
-                label="Date on the pack"
-                value={extras.packOn ? packLabel(extras.packOn) : 'Add'}
-                open={expiryOpen === 'pack'}
-                onPress={() => {
-                  if (!extras.packOn) put({ packOn: startingPackDate() });
-                  setExpiryOpen((o) => (o === 'pack' ? null : 'pack'));
-                }}
-                last
-              >
-                <PackPicker value={extras.packOn ?? startingPackDate()} onChange={(iso) => put({ packOn: iso })} />
-              </ExpiryRow>
+        <View>
+          <View style={styles.card}>
+            <ExpiryRow
+              label="Opened"
+              value={extras.opened === 'no' ? 'Not yet' : extras.opened === 'today' ? 'Today' : openedOn ? dateLabel(openedOn) : 'Pick a date'}
+              open={openRow === 'opened'}
+              onPress={() => toggle('opened')}
+            >
+              <View style={styles.lines}>
+                <Chips
+                  options={[
+                    { value: 'no', label: 'Not yet' },
+                    { value: 'today', label: 'Today' },
+                    { value: 'date', label: 'Pick a date' },
+                  ]}
+                  value={extras.opened}
+                  onChange={(v) => put({ opened: v as AddExtras['opened'] })}
+                  accessibilityLabel="Opened?"
+                />
+                {extras.opened === 'date' ? (
+                  <TextField
+                    label="Opened on"
+                    placeholder="YYYY-MM-DD"
+                    value={extras.openedOn}
+                    onChangeText={(v) => put({ openedOn: v })}
+                    error={extraErrors.openedOn}
+                    keyboardType="numbers-and-punctuation"
+                    autoCorrect={false}
+                    maxLength={10}
+                  />
+                ) : null}
+              </View>
+            </ExpiryRow>
+            <ExpiryRow
+              label="After opening"
+              value={lasts ? monthsLabel(lasts) : 'Add'}
+              jar={lasts}
+              sub={lasts && extras.lastsMonths === null && usual ? `Usual for ${usual.kind}` : undefined}
+              open={openRow === 'lasts'}
+              onPress={() => toggle('lasts')}
+            >
+              <LastsPicker value={lasts ?? 12} onChange={(m) => put({ lastsMonths: m })} usual={usual} />
+            </ExpiryRow>
+            <ExpiryRow
+              label="Date on the pack"
+              value={extras.packOn ? packLabel(extras.packOn) : 'Add'}
+              open={openRow === 'pack'}
+              onPress={() => {
+                if (!extras.packOn) put({ packOn: startingPackDate() });
+                toggle('pack');
+              }}
+            >
+              <PackPicker value={extras.packOn ?? startingPackDate()} onChange={(iso) => put({ packOn: iso })} />
+            </ExpiryRow>
+            <View style={[styles.switchRow, shelfFull && styles.disabled]}>
+              <View style={styles.flex}>
+                <Text style={styles.rowLabel}>Routine shelf</Text>
+                <Text style={styles.small}>{shelfFull ? `Full (${SHELF_CAPACITY}). Replace one from Home.` : `${onShelf} of ${SHELF_CAPACITY}`}</Text>
+              </View>
+              {/* The same switch as "Where is it?" (D42). */}
+              <Switch
+                value={toShelf && !shelfFull}
+                onValueChange={setToShelf}
+                disabled={shelfFull}
+                accessibilityLabel="Put it on my routine shelf"
+                trackColor={{ false: colors.ledge, true: colors.ink }}
+                thumbColor={colors.ground}
+                ios_backgroundColor={colors.ledge}
+              />
             </View>
-            {bestBefore ? <AppText variant="bodySoft">{`Best before ${dateLabel(bestBefore)}`}</AppText> : null}
           </View>
-          <View style={[styles.suggest, styles.center, shelfFull && styles.disabled]}>
-            <View style={[styles.flex, styles.lines]}>
-              <Text style={styles.soonTitle}>Put it on my routine shelf</Text>
-              <Text style={styles.small}>
-                {shelfFull ? `Your shelf holds ${SHELF_CAPACITY}. Replace one from Home to add this.` : `It stands next to what you use now · ${onShelf} of ${SHELF_CAPACITY}`}
-              </Text>
-            </View>
-            {/* The same switch as "Where is it?" (D42). */}
-            <Switch
-              value={toShelf && !shelfFull}
-              onValueChange={setToShelf}
-              disabled={shelfFull}
-              accessibilityLabel="Put it on my routine shelf"
-              trackColor={{ false: colors.ledge, true: colors.ink }}
-              thumbColor={colors.ground}
-              ios_backgroundColor={colors.ledge}
-            />
-          </View>
-        </>
+          {bestBefore ? <Text style={[styles.small, styles.under]}>{`Best before ${dateLabel(bestBefore)}`}</Text> : null}
+        </View>
       ) : null}
 
       {status === 'finished' ? (
-        <>
-          <Field label="Used it up">
-            <Chips
-              options={[
-                { value: 'today', label: 'Today' },
-                { value: 'week', label: 'Last week' },
-                { value: 'date', label: 'Pick a date' },
-              ]}
-              value={extras.usedUp}
-              onChange={(v) => put({ usedUp: v as AddExtras['usedUp'] })}
-              accessibilityLabel="Used it up"
-            />
-          </Field>
-          {extras.usedUp === 'date' ? (
-            <TextField
-              label="Used up on"
-              placeholder="YYYY-MM-DD"
-              value={extras.finishedOn}
-              onChangeText={(v) => put({ finishedOn: v })}
-              error={extraErrors.finishedOn}
-              keyboardType="numbers-and-punctuation"
-              autoCorrect={false}
-              maxLength={10}
-              trailing={<TextAction label="Today" onPress={() => put({ finishedOn: todayISO() })} />}
-            />
-          ) : null}
-          <Field label="Would you buy it again?" hint="Yes or Maybe puts it on your list.">
+        <View style={styles.card}>
+          <ExpiryRow
+            label="Used up"
+            value={extras.usedUp === 'today' ? 'Today' : extras.usedUp === 'week' ? 'Last week' : finishedOn ? dateLabel(finishedOn) : 'Pick a date'}
+            open={openRow === 'used'}
+            onPress={() => toggle('used')}
+          >
+            <View style={styles.lines}>
+              <Chips
+                options={[
+                  { value: 'today', label: 'Today' },
+                  { value: 'week', label: 'Last week' },
+                  { value: 'date', label: 'Pick a date' },
+                ]}
+                value={extras.usedUp}
+                onChange={(v) => put({ usedUp: v as AddExtras['usedUp'] })}
+                accessibilityLabel="Used it up"
+              />
+              {extras.usedUp === 'date' ? (
+                <TextField
+                  label="Used up on"
+                  placeholder="YYYY-MM-DD"
+                  value={extras.finishedOn}
+                  onChangeText={(v) => put({ finishedOn: v })}
+                  error={extraErrors.finishedOn}
+                  keyboardType="numbers-and-punctuation"
+                  autoCorrect={false}
+                  maxLength={10}
+                  trailing={<TextAction label="Today" onPress={() => put({ finishedOn: todayISO() })} />}
+                />
+              ) : null}
+            </View>
+          </ExpiryRow>
+          <ExpiryRow
+            label="Buy again"
+            value={extras.again ? (extras.again === 'unsure' ? 'Maybe' : repurchaseLabel[extras.again]) : 'Add'}
+            sub={extras.again === 'yes' || extras.again === 'unsure' ? 'It goes on your list' : undefined}
+            open={openRow === 'again'}
+            onPress={() => toggle('again')}
+          >
             <Chips
               options={REPURCHASE_INTENTS.map((r) => ({ value: r, label: r === 'unsure' ? 'Maybe' : repurchaseLabel[r] }))}
               value={extras.again}
@@ -408,22 +396,80 @@ export default function AddManuallyScreen() {
               onClear={() => put({ again: null })}
               accessibilityLabel="Would you buy it again?"
             />
-          </Field>
-          <Field label="Your rating" hint="Only you see it">
+          </ExpiryRow>
+          <ExpiryRow
+            label="Your rating"
+            value={extras.rating ? `${extras.rating} of 5` : 'Add'}
+            sub={extras.rating ? 'Only you see it' : undefined}
+            open={openRow === 'rating'}
+            onPress={() => toggle('rating')}
+            last
+          >
             <RatingInput value={extras.rating} onChange={(r) => put({ rating: r })} />
-          </Field>
-        </>
+          </ExpiryRow>
+        </View>
       ) : null}
 
-      {status === 'wishlist' ? <AppText variant="bodySoft">It goes on your list. When you buy it, switch it to Have on its page.</AppText> : null}
+      {status === 'wishlist' ? <Text style={styles.small}>It goes on your list. Nothing else to fill in.</Text> : null}
 
-      <Controller
-        control={control}
-        name="notes"
-        render={({ field, fieldState }) => (
-          <Group title="Note">
+      {/* Shade, link and note only appear when asked for (D55). */}
+      {shown.shade ? (
+        <>
+          <Controller
+            control={control}
+            name="variantLabel"
+            render={({ field, fieldState }) => (
+              <TextField
+                label="Shade or size"
+                value={field.value}
+                onChangeText={field.onChange}
+                onBlur={field.onBlur}
+                error={fieldState.error?.message}
+                maxLength={120}
+                autoFocus={!params.variant && variants.length < 2}
+              />
+            )}
+          />
+          {variants.length > 1 ? (
+            <Controller
+              control={control}
+              name="variantLabel"
+              render={({ field }) => (
+                <Field label={`On the page · ${variants.length}`}>
+                  <Chips
+                    options={variants.map((v) => ({ value: v, label: v }))}
+                    value={variants.includes(field.value ?? '') ? field.value : null}
+                    onChange={field.onChange}
+                    accessibilityLabel="Shades or sizes on the page"
+                  />
+                </Field>
+              )}
+            />
+          ) : null}
+        </>
+      ) : null}
+      {shown.link && !fromLink ? (
+        <TextField
+          label="Link"
+          hint="It shows under Where to buy."
+          leading={<Icon name="link" size={16} color={colors.inkMuted} />}
+          value={link}
+          onChangeText={setLink}
+          error={extraErrors.link}
+          keyboardType="url"
+          autoCapitalize="none"
+          autoCorrect={false}
+          maxLength={2000}
+          autoFocus
+        />
+      ) : null}
+      {shown.note ? (
+        <Controller
+          control={control}
+          name="notes"
+          render={({ field, fieldState }) => (
             <TextField
-              label="Note (optional)"
+              label="Note"
               placeholder="Where you got it, what you think so far"
               value={field.value}
               onChangeText={field.onChange}
@@ -431,10 +477,18 @@ export default function AddManuallyScreen() {
               error={fieldState.error?.message}
               multiline
               maxLength={5000}
+              autoFocus
             />
-          </Group>
-        )}
-      />
+          )}
+        />
+      ) : null}
+      {!shown.shade || (!shown.link && !fromLink) || !shown.note ? (
+        <View style={styles.more}>
+          {shown.shade ? null : <AddChip label="Shade or size" onPress={() => setShown((v) => ({ ...v, shade: true }))} />}
+          {shown.link || fromLink ? null : <AddChip label="Link" onPress={() => setShown((v) => ({ ...v, link: true }))} />}
+          {shown.note ? null : <AddChip label="Note" onPress={() => setShown((v) => ({ ...v, note: true }))} />}
+        </View>
+      ) : null}
 
       {add.isError ? <Notice>{toAppError(add.error).message}</Notice> : null}
       {fromLink ? (
@@ -442,13 +496,11 @@ export default function AddManuallyScreen() {
           onPress={() => setSuggest((v) => !v)}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: suggest }}
-          style={({ pressed }) => [styles.suggest, pressed && styles.pressed]}
+          accessibilityHint="So others can find it and rate it. We send the brand, name, size and the link, never your notes."
+          style={({ pressed }) => [styles.checkRow, pressed && styles.pressed]}
         >
           <View style={[styles.check, suggest && styles.checkOn]}>{suggest ? <Icon name="check" size={14} color={colors.ground} strokeWidth={3} /> : null}</View>
-          <View style={[styles.flex, styles.lines]}>
-            <Text style={styles.soonTitle}>Suggest it for the catalogue</Text>
-            <Text style={styles.small}>So others can find it and rate it. We send the brand, name, size and the link — never your notes.</Text>
-          </View>
+          <Text style={styles.checkLabel}>Suggest it for the catalogue</Text>
         </Pressable>
       ) : null}
       <Button label="Add to library" onPress={onSubmit} loading={add.isPending || saving} />
@@ -456,15 +508,20 @@ export default function AddManuallyScreen() {
   );
 }
 
-/** A titled group of fields; the fields inside use floating labels (D52, D53). */
-function Group({ title, children }: { title: string; children: ReactNode }) {
+type Row = 'opened' | 'lasts' | 'pack' | 'used' | 'again' | 'rating';
+
+/** "+ Link": an optional field that isn't on the page until it's wanted (D55). */
+function AddChip({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <View style={styles.group}>
-      <Text style={styles.groupTitle} accessibilityRole="header">
-        {title}
-      </Text>
-      {children}
-    </View>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`Add ${label.toLowerCase()}`}
+      style={({ pressed }) => [styles.addChip, pressed && styles.pressed]}
+    >
+      <Icon name="plus" size={14} strokeWidth={2.4} />
+      <Text style={styles.addChipLabel}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -483,22 +540,45 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 
 const styles = StyleSheet.create({
   field: { gap: space.sm },
-  group: { gap: space.md },
-  groupTitle: { ...text.section, color: colors.ink },
+  product: { flexDirection: 'row', alignItems: 'flex-start', gap: space.lg },
+  names: { flex: 1, minWidth: 0, gap: space.xs },
   // Lets the chips scroll to the screen's edge.
   bleed: { marginRight: -space.xl },
-  expiry: { marginTop: space.sm, borderTopWidth: 1, borderColor: colors.rule },
-  // "The product" and "Yours": the two parts of the form, like the product page's tabs.
-  part: { ...text.subheading, color: colors.ink },
-  yours: { gap: space.xs, paddingTop: space.xl, borderTopWidth: 1, borderColor: colors.rule },
-  center: { alignItems: 'center' },
+  catRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  catChip: {
+    minHeight: touchTarget,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm - 2,
+    paddingLeft: space.md,
+    paddingRight: space.md + 2,
+    borderRadius: radius.full,
+    backgroundColor: colors.chip,
+  },
+  catLabel: { ...text.strong, color: colors.ink },
+  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, paddingHorizontal: space.lg },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, paddingVertical: space.sm },
+  rowLabel: { ...text.body, color: colors.ink },
+  under: { marginTop: space.sm },
+  more: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  addChip: {
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs + 2,
+    paddingLeft: space.md,
+    paddingRight: space.lg,
+    borderRadius: radius.full,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.ledge,
+  },
+  addChipLabel: { ...text.strong, color: colors.ink },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: touchTarget },
+  checkLabel: { ...text.body, color: colors.ink },
   disabled: { opacity: 0.4 },
   flex: { flex: 1 },
-  lines: { gap: space.xs },
-  // Hugs the photo above it: closer than the screen's section gap.
-  soon: { gap: space.xs, marginTop: -space.sm },
-  soonTitle: { ...text.strong, color: colors.ink },
-  suggest: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start', padding: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border },
+  lines: { gap: space.md },
   check: { width: 24, height: 24, borderRadius: radius.sm, borderWidth: 1.5, borderColor: stone[500], alignItems: 'center', justifyContent: 'center' },
   checkOn: { backgroundColor: colors.ink, borderColor: colors.ink },
   source: {

@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Add it yourself, shorter**: small photo beside Brand and Name, one guessed category chip, Have and Used up as tappable lines with their answers, and Shade, Link and Note behind “+” chips. (D55)
 - **Add it yourself, where it goes**: the top of the page reads “Adding something [I have it ▾]”; the pill opens a dropdown (I have it · I want it · I used it up) instead of the Used up · Have · Want switch further down. (D54)
 - **Floating labels**: every text field shows its name inside the box, and the name moves up onto the border when you tap in or type, so a filled field still says what it is. (D53)
 - **Add it yourself, grouped**: fields sit in titled groups (Details, Category, Where you found it, Add to, Note) and show their names as placeholders inside the boxes instead of labels above them. (D52)

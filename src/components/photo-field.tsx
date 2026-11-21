@@ -1,10 +1,11 @@
 import { Image } from 'expo-image';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { toAppError } from '@/lib/errors';
 import { pickPhoto } from '@/lib/photo-picker';
-import { colors, radius, space } from '@/theme/tokens';
+import { colors, radius, space, text } from '@/theme/tokens';
+import { Icon } from './icons';
 import { AppText, Notice, TextAction } from './ui';
 
 /**
@@ -115,3 +116,99 @@ const styles = StyleSheet.create({
   card: { aspectRatio: 0.7, borderRadius: radius.lg, backgroundColor: colors.ground, overflow: 'hidden' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.xl, paddingHorizontal: space.xs },
 });
+
+/**
+ * A small photo tile with a camera button on its corner (D55): Choose photo · Take photo ·
+ * Remove open from the button instead of sitting as links under a big card.
+ */
+export function PhotoThumb({
+  uri,
+  onChange,
+  busy = false,
+  placeholder,
+  width = 104,
+  height = 136,
+}: {
+  uri: string | null;
+  onChange: (uri: string | null) => void;
+  busy?: boolean;
+  placeholder?: ReactNode;
+  width?: number;
+  height?: number;
+}) {
+  const [pickError, setPickError] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const working = busy || preparing;
+
+  const choose = async (source: 'library' | 'camera') => {
+    setPickError(null);
+    setPreparing(true);
+    try {
+      const photo = await pickPhoto(source);
+      if (photo) onChange(photo.uri);
+    } catch (e) {
+      setPickError(toAppError(e).message);
+    } finally {
+      setPreparing(false);
+    }
+  };
+  const menu = () => {
+    // The web has no action sheet: go straight to choosing a file.
+    if (process.env.EXPO_OS === 'web') return void choose('library');
+    Alert.alert(uri ? 'Your photo' : 'Add a photo', undefined, [
+      { text: uri ? 'Choose another' : 'Choose photo', onPress: () => void choose('library') },
+      { text: 'Take photo', onPress: () => void choose('camera') },
+      ...(uri ? [{ text: 'Remove', style: 'destructive' as const, onPress: () => onChange(null) }] : []),
+      { text: 'Cancel', style: 'cancel' as const },
+    ]);
+  };
+
+  return (
+    <View style={[thumb.wrap, { width }]}>
+      <Pressable
+        onPress={menu}
+        disabled={working}
+        accessibilityRole="button"
+        accessibilityLabel={uri ? 'Photo. Change or remove it' : 'Add a photo'}
+        style={[thumb.tile, { width, height }]}
+      >
+        {uri ? <Image source={{ uri }} style={thumb.image} contentFit="contain" transition={150} /> : placeholder}
+        {working ? (
+          <View style={thumb.busy}>
+            <ActivityIndicator color={colors.ink} />
+          </View>
+        ) : null}
+      </Pressable>
+      <Pressable onPress={menu} disabled={working} accessible={false} hitSlop={6} style={[thumb.camera, { top: height - 30 }]}>
+        <Icon name="camera" size={18} />
+      </Pressable>
+      {pickError ? <Text style={thumb.error}>{pickError}</Text> : null}
+    </View>
+  );
+}
+
+const thumb = StyleSheet.create({
+  wrap: { flex: 0 },
+  tile: {
+    borderRadius: radius.xl,
+    backgroundColor: colors.tile,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  image: { position: 'absolute', top: space.sm, bottom: space.sm, left: space.sm, right: space.sm },
+  busy: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255, 255, 255, 0.78)' },
+  camera: {
+    position: 'absolute',
+    right: -6,
+    width: 36,
+    height: 36,
+    borderRadius: radius.full,
+    backgroundColor: colors.ground,
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
+  },
+  error: { ...text.caption, color: colors.danger, marginTop: space.sm },
+});
+

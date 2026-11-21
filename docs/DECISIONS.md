@@ -366,3 +366,13 @@ D52's placeholders vanished once you typed, so a filled box no longer said what 
 *21 Nov 2026*
 
 Where a new product goes (Have, Want or Used up) moved from the Used up · Have · Want switch under Yours to a sentence at the top of the page: "Adding something" on the left and a black pill on the right, "I have it ▾". The pill opens a small dropdown under it, aligned to its right edge: I have it / I want it / I used it up, each with where it goes ("It goes in Have") and a tick on the current one. The questions under Yours still follow the choice. Chosen on the canvas (StatusTopSentence) over a Pinterest-style save sheet, board covers, a split button, a header dropdown, shelves, answer cards, Home's tabs and a switch on the photo. The intro line ("For anything that isn't in the catalogue…") gave way to it; "Only you see this" stays under Yours. Component: `components/status-picker.tsx` (a transparent Modal placed under the pill, so it works inside the scrolling page on Android too).
+
+## D55 · Add it yourself, shorter (canvas SlimOnePage)
+*21 Nov 2026*
+
+The page was about 2½ screens. Now about one and a bit:
+- **Photo beside the name.** A small photo tile (`PhotoThumb`) next to Brand and Product name; its camera button opens Choose photo · Take photo · Remove (on the web it goes straight to choosing a file). The big photo card and its three links are gone from this page.
+- **Category as one chip**, guessed from the name as you type ("Guessed from the name") until you pick one; tapping it shows the full row of icon chips (D51). From a link, the shop's category is kept.
+- **Yours as lines with answers.** Have: Opened · Today, After opening · 12 months, Date on the pack · Add, Routine shelf (switch), then Best before. Used up: Used up · Today, Buy again, Your rating. Each line opens in place (`ExpiryRow`); a date error reopens its line.
+- **Shade, link and note behind "+" chips**; tapping one shows its field. From a link, shade shows when the page had one.
+- **No headings** ("The product", "Details", "Yours", group titles): the sentence at the top (D54) and the floating labels (D53) say what each part is. The catalogue suggestion (links only) is one checkbox line; its explanation is read by screen readers.
