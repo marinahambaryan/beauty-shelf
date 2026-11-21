@@ -15,6 +15,7 @@ import { PhotoSoon } from '@/components/photo-soon';
 import { PlacesSheet, Stickers } from '@/components/places';
 import { CatalogueStatus, SendToCatalogue } from '@/components/send-to-catalogue';
 import { Bottle, Polaroid } from '@/components/shelf';
+import { WhenPicker } from '@/components/when-picker';
 import {
   AppText,
   Button,
@@ -427,17 +428,10 @@ function Editor({
                     open={open === 'finished' || Boolean(errors.finishedAt)}
                     onPress={() => toggle('finished')}
                   >
-                    <TextField
-                      label="Used up on"
-                      placeholder="YYYY-MM-DD"
-                      value={form.finishedAt}
-                      onChangeText={(v) => set('finishedAt', v)}
-                      error={errors.finishedAt}
-                      hint={entry.ownershipStatus !== 'finished' ? 'Leave blank to use today.' : undefined}
-                      keyboardType="numbers-and-punctuation"
-                      autoCorrect={false}
-                      maxLength={10}
-                      trailing={form.finishedAt !== todayISO() ? <TextAction label="Today" onPress={() => set('finishedAt', todayISO())} /> : null}
+                    <WhenPicker
+                      question="About when did you finish it?"
+                      value={/^\d{4}-\d{2}-\d{2}$/.test(form.finishedAt) ? form.finishedAt : todayISO()}
+                      onChange={(iso) => set('finishedAt', iso)}
                     />
                   </Detail>
                 ) : null}
@@ -451,17 +445,14 @@ function Editor({
                       open={open === 'opened' || Boolean(errors.openedOn)}
                       onPress={() => toggle('opened')}
                     >
-                      <TextField
-                        label="Opened on"
-                        placeholder="YYYY-MM-DD"
-                        value={form.openedOn}
-                        onChangeText={(v) => set('openedOn', v)}
-                        error={errors.openedOn}
-                        keyboardType="numbers-and-punctuation"
-                        autoCorrect={false}
-                        maxLength={10}
-                        trailing={form.openedOn !== todayISO() ? <TextAction label="Today" onPress={() => set('openedOn', todayISO())} /> : null}
-                      />
+                      <View style={styles.whenGap}>
+                        <WhenPicker
+                          question="About when did you open it?"
+                          value={/^\d{4}-\d{2}-\d{2}$/.test(form.openedOn) ? form.openedOn : null}
+                          onChange={(iso) => set('openedOn', iso)}
+                        />
+                        {form.openedOn ? <TextAction label="Not opened yet" onPress={() => set('openedOn', '')} /> : null}
+                      </View>
                     </Detail>
                     {/* How long it lasts and the date on the pack, each opening in place (D50). */}
                     <ExpiryRow
@@ -638,6 +629,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.55 },
   // Photo header: edge to edge, warm grey, round white back and more buttons.
   hero: { marginHorizontal: -space.xl, backgroundColor: colors.wash, overflow: 'hidden' },
+  whenGap: { gap: space.md },
   photoChoice: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xs },
   heroArt: { position: 'absolute', left: 48, right: 48, bottom: 20, alignItems: 'center', justifyContent: 'center' },
   heroButton: { position: 'absolute' },

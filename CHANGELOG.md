@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **About when?**: dates are picked with a row of stops (Today, 3 days … 6 months) or an exact date on a small calendar, instead of typing YYYY-MM-DD. (D67)
 - **Shop photo as your Polaroid**: adding from a link keeps the shop’s photo privately as your photo, shown as a Polaroid until the catalogue photo is approved. (D66)
 - **Read from your photo**: adding a photo on Add it yourself fills in the brand, name, shade or size and category from the pack, only where they're empty. Needs the ANTHROPIC_API_KEY secret and the `pack_reads` migration (applied to hosted). (D65)
 - **Empty tabs on Profile**: an empty Empties, Have or Want shows its icon large, a short line and one button. (D65)

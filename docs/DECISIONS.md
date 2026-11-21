@@ -441,3 +441,8 @@ How: the app sends a 1024 px JPEG to the `read-pack` Edge Function, which asks t
 *22 Nov 2026*
 
 Changes D38. Your call: when you add a product from a link, the shop's first photo is loaded into the form as your photo, saved in your private photos (only you see it), and stands as a Polaroid like any photo of yours (D63). Under it: "The shop's photo, only for you. It stands as a Polaroid until the catalogue has its own photo." You can replace or remove it. When an admin approves the product with a catalogue photo, that photo takes over everywhere, and you can switch back to the Polaroid. The page's photo addresses still go to the reviewer as references; shop photos are never put in the shared catalogue without a person choosing and confirming the right to use them. If the shop's photo can't be loaded, the form says "No photo yet" and the drawn stand-in shows.
+
+## D67 · Picking a date: "About when?" stops, with an exact date behind them
+*22 Nov 2026*
+
+Typing YYYY-MM-DD is gone. Opened and Used up (on Add it yourself and on the product page) open a row of stops: Today · 3 days · 1 wk · 2 wk · 1 mo · 2 mo · 3 mo · 6 mo, with the question "About when did you open it?" / "…finish it?". One tap sets the date; a date between stops fills the line up to where it falls. "Exact date" opens a small month calendar in the same place (Monday first, today ringed, no future days, back through earlier months); "Back to 'about when'" closes it. "Not opened yet" clears an opening date. The line's value reads Today, Yesterday or "9 Nov 2026". Chosen on the canvas (Date5About) over quick chips, a calendar alone, a day strip, wheels and the phone's own picker. `components/when-picker.tsx`; date maths in `domain/dates.ts` (tested).

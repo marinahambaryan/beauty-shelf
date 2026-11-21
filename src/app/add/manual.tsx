@@ -11,12 +11,14 @@ import { guessCategory } from '../../../supabase/functions/_shared/product-page'
 import { PhotoThumb } from '@/components/photo-field';
 import { RatingInput } from '@/components/rating';
 import { StatusPicker } from '@/components/status-picker';
+import { WhenPicker } from '@/components/when-picker';
 import { Bottle } from '@/components/shelf';
 import { AppText, Button, Chips, Notice, Screen, TextAction, TextField, TopBar } from '@/components/ui';
 import { SHELF_CAPACITY } from '@/data/collections';
 import { useAddManually } from '@/data/mutations';
 import { useShelf } from '@/data/queries';
 import { extrasPatch, NO_EXTRAS, productLinkSchema, type AddExtras } from '@/domain/add-extras';
+import { daysAgoISO, whenLabel } from '@/domain/dates';
 import { usualLasts } from '@/domain/expiry';
 import {
   CATEGORIES,
@@ -203,6 +205,8 @@ export default function AddManuallyScreen() {
   const openedOn = extras.opened === 'today' ? todayISO() : extras.opened === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(extras.openedOn) ? extras.openedOn : null;
   const bestBefore = expiresOn(openedOn, lasts, extras.packOn);
   const finishedOn = /^\d{4}-\d{2}-\d{2}$/.test(extras.finishedOn) ? extras.finishedOn : null;
+  // When it was used up, as a date for the picker (D67).
+  const usedOn = extras.usedUp === 'today' ? todayISO() : extras.usedUp === 'week' ? daysAgoISO(7) : finishedOn;
 
   return (
     <Screen bottomInset>
@@ -343,33 +347,18 @@ export default function AddManuallyScreen() {
           <View style={styles.card}>
             <ExpiryRow
               label="Opened"
-              value={extras.opened === 'no' ? 'Not yet' : extras.opened === 'today' ? 'Today' : openedOn ? dateLabel(openedOn) : 'Pick a date'}
+              value={extras.opened === 'no' || !openedOn ? 'Not yet' : whenLabel(openedOn)}
               open={openRow === 'opened'}
               onPress={() => toggle('opened')}
             >
+              {/* "About when?" stops, or an exact date (D67). */}
               <View style={styles.lines}>
-                <Chips
-                  options={[
-                    { value: 'no', label: 'Not yet' },
-                    { value: 'today', label: 'Today' },
-                    { value: 'date', label: 'Pick a date' },
-                  ]}
-                  value={extras.opened}
-                  onChange={(v) => put({ opened: v as AddExtras['opened'] })}
-                  accessibilityLabel="Opened?"
+                <WhenPicker
+                  question="About when did you open it?"
+                  value={extras.opened === 'no' ? null : openedOn}
+                  onChange={(iso) => put({ opened: 'date', openedOn: iso })}
                 />
-                {extras.opened === 'date' ? (
-                  <TextField
-                    label="Opened on"
-                    placeholder="YYYY-MM-DD"
-                    value={extras.openedOn}
-                    onChangeText={(v) => put({ openedOn: v })}
-                    error={extraErrors.openedOn}
-                    keyboardType="numbers-and-punctuation"
-                    autoCorrect={false}
-                    maxLength={10}
-                  />
-                ) : null}
+                {extras.opened === 'no' ? null : <TextAction label="Not opened yet" onPress={() => put({ opened: 'no' })} />}
               </View>
             </ExpiryRow>
             <ExpiryRow
@@ -418,35 +407,11 @@ export default function AddManuallyScreen() {
         <View style={styles.card}>
           <ExpiryRow
             label="Used up"
-            value={extras.usedUp === 'today' ? 'Today' : extras.usedUp === 'week' ? 'Last week' : finishedOn ? dateLabel(finishedOn) : 'Pick a date'}
+            value={usedOn ? whenLabel(usedOn) : 'Today'}
             open={openRow === 'used'}
             onPress={() => toggle('used')}
           >
-            <View style={styles.lines}>
-              <Chips
-                options={[
-                  { value: 'today', label: 'Today' },
-                  { value: 'week', label: 'Last week' },
-                  { value: 'date', label: 'Pick a date' },
-                ]}
-                value={extras.usedUp}
-                onChange={(v) => put({ usedUp: v as AddExtras['usedUp'] })}
-                accessibilityLabel="Used it up"
-              />
-              {extras.usedUp === 'date' ? (
-                <TextField
-                  label="Used up on"
-                  placeholder="YYYY-MM-DD"
-                  value={extras.finishedOn}
-                  onChangeText={(v) => put({ finishedOn: v })}
-                  error={extraErrors.finishedOn}
-                  keyboardType="numbers-and-punctuation"
-                  autoCorrect={false}
-                  maxLength={10}
-                  trailing={<TextAction label="Today" onPress={() => put({ finishedOn: todayISO() })} />}
-                />
-              ) : null}
-            </View>
+            <WhenPicker question="About when did you finish it?" value={usedOn} onChange={(iso) => put({ usedUp: 'date', finishedOn: iso })} />
           </ExpiryRow>
           <ExpiryRow
             label="Buy again"
