@@ -28,11 +28,12 @@ export async function sendToCatalogue(
 }
 
 /**
- * Add from a link, "Suggest it for the catalogue" (D38): sends the new product with the
- * page's photo addresses and barcode, for the reviewer to look at. Best effort: the
- * product is already in the library, so a failed suggestion never undoes that.
+ * A product someone adds themselves goes to review for the catalogue unless they switch
+ * "Share with everyone" off (D38, D56). From a link it carries the page's photo addresses
+ * and barcode for the reviewer. Best effort: the product is already in the library, so a
+ * failed suggestion never undoes that.
  */
-export async function suggestFromLink(
+export async function suggestNew(
   db: Supabase,
   libraryItemId: string,
   extra: { pageImages: string[]; barcode: string | null },

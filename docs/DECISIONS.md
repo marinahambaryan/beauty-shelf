@@ -376,3 +376,10 @@ The page was about 2½ screens. Now about one and a bit:
 - **Yours as lines with answers.** Have: Opened · Today, After opening · 12 months, Date on the pack · Add, Routine shelf (switch), then Best before. Used up: Used up · Today, Buy again, Your rating. Each line opens in place (`ExpiryRow`); a date error reopens its line.
 - **Shade, link and note behind "+" chips**; tapping one shows its field. From a link, shade shows when the page had one.
 - **No headings** ("The product", "Details", "Yours", group titles): the sentence at the top (D54) and the floating labels (D53) say what each part is. The catalogue suggestion (links only) is one checkbox line; its explanation is read by screen readers.
+
+## D56 · Products you add go to review by default, and show where they stand
+*21 Nov 2026*
+
+"Suggest it for the catalogue" was a checkbox only on products from a link, and it wasn't clear what it did. Now every product added yourself (typed in or from a link) is sent for review unless you switch it off. At the bottom of Add it yourself, a switch reads **Share with everyone** ("We check it first, then others can find and rate it. Your notes and rating stay private."). Screen readers also hear exactly what the reviewer sees: brand, name, shade or size, category, photo and your email.
+
+The product page shows a small pill under the title of anything you added yourself: **Only you** (not sent) · **In review** · **In the catalogue** · **Not added** (red dot; the Catalogue section further down gives the reviewer's reason and Suggest again). It uses the existing `catalog_submissions` statuses; no schema change. `suggestFromLink` became `suggestNew`; the 20-pending limit still applies, and a failed send never undoes the add. Approving still happens in the admin console.

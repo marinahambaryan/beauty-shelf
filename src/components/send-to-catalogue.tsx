@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { AppText, Button, Notice, Section, TextField } from '@/components/ui';
 import { useSendToCatalogue } from '@/data/mutations';
 import { useSubmission } from '@/data/queries';
-import { canSend } from '@/domain/submissions';
+import { canSend, catalogueStatusLabel } from '@/domain/submissions';
 import { submissionNoteSchema } from '@/domain/validation';
 import { toAppError } from '@/lib/errors';
-import { space } from '@/theme/tokens';
+import { colors, radius, space, stone, text } from '@/theme/tokens';
 
 /**
  * Lets a person share a product they added manually. Nothing leaves their library until they
@@ -83,3 +83,40 @@ export function SendToCatalogue({ personalProductId, quietWhilePending = false }
     </Section>
   );
 }
+
+/**
+ * A small pill by the title of a product you added yourself: Only you · In review ·
+ * In the catalogue · Not added. The Catalogue section further down says more (D56).
+ */
+export function CatalogueStatus({ personalProductId }: { personalProductId: string }) {
+  const submission = useSubmission(personalProductId);
+  if (submission.isPending || submission.isError) return null;
+  const s = submission.data;
+  const label = catalogueStatusLabel(s);
+  return (
+    <View style={[pill.wrap, s?.status === 'pending' && pill.review]} accessible accessibilityLabel={`Catalogue: ${label}`}>
+      <View style={[pill.dot, s?.status === 'pending' || s?.status === 'approved' ? pill.dotOn : s?.status === 'rejected' ? pill.dotNo : pill.dotOff]} />
+      <Text style={pill.label}>{label}</Text>
+    </View>
+  );
+}
+
+const pill = StyleSheet.create({
+  wrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs + 2,
+    alignSelf: 'flex-start',
+    paddingHorizontal: space.md - 2,
+    paddingVertical: space.xs,
+    borderRadius: radius.full,
+    backgroundColor: colors.wash,
+  },
+  review: { backgroundColor: colors.chip },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  dotOn: { backgroundColor: colors.ink },
+  dotNo: { backgroundColor: colors.danger },
+  dotOff: { backgroundColor: stone[500] },
+  label: { ...text.caption, color: colors.ink },
+});
+

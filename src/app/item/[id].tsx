@@ -13,7 +13,7 @@ import { CreditBadge } from '@/components/photo-credit';
 import { ShopStack } from '@/components/where-to-buy';
 import { PhotoSoon } from '@/components/photo-soon';
 import { PlacesSheet, Stickers } from '@/components/places';
-import { SendToCatalogue } from '@/components/send-to-catalogue';
+import { CatalogueStatus, SendToCatalogue } from '@/components/send-to-catalogue';
 import { Bottle } from '@/components/shelf';
 import {
   AppText,
@@ -288,7 +288,7 @@ function Editor({
           </Text>
           <View style={styles.metaRow}>
             <Text style={styles.meta}>
-              {[entry.variant, entry.sourceUrl || entry.source !== 'personal' ? categoryLabel[entry.category] : 'Added manually']
+              {[entry.variant, categoryLabel[entry.category]]
                 .filter(Boolean)
                 .join(' · ')}
             </Text>
@@ -308,6 +308,8 @@ function Editor({
             ) : null}
             {entry.productId ? <RatingLine productId={entry.productId} separator /> : null}
           </View>
+          {/* Added yourself: where it stands with the catalogue (D56). */}
+          {entry.personalProductId && !entry.productId ? <CatalogueStatus personalProductId={entry.personalProductId} /> : null}
         </View>
 
         {tabs ? (

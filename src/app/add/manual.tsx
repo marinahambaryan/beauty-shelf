@@ -31,9 +31,9 @@ import {
 import { personalProductSchema, type PersonalProductForm, type PersonalProductInput } from '@/domain/validation';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
-import { suggestFromLink } from '@/data/submissions';
+import { suggestNew } from '@/data/submissions';
 import { requireSupabase } from '@/lib/supabase';
-import { colors, radius, space, stone, text, touchTarget } from '@/theme/tokens';
+import { colors, radius, space, text, touchTarget } from '@/theme/tokens';
 
 type Params = {
   name?: string;
@@ -71,8 +71,8 @@ export default function AddManuallyScreen() {
   const add = useAddManually();
   const [photo, setPhoto] = useState<string | null>(null);
   // From a link the shop's photo is never used (D38): a drawing stands in until the
-  // catalogue has its own photo. Suggesting it for the catalogue is on by default.
-  const [suggest, setSuggest] = useState(fromLink);
+  // catalogue has its own photo. Sharing it with everyone, after review, is on by default (D56).
+  const [suggest, setSuggest] = useState(true);
   const [saving, setSaving] = useState(false);
   // The "Yours" answers and the link live outside the form's schema: they're optional extras (D49).
   // As on the wireframe: opened today, lasting 12 months, until you say otherwise.
@@ -134,9 +134,9 @@ export default function AddManuallyScreen() {
       },
       {
         onSuccess: async ({ id, partial }) => {
-          if (fromLink && suggest) {
+          if (suggest) {
             setSaving(true);
-            await suggestFromLink(requireSupabase(), id, { pageImages: parseList(params.images).slice(0, 6), barcode: params.barcode ?? null });
+            await suggestNew(requireSupabase(), id, fromLink ? { pageImages: parseList(params.images).slice(0, 6), barcode: params.barcode ?? null } : { pageImages: [], barcode: null });
             setSaving(false);
           }
           router.replace({ pathname: '/item/[id]', params: { id, added: '1', ...(partial ? { partial: '1' } : {}) } });
@@ -491,18 +491,22 @@ export default function AddManuallyScreen() {
       ) : null}
 
       {add.isError ? <Notice>{toAppError(add.error).message}</Notice> : null}
-      {fromLink ? (
-        <Pressable
-          onPress={() => setSuggest((v) => !v)}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: suggest }}
-          accessibilityHint="So others can find it and rate it. We send the brand, name, size and the link, never your notes."
-          style={({ pressed }) => [styles.checkRow, pressed && styles.pressed]}
-        >
-          <View style={[styles.check, suggest && styles.checkOn]}>{suggest ? <Icon name="check" size={14} color={colors.ground} strokeWidth={3} /> : null}</View>
-          <Text style={styles.checkLabel}>Suggest it for the catalogue</Text>
-        </Pressable>
-      ) : null}
+      {/* On by default: a reviewer checks it, then everyone can find it (D56). Status shows on its page. */}
+      <View style={styles.share}>
+        <View style={styles.flex}>
+          <Text style={styles.shareTitle}>Share with everyone</Text>
+          <Text style={styles.small}>We check it first, then others can find and rate it. Your notes and rating stay private.</Text>
+        </View>
+        <Switch
+          value={suggest}
+          onValueChange={setSuggest}
+          accessibilityLabel="Share with everyone"
+          accessibilityHint="A reviewer sees its brand, name, shade or size, category and photo, and your email. Your notes and rating stay private."
+          trackColor={{ false: colors.ledge, true: colors.ink }}
+          thumbColor={colors.ground}
+          ios_backgroundColor={colors.ledge}
+        />
+      </View>
       <Button label="Add to library" onPress={onSubmit} loading={add.isPending || saving} />
     </Screen>
   );
@@ -574,13 +578,11 @@ const styles = StyleSheet.create({
     borderColor: colors.ledge,
   },
   addChipLabel: { ...text.strong, color: colors.ink },
-  checkRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: touchTarget },
-  checkLabel: { ...text.body, color: colors.ink },
+  share: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingTop: space.lg, borderTopWidth: 1, borderColor: colors.rule },
+  shareTitle: { ...text.strong, color: colors.ink },
   disabled: { opacity: 0.4 },
   flex: { flex: 1 },
   lines: { gap: space.md },
-  check: { width: 24, height: 24, borderRadius: radius.sm, borderWidth: 1.5, borderColor: stone[500], alignItems: 'center', justifyContent: 'center' },
-  checkOn: { backgroundColor: colors.ink, borderColor: colors.ink },
   source: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
