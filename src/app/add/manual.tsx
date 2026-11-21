@@ -9,8 +9,9 @@ import { CATEGORY_ICON, Icon } from '@/components/icons';
 import { ExpiryRow, LastsPicker, monthsLabel, PackPicker, packLabel, startingPackDate } from '@/components/expiry';
 import { PhotoField } from '@/components/photo-field';
 import { RatingInput } from '@/components/rating';
+import { StatusPicker } from '@/components/status-picker';
 import { Bottle } from '@/components/shelf';
-import { AppText, Button, Chips, Notice, Screen, Segmented, TextAction, TextField, TopBar } from '@/components/ui';
+import { AppText, Button, Chips, Notice, Screen, TextAction, TextField, TopBar } from '@/components/ui';
 import { SHELF_CAPACITY } from '@/data/collections';
 import { useAddManually } from '@/data/mutations';
 import { useShelf } from '@/data/queries';
@@ -21,8 +22,6 @@ import {
   categoryLabel,
   dateLabel,
   expiresOn,
-  OWNERSHIP_STATUSES,
-  ownershipLabel,
   REPURCHASE_INTENTS,
   repurchaseLabel,
   todayISO,
@@ -160,13 +159,15 @@ export default function AddManuallyScreen() {
           ) : null}
           {missing.size ? (
             <Notice tone="info">{'This shop only shared part of the details. Fill in the rest.'}</Notice>
-          ) : (
-            <AppText variant="bodySoft">Check the details, then add it. Only you can see it.</AppText>
-          )}
+          ) : null}
         </>
-      ) : (
-        <AppText variant="bodySoft">For anything that isn’t in the catalogue. Only you can see it.</AppText>
-      )}
+      ) : null}
+      {/* Where it goes, as a sentence at the top (D54); the questions under Yours follow it. */}
+      <Controller
+        control={control}
+        name="status"
+        render={({ field }) => <StatusPicker value={field.value} onChange={field.onChange} />}
+      />
 
       <Text style={styles.part} accessibilityRole="header">
         The product
@@ -296,23 +297,6 @@ export default function AddManuallyScreen() {
         </Text>
         <AppText variant="bodySoft">Only you see this</AppText>
       </View>
-
-      <Controller
-        control={control}
-        name="status"
-        render={({ field }) => (
-          // The same Used up · Have · Want switch as the product page (design system).
-          <Group title="Add to">
-            <Segmented
-              options={OWNERSHIP_STATUSES.map((s) => ({ value: s, label: ownershipLabel[s] }))}
-              value={field.value}
-              onChange={field.onChange}
-              accessibilityLabel="Add to"
-            />
-
-          </Group>
-        )}
-      />
 
       {status === 'owned' ? (
         <>
