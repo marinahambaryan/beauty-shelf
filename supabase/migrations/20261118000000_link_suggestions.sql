@@ -17,8 +17,6 @@ alter table public.catalog_submissions
 
 grant select (source_url, barcode) on public.catalog_submissions to authenticated;
 
-alter type public.product_event_type add value if not exists 'catalogued';
-
 -- Sending: as before, plus the link (from the product), the page's photo addresses and barcode.
 drop function if exists public.submit_personal_product(uuid, text);
 create or replace function public.submit_personal_product(

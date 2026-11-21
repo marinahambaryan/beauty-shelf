@@ -13,9 +13,6 @@ alter table public.library_items
 
 grant update (on_list) on public.library_items to authenticated;
 
-alter type public.product_event_type add value if not exists 'listed';
-alter type public.product_event_type add value if not exists 'unlisted';
-
 update public.library_items li
    set times_used_up = greatest(
      (select count(*) from public.product_events e where e.library_item_id = li.id and e.event_type = 'finished'),
