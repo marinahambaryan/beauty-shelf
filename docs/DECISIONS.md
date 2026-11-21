@@ -388,3 +388,8 @@ The product page shows a small pill under the title of anything you added yourse
 *21 Nov 2026*
 
 The finished collection is called **Empties**, the beauty community's own word for products you've finished, and it pairs with an empty-jar icon. It's one word, so it no longer wraps in small spaces like "Used up" did. Have and Want stay. Where the app names the collection, it now says Empties: Profile's tabs and empty state ("No empties yet"), the product page switch, "Where is it?", the Add it yourself dropdown ("I finished it · It goes in Empties"), the diary ("Moved to Empties") and the buy-again card. Words for the action stay as they were: "Used up on" (the date), "Mark used up", "Used up 3 Nov". "Already in your library as Have" became "Already in Have." The database value (`finished`) is unchanged.
+
+## D58 · Icons for Have · Want · Empties
+*21 Nov 2026*
+
+Chosen on the canvas (IconsMixTick, set L): **Have** is a tick in a circle, **Want** is a shopping cart with a heart in it, **Empties** is an empty jar with its lid off (the same jar family as the expiry symbol). Other options were bottle levels, jars, everyday symbols, places, rings, a tube, a lipstick, a drop, bags, a shelf, several "empty" jars and trash bags; a trash bag was set aside because finishing a product should feel like a small win, not like throwing it away. `STATUS_ICON` in `components/icons.tsx` maps each status to its icon. They appear on Profile's tabs, the Add to chips, the "I have it ▾" pill and its dropdown, the "Where is it?" sheet, the stickers on the product photo (HAVE, ON YOUR LIST, USED UP) and the diary's used-up entries. Icons always sit beside the word, never alone.

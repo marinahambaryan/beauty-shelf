@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Collection icons**: Have (tick), Want (cart with a heart) and Empties (empty jar) show next to their names on Profile’s tabs, the add choices, “Where is it?” and the stickers on a product’s photo. (D58)
 - **Empties**: the Used up collection is now called Empties (Have · Want · Empties). The dates and “Mark used up” keep their wording. (D57)
 - **Share with everyone, by default**: products you add yourself go to review for the catalogue unless you switch it off; their page shows Only you · In review · In the catalogue · Not added under the title. (D56)
 - **Add it yourself, shorter**: small photo beside Brand and Name, one guessed category chip, Have and Used up as tappable lines with their answers, and Shade, Link and Note behind “+” chips. (D55)

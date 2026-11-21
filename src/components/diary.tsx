@@ -9,10 +9,10 @@ import { Icon, type IconName } from './icons';
 import { openItem } from './ProductRow';
 import { Bottle } from './shelf';
 
-/** The wireframe's icons: + added, open jar opened, empty tub used up, arrow moved. */
+/** The wireframe's icons: + added, open jar opened, empty jar used up (D58), arrow moved. */
 const ICON: Record<ProductEventType, IconName> = {
   added: 'plus',
-  finished: 'usedUp',
+  finished: 'empties',
   repurchased: 'repeat',
   purchased: 'check',
   opened: 'jar',

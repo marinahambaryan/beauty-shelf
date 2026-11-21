@@ -1,4 +1,4 @@
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { colors } from '@/theme/tokens';
 
@@ -36,6 +36,9 @@ export type IconName =
   | 'usedUp'
   | 'archive'
   | 'info'
+  | 'have'
+  | 'want'
+  | 'empties'
   | 'catMakeup'
   | 'catSkincare'
   | 'catHaircare'
@@ -183,6 +186,24 @@ export function Icon({
         <Path {...stroke} d="M3 7h18v4H3zM5 11v9h14v-9M10 15h4" />
       ) : name === 'arrowRight' ? (
         <Path {...stroke} d="M5 12h14M13 6l6 6-6 6" />
+      ) : name === 'have' ? (
+        // Have · Want · Empties (D58, canvas IconsMixTick): a tick, a cart with a heart, an empty jar.
+        <>
+          <Circle {...stroke} cx={12} cy={12} r={9} />
+          <Path {...stroke} d="m8 12.4 2.8 2.8L16 9.8" />
+        </>
+      ) : name === 'want' ? (
+        <>
+          <Path {...stroke} d="M2.5 3.5h2.6l2.3 11.5h10.8l2.3-8.5H6.2" />
+          <Circle {...stroke} cx={9} cy={19.5} r={1.5} />
+          <Circle {...stroke} cx={17} cy={19.5} r={1.5} />
+          <Path {...stroke} d="M13 13.4c-2-1.3-2.8-2.2-2.8-3.2a1.4 1.4 0 0 1 2.8-.5 1.4 1.4 0 0 1 2.8.5c0 1-.8 1.9-2.8 3.2z" />
+        </>
+      ) : name === 'empties' ? (
+        <>
+          <Rect {...stroke} x={9} y={1.5} width={13} height={3.5} rx={1} transform="rotate(18 15.5 3.25)" />
+          <Path {...stroke} d="M6.5 8h11v10.5a2.5 2.5 0 0 1-2.5 2.5H9a2.5 2.5 0 0 1-2.5-2.5z" />
+        </>
       ) : name === 'usedUp' ? (
         <Path {...stroke} d="M4 7h16M6 7l1 13h10l1-13M9 7V4h6v3" />
       ) : name === 'link' ? (
@@ -218,4 +239,11 @@ export const CATEGORY_ICON: Record<'makeup' | 'skincare' | 'haircare' | 'body' |
   fragrance: 'catFragrance',
   tools: 'catTools',
   other: 'catOther',
+};
+
+/** The icon for each collection, wherever it's named: Have, Want, Empties (D58). */
+export const STATUS_ICON: Record<'owned' | 'wishlist' | 'finished', IconName> = {
+  owned: 'have',
+  wishlist: 'want',
+  finished: 'empties',
 };

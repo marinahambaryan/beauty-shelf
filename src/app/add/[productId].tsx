@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { FromEveryone, RatingLine } from '@/components/reviews';
+import { STATUS_ICON } from '@/components/icons';
 import { Bottle } from '@/components/shelf';
 import { PhotoCredit } from '@/components/photo-credit';
 import { ShopStack } from '@/components/where-to-buy';
@@ -172,7 +173,7 @@ export default function AddProductScreen() {
         <>
           <Section label="Add to">
             <Chips
-              options={OWNERSHIP_STATUSES.map((s) => ({ value: s, label: ownershipLabel[s] }))}
+              options={OWNERSHIP_STATUSES.map((s) => ({ value: s, label: ownershipLabel[s], icon: STATUS_ICON[s] }))}
               value={status}
               onChange={setStatus}
               accessibilityLabel="Add to"

@@ -5,9 +5,12 @@ import type { LibraryEntry } from '@/data/library';
 import { dateLabel } from '@/domain/library';
 import { onYourList, placesSentence, stickersOf, usedUpCount, type Sticker } from '@/domain/places';
 import { colors, space, stone, text } from '@/theme/tokens';
+import { Icon, type IconName } from './icons';
 import { Button } from './ui';
 
 const TILT: Record<Sticker['kind'], string> = { have: '-3deg', list: '2deg', usedUp: '-1deg', archived: '-2deg' };
+/** The collection icons on the stickers (D58); archived has none. */
+const STICKER_ICON: Partial<Record<Sticker['kind'], IconName>> = { have: 'have', list: 'want', usedUp: 'empties' };
 
 /**
  * Stickers on the product's photo (D42): HAVE, ON YOUR LIST, USED UP ×2, or one grey
@@ -18,6 +21,7 @@ export function Stickers({ entry, onPress }: { entry: LibraryEntry; onPress?: ()
   if (!stickers.length) return null;
   const tiles = stickers.map((s) => (
     <View key={s.kind} style={[styles.sticker, styles[s.kind], { transform: [{ rotate: TILT[s.kind] }] }]}>
+      {STICKER_ICON[s.kind] ? <Icon name={STICKER_ICON[s.kind]!} size={13} strokeWidth={2.2} color={s.kind === 'have' ? colors.ground : colors.ink} /> : null}
       <Text style={[styles.stickerLabel, s.kind === 'have' && styles.onInk, s.kind === 'archived' && styles.soft]}>{s.label}</Text>
     </View>
   ));
@@ -80,6 +84,7 @@ export function PlacesSheet({
         <Text style={styles.sub}>It can be in more than one place.</Text>
 
         <Row
+          icon="have"
           title="Have"
           sub={have ? 'You have one now. Turn off when you’ve used it up.' : 'Turn on when you have one.'}
           value={have}
@@ -87,6 +92,7 @@ export function PlacesSheet({
           onChange={onHave}
         />
         <Row
+          icon="want"
           title="On your list"
           sub={inWant ? 'It’s in Want. Delete it from ⋯ if you changed your mind.' : 'Want to buy it again. It shows in Want.'}
           value={onYourList(entry)}
@@ -94,6 +100,7 @@ export function PlacesSheet({
           onChange={onList}
         />
         <View style={styles.row}>
+          <Icon name="empties" size={22} />
           <View style={styles.flex}>
             <Text style={styles.rowTitle}>Empties</Text>
             <Text style={styles.rowSub}>{usedLine}</Text>
@@ -108,9 +115,24 @@ export function PlacesSheet({
   );
 }
 
-function Row({ title, sub, value, disabled, onChange }: { title: string; sub: string; value: boolean; disabled: boolean; onChange: (v: boolean) => void }) {
+function Row({
+  icon,
+  title,
+  sub,
+  value,
+  disabled,
+  onChange,
+}: {
+  icon: IconName;
+  title: string;
+  sub: string;
+  value: boolean;
+  disabled: boolean;
+  onChange: (v: boolean) => void;
+}) {
   return (
     <View style={styles.row}>
+      <Icon name={icon} size={22} />
       <View style={styles.flex}>
         <Text style={styles.rowTitle}>{title}</Text>
         <Text style={styles.rowSub}>{sub}</Text>
@@ -132,7 +154,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
   flex: { flex: 1 },
   stickers: { position: 'absolute', left: 14, bottom: 14, alignItems: 'flex-start', gap: 6 },
-  sticker: { height: 24, paddingHorizontal: 9, borderRadius: 7, justifyContent: 'center' },
+  sticker: { height: 24, paddingHorizontal: 9, borderRadius: 7, flexDirection: 'row', alignItems: 'center', gap: 5 },
   have: { backgroundColor: colors.ink },
   list: { backgroundColor: colors.ground, borderWidth: 1.5, borderColor: colors.ink },
   usedUp: { backgroundColor: colors.ground, borderWidth: 1.5, borderColor: colors.ink, borderStyle: 'dashed' },

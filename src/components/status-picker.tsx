@@ -3,7 +3,7 @@ import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions, type Hos
 
 import type { OwnershipStatus } from '@/domain/library';
 import { colors, fonts, radius, space, text, touchTarget } from '@/theme/tokens';
-import { Icon } from './icons';
+import { Icon, STATUS_ICON } from './icons';
 
 /** The choices in the order people think of them: own it, want it, finished it. */
 const CHOICES: { value: OwnershipStatus; label: string; where: string }[] = [
@@ -12,7 +12,7 @@ const CHOICES: { value: OwnershipStatus; label: string; where: string }[] = [
   { value: 'finished', label: 'I finished it', where: 'It goes in Empties' },
 ];
 
-const MENU_WIDTH = 260;
+const MENU_WIDTH = 280;
 
 /**
  * "Adding something  [I have it ▾]": where a new product goes, as a sentence at the top of
@@ -40,6 +40,7 @@ export function StatusPicker({ value, onChange }: { value: OwnershipStatus; onCh
         accessibilityState={{ expanded: anchor !== null }}
         style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
       >
+        <Icon name={STATUS_ICON[current.value]} size={18} color={colors.ground} strokeWidth={2} />
         <Text style={styles.pillLabel}>{current.label}</Text>
         <View style={anchor ? styles.flipped : null}>
           <Icon name="chevronDown" size={16} color={colors.ground} strokeWidth={2.4} />
@@ -64,6 +65,9 @@ export function StatusPicker({ value, onChange }: { value: OwnershipStatus; onCh
                   accessibilityLabel={`${c.label}. ${c.where}.`}
                   style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
                 >
+                  <View style={styles.itemIcon}>
+                    <Icon name={STATUS_ICON[c.value]} size={20} />
+                  </View>
                   <View style={styles.flex}>
                     <Text style={styles.itemLabel}>{c.label}</Text>
                     <Text style={styles.itemWhere}>{c.where}</Text>
@@ -87,7 +91,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
-    paddingHorizontal: space.lg,
+    paddingLeft: space.md + 2,
+    paddingRight: space.lg,
     borderRadius: radius.full,
     backgroundColor: colors.ink,
   },
@@ -112,6 +117,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
   },
   itemPressed: { backgroundColor: colors.wash },
+  itemIcon: { width: 36, height: 36, borderRadius: radius.full, backgroundColor: colors.tile, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1 },
   itemLabel: { fontFamily: fonts.semibold, fontSize: 16, color: colors.ink },
   itemWhere: { ...text.caption, color: colors.inkSoft },

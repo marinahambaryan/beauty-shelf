@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Icon, type IconName } from '@/components/icons';
+import { Icon, STATUS_ICON, type IconName } from '@/components/icons';
 import { openItem } from '@/components/ProductRow';
 import { Bottle, ledgesOf, ShelfLedge, type ShelfProduct } from '@/components/shelf';
 import { EmptyShelf, EmptyWords, PillButton, TAB_SPOTS } from '@/components/empty-shelf';
@@ -132,9 +132,12 @@ export default function ProfileScreen() {
               accessibilityLabel={`${ownershipLabel[s]}, ${counts[s]}`}
               style={[styles.tab, on && styles.tabOn]}
             >
-              <Text style={[styles.tabLabel, on && styles.tabLabelOn]}>
-                {ownershipLabel[s]} <Text style={[styles.tabCount, on && styles.tabCountOn]}>{counts[s]}</Text>
-              </Text>
+              <View style={styles.tabInner}>
+                <Icon name={STATUS_ICON[s]} size={18} color={on ? colors.ink : colors.inkSoft} strokeWidth={on ? 2 : 1.8} />
+                <Text style={[styles.tabLabel, on && styles.tabLabelOn]}>
+                  {ownershipLabel[s]} <Text style={[styles.tabCount, on && styles.tabCountOn]}>{counts[s]}</Text>
+                </Text>
+              </View>
             </Pressable>
           );
         })}
@@ -323,6 +326,7 @@ const styles = StyleSheet.create({
   },
   tab: { flex: 1, height: 46, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderColor: 'transparent', marginBottom: -1 },
   tabOn: { borderColor: colors.ink },
+  tabInner: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
   tabLabel: { ...text.body, color: colors.inkSoft },
   tabLabelOn: { fontFamily: fonts.semibold, color: colors.ink },
   tabCount: { ...text.small, color: colors.inkSoft },
