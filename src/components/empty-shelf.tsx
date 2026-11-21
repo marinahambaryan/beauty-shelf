@@ -27,13 +27,6 @@ export const HOME_SPOTS: readonly (readonly Spot[])[] = [
   [JAR, DROPPER, PUMP, TUBE, BOTTLE],
   [STICK, COMPACT, PENCIL, MINITUBE, COMPACT],
 ];
-/** Profile's small empty shelves, one look per tab. */
-export const TAB_SPOTS = {
-  finished: [TUBE, [42, 30, 8], DROPPER] as readonly Spot[],
-  owned: [JAR, DROPPER, BOTTLE] as readonly Spot[],
-  wishlist: [STICK, [36, 58, 8], TUBE] as readonly Spot[],
-};
-
 
 /**
  * An empty shelf drawn as dashed outlines where products will stand, on the same glass
@@ -100,14 +93,14 @@ export function EmptyShelf({
 }
 
 /** The words under an empty shelf: a quiet title, one or two lines, and an optional button. */
-export function EmptyWords({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
+export function EmptyWords({ title, body, action, center = false }: { title: string; body: string; action?: ReactNode; center?: boolean }) {
   return (
-    <View style={styles.words}>
+    <View style={[styles.words, center && styles.center]}>
       <Text style={styles.title} accessibilityRole="header">
         {title}
       </Text>
-      <Text style={styles.body}>{body}</Text>
-      {action ? <View style={styles.action}>{action}</View> : null}
+      <Text style={[styles.body, center && styles.centerText]}>{body}</Text>
+      {action ? <View style={[styles.action, center && styles.center]}>{action}</View> : null}
     </View>
   );
 }
@@ -133,6 +126,8 @@ const styles = StyleSheet.create({
   notes: { height: 24, flexDirection: 'row', justifyContent: 'space-around', paddingHorizontal: 2 },
   faintNote: { ...text.handSmall, color: stone[400], paddingTop: 5, transform: [{ rotate: '2deg' }] },
   words: { gap: 6 },
+  center: { alignItems: 'center' },
+  centerText: { textAlign: 'center' },
   title: { ...text.subheading, color: colors.ink },
   body: { ...text.body, color: colors.inkSoft, maxWidth: 320 },
   action: { marginTop: 10, alignItems: 'flex-start' },

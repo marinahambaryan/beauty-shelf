@@ -260,7 +260,7 @@ The seed catalogue had real product names but no usable photos (D11, D16). The h
 - **Curation:** most-scanned picks are noisy (mis-tagged brands, names in French or German, nail polish as skincare), so the first catalogue was picked by hand: 59 well-known products from 22 brands, imported by barcode, then names, brands, categories and shades tidied to the brands' own English names. Fragrance is missing: Open Beauty Facts has almost none.
 - **Credit:** `products.image_credit` ("Photo: Open Beauty Facts contributors · CC BY-SA") and `products.source_url` (the product's Open Beauty Facts page) show under the title on the product pages, with a **Source** link. Your own photo needs no credit.
 - **Weak photos:** `products.image_needs_review` flags photos that are small or not upright (17 of 59, mostly makeup). Replace them through the admin console with your own photos, or keep them.
-- **Local development** still uses `supabase/seed.sql` (the database tests depend on its ids); the import runs against any project with the function deployed.
+- **Local development** starts with an empty catalogue since D64; the database tests load `supabase/tests/fixtures/catalog.sql`. The import runs against any project with the function deployed.
 
 ## D44 · Choosing a product's photo in the admin, and where to buy
 *17 Nov 2026*
@@ -420,3 +420,12 @@ The menu from D61 (and "Where is it?") used a sliding Modal, which slid the dim 
 Chosen on the canvas (PlaceholderMore, option 2) over tinted drawings, a sticker, duotone, a silhouette, a sketch, a dotted outline, a monogram and a shelf tag. When the photo shown is your own, it stands as a small Polaroid: a white frame, your photo, the product's name handwritten underneath (the notes font) when there's room, tilted a little by name. It says "this is yours" and lets any snap sit next to catalogue packshots. `Bottle` takes `own`; `Polaroid` is in `components/shelf.tsx`; entries carry `ownPhoto`.
 
 Which photo shows (`shownOwnPhotoPath` in `data/library.ts`): a product you added yourself shows your Polaroid until it's approved; once the catalogue has its photo, that photo shows, unless you chose to keep your Polaroid (new `library_items.keep_own_photo`, migration `20261123000000_keep_own_photo`, applied to hosted). An approval without a catalogue photo keeps yours. A photo you set on a catalogue product always shows, since you picked it over the catalogue's. The product page of an approved product you added says "Catalogue photo · Use my Polaroid" or "Your Polaroid · Use the catalogue photo". Products without your photo keep the drawn stand-in.
+
+## D64 · Empty local catalogue; test products moved to a fixture
+Hosted was cleared of catalogue products, so the local seed is now empty too and `supabase db reset` leaves no products. The old sample products, the Open Beauty Facts products and their shop links moved unchanged to `supabase/tests/fixtures/catalog.sql`, which `scripts/db-test.sh` loads (on the local stack only when `products` is empty). `npm run demo:user` creates the account with an empty library.
+*Reversal:* point `[db.seed] sql_paths` at the fixture again.
+
+## D64 · Profile's empty tabs: the tab's icon, big
+*22 Nov 2026*
+
+The small dashed shelf on an empty Empties, Have or Want tab is replaced by the tab's own icon (empty jar, tick, cart with a heart; D58) large in a soft round tile, then a centred title, one line and one button (canvas EmptyIcon, chosen over faded products, ways to add, a handwritten note, how-it-works steps and suggestions from other tabs; suggestions are kept in mind for later). Have: "Add a product" (opens Add product). Want: "Find products" (Search). Empties has no button: finishing a product is what fills it.

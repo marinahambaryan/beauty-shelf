@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Empty tabs on Profile**: an empty Empties, Have or Want shows its icon large, a short line and one button. (D64)
 - **Polaroids**: your own product photos stand on the shelf as small Polaroids with the name handwritten. Once a product you added is in the catalogue, its catalogue photo shows instead, and you can switch back to your Polaroid on its page. Needs the `keep_own_photo` migration (applied to hosted). (D63)
 - **Smoother sheets**: the menu and “Where is it?” fade their background in while only the sheet slides up. (D62)
 - **One menu on Profile**: a ☰ button opens Diary, Archived and Settings; it shows a dot when the Diary has something new. (D61)

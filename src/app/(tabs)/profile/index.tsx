@@ -6,7 +6,7 @@ import { Icon, STATUS_ICON, type IconName } from '@/components/icons';
 import { openItem } from '@/components/ProductRow';
 import { ProfileMenu } from '@/components/profile-menu';
 import { Bottle, ledgesOf, ShelfLedge, type ShelfProduct } from '@/components/shelf';
-import { EmptyShelf, EmptyWords, PillButton, TAB_SPOTS } from '@/components/empty-shelf';
+import { EmptyWords, PillButton } from '@/components/empty-shelf';
 import { ErrorState, LoadingState, Screen } from '@/components/ui';
 import type { LibraryEntry } from '@/data/library';
 import { useLibrary, useProfile, useRecentEvents, useShelf } from '@/data/queries';
@@ -26,15 +26,22 @@ const TAB_ORDER: readonly OwnershipStatus[] = ['finished', 'owned', 'wishlist'];
 /** The wireframe's greys for this section. */
 const isStatus = (v: unknown): v is OwnershipStatus => typeof v === 'string' && (OWNERSHIP_STATUSES as readonly string[]).includes(v);
 
-/** Each tab's empty state, as on the wireframe. Empties has no button: there's nothing to do yet. */
-const EMPTY: Record<OwnershipStatus, { title: string; body: string; find: boolean }> = {
-  finished: {
-    title: 'No empties yet',
-    body: 'Finish a product and it lands here, with the date, so you know how long it lasted.',
-    find: false,
+/**
+ * Each tab's empty state (D64, canvas EmptyIcon): the tab's icon, big, then a title, one line
+ * and one button. Empties has no button: finishing a product is what fills it.
+ */
+const EMPTY: Record<OwnershipStatus, { title: string; body: string; action: { label: string; href: '/add' | '/search' } | null }> = {
+  finished: { title: 'No empties yet', body: 'Finish a product and it lands here, with how long it lasted.', action: null },
+  owned: {
+    title: 'Nothing in Have yet',
+    body: 'What you own lives here. Add one and it can go on your shelf.',
+    action: { label: 'Add a product', href: '/add' },
   },
-  owned: { title: 'Nothing in Have yet', body: 'What you have lives here. Add one and it can go on your shelf.', find: true },
-  wishlist: { title: 'Nothing in Want yet', body: 'Add products you’d like to try.', find: true },
+  wishlist: {
+    title: 'Nothing in Want yet',
+    body: 'Save products you’d like to try, and buy-agains from Empties.',
+    action: { label: 'Find products', href: '/search' },
+  },
 };
 
 const describeEntry = (e: LibraryEntry) => [e.brand, e.name, e.variant].filter(Boolean).join(', ');
@@ -101,6 +108,7 @@ export default function ProfileScreen() {
   const diarySeen = useDiarySeen();
   const diaryNew = hasNewSince(events.data?.[0]?.at, diarySeen);
   const [menuOpen, setMenuOpen] = useState(false);
+  const emptyAction = EMPTY[status].action;
 
   return (
     <Screen contentStyle={styles.content}>
@@ -222,11 +230,14 @@ export default function ProfileScreen() {
         <ErrorState message={toAppError(library.error).message} onRetry={() => library.refetch()} />
       ) : items.length === 0 ? (
         <View style={styles.empty}>
-          <EmptyShelf ledges={[TAB_SPOTS[status]]} width={180} />
+          <View style={styles.emptyIcon} accessible={false}>
+            <Icon name={STATUS_ICON[status]} size={52} strokeWidth={1.5} />
+          </View>
           <EmptyWords
+            center
             title={EMPTY[status].title}
             body={EMPTY[status].body}
-            action={EMPTY[status].find ? <PillButton label="Find products" onPress={() => router.navigate('/search')} /> : undefined}
+            action={emptyAction ? <PillButton label={emptyAction.label} onPress={() => router.push(emptyAction.href)} /> : undefined}
           />
         </View>
       ) : prefs.view === 'shelf' ? (
@@ -298,7 +309,8 @@ function ListRow({ entry, tab, inRoutine }: { entry: LibraryEntry; tab: Ownershi
 }
 
 const styles = StyleSheet.create({
-  empty: { gap: space.xl, paddingTop: space.xl },
+  empty: { gap: space.lg, paddingTop: space.xxxl, alignItems: 'center' },
+  emptyIcon: { width: 112, height: 112, borderRadius: 56, backgroundColor: colors.wash, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1 },
   pressed: { opacity: 0.55 },
   content: { gap: space.lg },
