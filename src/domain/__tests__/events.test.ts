@@ -1,4 +1,4 @@
-import { describeEvent, diaryGroups, eventParts, eventVerb, type DiaryProduct, type ProductEvent, whenLabel } from '@/domain/events';
+import { describeEvent, diaryGroups, eventParts, eventVerb, hasNewSince, type DiaryProduct, type ProductEvent, whenLabel } from '@/domain/events';
 
 describe('describeEvent', () => {
   test('speaks in Want / Have / Used up', () => {
@@ -161,5 +161,15 @@ describe('diary rows', () => {
       now,
     );
     expect(groups[0]?.rows.map((r) => r.kind)).toEqual(['one', 'one', 'one']);
+  });
+});
+
+describe('hasNewSince (D60)', () => {
+  test('a dot only for something newer than your last look', () => {
+    expect(hasNewSince('2026-11-21T10:00:00Z', '2026-11-20T10:00:00Z')).toBe(true);
+    expect(hasNewSince('2026-11-21T10:00:00Z', '2026-11-21T10:00:00Z')).toBe(false);
+    expect(hasNewSince('2026-11-21T10:00:00Z', null)).toBe(true);
+    expect(hasNewSince('2026-11-21T10:00:00Z', undefined)).toBe(false);
+    expect(hasNewSince(undefined, null)).toBe(false);
   });
 });

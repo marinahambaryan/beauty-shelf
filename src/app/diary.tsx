@@ -1,0 +1,53 @@
+import { useEffect, useMemo } from 'react';
+import { StyleSheet, Text } from 'react-native';
+
+import { Diary } from '@/components/diary';
+import { EmptyWords } from '@/components/empty-shelf';
+import { ErrorState, LoadingState, Screen, TopBar } from '@/components/ui';
+import { useLibrary, useRecentEvents } from '@/data/queries';
+import { diaryGroups } from '@/domain/events';
+import { markDiarySeen } from '@/lib/diary-seen';
+import { toAppError } from '@/lib/errors';
+import { goBack } from '@/lib/navigation';
+import { colors, space, text } from '@/theme/tokens';
+
+/**
+ * The Diary (D60): everything you did, newest first, as the same list Home used to show.
+ * Opened from the clock button on Profile; opening it clears that button's dot.
+ */
+export default function DiaryScreen() {
+  const library = useLibrary();
+  const events = useRecentEvents();
+  const groups = useMemo(
+    () =>
+      diaryGroups(
+        events.data ?? [],
+        new Map((library.data ?? []).map((e) => [e.id, { name: e.name, imageUrl: e.imageUrl, category: e.category }])),
+      ),
+    [events.data, library.data],
+  );
+  const latest = events.data?.[0]?.at;
+  useEffect(() => {
+    if (latest) markDiarySeen(latest);
+  }, [latest]);
+
+  return (
+    <Screen bottomInset>
+      <TopBar onBack={() => goBack('/profile')} title="Diary" />
+      <Text style={styles.lead}>Everything you did, newest first</Text>
+      {events.isPending || library.isPending ? (
+        <LoadingState label="Loading your diary" />
+      ) : events.isError ? (
+        <ErrorState message={toAppError(events.error).message} onRetry={() => events.refetch()} />
+      ) : !events.data?.length ? (
+        <EmptyWords title="Nothing here yet" body="Add, open or finish a product and it shows up here." />
+      ) : (
+        <Diary groups={groups} />
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  lead: { ...text.bodySm, color: colors.inkSoft, marginTop: -space.sm },
+});

@@ -8,11 +8,13 @@ import { Bottle, ledgesOf, ShelfLedge, type ShelfProduct } from '@/components/sh
 import { EmptyShelf, EmptyWords, PillButton, TAB_SPOTS } from '@/components/empty-shelf';
 import { ErrorState, LoadingState, Screen } from '@/components/ui';
 import type { LibraryEntry } from '@/data/library';
-import { useLibrary, useProfile, useShelf } from '@/data/queries';
+import { useLibrary, useProfile, useRecentEvents, useShelf } from '@/data/queries';
 import { OWNERSHIP_STATUSES, ownershipLabel, type OwnershipStatus } from '@/domain/library';
+import { hasNewSince } from '@/domain/events';
 import { isIn } from '@/domain/places';
 import { listLine, PROFILE_SORTS, profileSortHint, profileSortLabel, shelfNote, sortProfile } from '@/domain/profile';
 import { useAuth } from '@/lib/auth';
+import { useDiarySeen } from '@/lib/diary-seen';
 import { toAppError } from '@/lib/errors';
 import { setProfileSort, setProfileView, useProfilePrefs, type ProfileView } from '@/lib/profile-prefs';
 import { colors, fonts, space, text } from '@/theme/tokens';
@@ -93,6 +95,10 @@ export default function ProfileScreen() {
   // Products in your routine (the shelf on Home) say so here.
   const inRoutine = useMemo(() => new Set((shelf.shelf?.items ?? []).map((r) => r.libraryItemId)), [shelf.shelf]);
 
+  const events = useRecentEvents();
+  const diarySeen = useDiarySeen();
+  const diaryNew = hasNewSince(events.data?.[0]?.at, diarySeen);
+
   return (
     <Screen contentStyle={styles.content}>
       <View style={styles.header}>
@@ -107,14 +113,26 @@ export default function ProfileScreen() {
             <Text style={styles.meta}>{data.length ? `${data.length} ${data.length === 1 ? 'product' : 'products'}` : 'No products yet'}</Text>
           </View>
         </View>
-        <Pressable
-          onPress={() => router.push('/settings')}
-          accessibilityRole="button"
-          accessibilityLabel="Settings"
-          style={({ pressed }) => [styles.settings, pressed && styles.pressed]}
-        >
-          <Icon name="sliders" size={22} strokeWidth={1.75} />
-        </Pressable>
+        <View style={styles.headerRight}>
+          {/* The Diary lives here now (D60); a dot while something happened since you last looked. */}
+          <Pressable
+            onPress={() => router.push('/diary')}
+            accessibilityRole="button"
+            accessibilityLabel={diaryNew ? 'Diary, something new' : 'Diary'}
+            style={({ pressed }) => [styles.diary, pressed && styles.pressed]}
+          >
+            <Icon name="clock" size={22} strokeWidth={1.75} />
+            {diaryNew ? <View style={styles.dot} /> : null}
+          </Pressable>
+          <Pressable
+            onPress={() => router.push('/settings')}
+            accessibilityRole="button"
+            accessibilityLabel="Settings"
+            style={({ pressed }) => [styles.settings, pressed && styles.pressed]}
+          >
+            <Icon name="sliders" size={22} strokeWidth={1.75} />
+          </Pressable>
+        </View>
       </View>
 
       <View style={styles.tabs} accessibilityRole="tablist">
@@ -316,6 +334,19 @@ const styles = StyleSheet.create({
   name: { ...text.subheading, color: colors.ink },
   meta: { ...text.caption, color: colors.inkSoft },
   settings: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  diary: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.wash, alignItems: 'center', justifyContent: 'center' },
+  dot: {
+    position: 'absolute',
+    top: 9,
+    right: 9,
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: colors.ink,
+    borderWidth: 2,
+    borderColor: colors.wash,
+  },
   // Tabs: full width, one hairline under all three, a 2 pt line under the current one.
   tabs: {
     flexDirection: 'row',

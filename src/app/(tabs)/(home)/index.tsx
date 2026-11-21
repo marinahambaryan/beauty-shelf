@@ -3,7 +3,6 @@ import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react
 import { Alert, Animated, Pressable, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Diary } from '@/components/diary';
 import { DraggableShelf, type ShelfDropTarget } from '@/components/draggable-shelf';
 import { HaveTray, TRAY_HEIGHT, TrayGhost, type TrayItem } from '@/components/have-tray';
 import { NeedsCard } from '@/components/needs-you';
@@ -16,7 +15,6 @@ import type { LibraryEntry } from '@/data/library';
 import { useSaveShelf } from '@/data/mutations';
 import { useLibrary, useRecentEvents, useShelf } from '@/data/queries';
 import { attentionCards } from '@/domain/attention';
-import { diaryGroups } from '@/domain/events';
 import { moveId } from '@/domain/profile';
 import { useDismissedCards } from '@/lib/dismissed-cards';
 import { toAppError } from '@/lib/errors';
@@ -28,12 +26,9 @@ const PEEK_COUNT = 5;
 
 const describeEntry = (e: LibraryEntry) => [e.brand, e.name, e.variant].filter(Boolean).join(', ');
 
-type HomeTab = 'routine' | 'diary';
-
 /**
- * Home has two tabs. Routine: what needs you (expiring, buy again, opened?), then your
- * shelf — the products you use now, every category on one shelf — and how many products
- * you want, have and have used up. Diary: everything you did, newest first.
+ * Home is your routine: what needs you (expiring, buy again, opened?), then your shelf —
+ * the products you use now, every category on one shelf. The Diary moved to Profile (D60).
  * Only your own data; a feed of other people waits until there are followers.
  */
 export default function HomeScreen() {
@@ -52,16 +47,8 @@ export default function HomeScreen() {
   const [dragging, setDragging] = useState(false);
   // Edit mode, like an iPhone home screen: the routine jiggles, products drag at a touch and show −.
   const [editing, setEditing] = useState(false);
-  const [tab, setTab] = useState<HomeTab>('routine');
   const scroller = useRef<ScrollViewInstance>(null);
   const insets = useSafeAreaInsets();
-  // Switching tabs starts each one from the top, so the tabs stay where your finger is.
-  const showTab = (next: HomeTab) => {
-    setEditing(false);
-    if (next === tab) return;
-    scroller.current?.scrollTo({ y: 0, animated: false });
-    setTab(next);
-  };
   // Leaving Home ends edit mode, as leaving the home screen does on a phone.
   useFocusEffect(useCallback(() => () => setEditing(false), []));
   const saveRoutine = useSaveShelf();
@@ -92,11 +79,6 @@ export default function HomeScreen() {
     });
     return { arranged: list.length > 0, products: list };
   }, [data, shelf.shelf, moved]);
-
-  const diary = useMemo(
-    () => diaryGroups(events.data ?? [], new Map(data.map((e) => [e.id, { name: e.name, imageUrl: e.imageUrl, category: e.category }]))),
-    [events.data, data],
-  );
 
   // Notes on the glass are written in the shelf editor; everything else happens here (D41).
   const editNotes = () =>
@@ -159,7 +141,7 @@ export default function HomeScreen() {
   const trayItems: TrayItem[] = owned
     .filter((e) => !onRoutine.has(e.id))
     .map((e) => ({ key: e.id, name: e.name, category: e.category, uri: e.imageUrl, sub: e.variant, label: describeEntry(e) }));
-  const trayOpen = editing && tab === 'routine';
+  const trayOpen = editing;
   useHideTabBar(trayOpen);
   const dropTarget = useRef<ShelfDropTarget>(null);
   const page = useRef<ComponentRef<typeof View>>(null);
@@ -182,23 +164,12 @@ export default function HomeScreen() {
     <View ref={page} style={styles.page}>
       <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
         <View style={styles.titleRow}>
-          <View style={styles.tabs} accessibilityRole="tablist">
-            {(['routine', 'diary'] as const).map((t) => (
-              <Pressable
-                key={t}
-                onPress={() => showTab(t)}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: tab === t }}
-                hitSlop={8}
-                style={({ pressed }) => [styles.tab, tab === t && styles.tabOn, pressed && styles.pressed]}
-              >
-                <Text style={[styles.tabLabel, tab === t && styles.tabLabelOn]}>{t === 'routine' ? 'Routine' : 'Diary'}</Text>
-              </Pressable>
-            ))}
-          </View>
+          <Text style={[styles.tabLabel, styles.tabLabelOn, styles.title]} accessibilityRole="header">
+            Routine
+          </Text>
           {/* A fixed slot on the right, so the pencil, Done or nothing never changes the row's height. */}
           <View style={styles.action}>
-            {tab === 'diary' ? null : editing ? (
+            {editing ? (
               <Pressable
                 onPress={() => setEditing(false)}
                 accessibilityRole="button"
@@ -217,9 +188,7 @@ export default function HomeScreen() {
         scrollEnabled={!dragging}
         contentStyle={[styles.content, trayOpen && { paddingBottom: TRAY_HEIGHT + insets.bottom + space.xl }]}
       >
-        {tab === 'diary' ? (
-          <Text style={styles.subtitle}>Everything you did, newest first</Text>
-        ) : arranged ? (
+        {arranged ? (
           <Text style={styles.subtitle}>{`What you use now · ${products.length} of ${SHELF_CAPACITY}`}</Text>
         ) : null}
 
@@ -227,14 +196,6 @@ export default function HomeScreen() {
           <LoadingState label="Loading your routine" />
         ) : library.isError ? (
           <ErrorState message={toAppError(library.error).message} onRetry={() => library.refetch()} />
-        ) : tab === 'diary' ? (
-          events.isError ? (
-            <ErrorState message={toAppError(events.error).message} onRetry={() => events.refetch()} />
-          ) : events.isPending ? (
-            <LoadingState label="Loading your diary" />
-          ) : (
-            <Diary groups={diary} />
-          )
         ) : !arranged && editing ? (
           // Starting a routine with the tray open: the empty shelf, waiting for the first product.
           <>
@@ -350,9 +311,7 @@ const styles = StyleSheet.create({
   content: { paddingTop: 18 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md, height: 52 },
   action: { height: 52, justifyContent: 'center' },
-  tabs: { flexDirection: 'row', alignItems: 'flex-end', gap: 24 },
-  tab: { paddingBottom: space.sm, borderBottomWidth: 3, borderColor: 'transparent' },
-  tabOn: { borderColor: colors.ink },
+  title: { paddingBottom: space.sm },
   tabLabel: { ...text.tab, color: stone[500] },
   tabLabelOn: { color: colors.ink },
   done: { height: 40, paddingHorizontal: space.lg, borderRadius: 20, backgroundColor: colors.ink, justifyContent: 'center' },

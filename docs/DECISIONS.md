@@ -398,3 +398,8 @@ Chosen on the canvas (IconsMixTick, set L): **Have** is a tick in a circle, **Wa
 *21 Nov 2026*
 
 "On your list" didn't say it was the Want collection. Everywhere a person reads it, it now says Want: the sticker on the product photo is **WANT** (with the cart icon), the "Where is it?" switch is **Want** ("Turn on to buy it again."), Profile's lines say "In Want · you have one now", the diary says "Added Rose Balm to Want" / "Took … out of Want", and Add it yourself says "It goes in Want". Code names (`onList`, `onYourList`, `listed`) are unchanged.
+
+## D60 · The Diary moves to Profile, behind a clock button
+*21 Nov 2026*
+
+Home is only your routine now: its Routine · Diary tabs are gone and "Routine" is the page's title. The Diary is its own screen (`app/diary.tsx`), opened from a round clock button next to Settings on Profile (canvas ProfDiaryButton). It keeps the list as built in D48 (pictures, folded rows), not the photo grid that was mocked. The button shows a small black dot while something happened since you last opened the Diary; opening it clears the dot. When you last looked is remembered on this device (`lib/diary-seen.ts`), and `hasNewSince` in `domain/events.ts` decides the dot. Other placements mocked: a Library | Diary switch, a Recent strip above the tabs, and a month line under your name.

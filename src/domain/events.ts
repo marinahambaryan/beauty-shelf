@@ -220,3 +220,12 @@ export function foldRows(entries: readonly DiaryEntry[]): DiaryRow[] {
   flush();
   return rows;
 }
+
+/**
+ * Whether the Diary has something you haven't seen (D60): the newest event is after the time
+ * you last opened it. Never opened counts as unseen; nothing while that time is still loading.
+ */
+export function hasNewSince(latest: string | undefined, lastSeen: string | null | undefined): boolean {
+  if (lastSeen === undefined || !latest) return false;
+  return lastSeen === null || latest > lastSeen;
+}

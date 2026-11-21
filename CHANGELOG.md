@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Diary on Profile**: Home is just your routine; the Diary opens from a clock button next to Settings on Profile, with a dot when something new happened. (D60)
 - **Want, not “On your list”**: the sticker, the “Where is it?” switch, Profile’s lines and the diary all say Want now. (D59)
 - **Collection icons**: Have (tick), Want (cart with a heart) and Empties (empty jar) show next to their names on Profile’s tabs, the add choices, “Where is it?” and the stickers on a product’s photo. (D58)
 - **Empties**: the Used up collection is now called Empties (Have · Want · Empties). The dates and “Mark used up” keep their wording. (D57)
