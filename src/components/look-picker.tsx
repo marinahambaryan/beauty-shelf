@@ -17,7 +17,7 @@ export function LookPicker({
   onChange: (look: CollectionLook) => void;
   sample: readonly LibraryEntry[];
 }) {
-  const items = sample.slice(0, 3).map((e) => ({ key: e.id, uri: e.imageUrl, category: e.category, name: e.name }));
+  const items = sample.slice(0, 3).map((e) => ({ key: e.id, uri: e.imageUrl, own: e.ownPhoto, category: e.category, name: e.name }));
   return (
     <View style={styles.grid} accessibilityRole="radiogroup" accessibilityLabel="Look">
       {LOOKS.map((look) => {

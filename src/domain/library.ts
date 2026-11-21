@@ -168,6 +168,7 @@ export type ItemPatch = Partial<{
   lent_to: string | null;
   remind_on: string | null;
   on_list: boolean;
+  keep_own_photo: boolean;
 }>;
 
 /** Archive now; the reason, note and who has it are optional (D37). */

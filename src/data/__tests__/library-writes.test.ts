@@ -82,6 +82,8 @@ const entry = (over: Partial<LibraryEntry> = {}): LibraryEntry => ({
   openedOn: null,
   lastsMonths: null,
   packExpiresOn: null,
+  ownPhoto: false,
+  keepOwnPhoto: false,
   archivedAt: null,
   archiveReason: null,
   archiveNote: null,

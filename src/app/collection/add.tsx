@@ -103,7 +103,7 @@ export default function AddToCollectionScreen() {
                   style={({ pressed }) => [styles.row, pressed && styles.pressed]}
                 >
                   <View style={styles.thumb}>
-                    <Bottle uri={e.imageUrl} category={e.category} name={e.name} scale={0.55} photoHeight={46} />
+                    <Bottle uri={e.imageUrl} own={e.ownPhoto} category={e.category} name={e.name} scale={0.55} photoHeight={46} />
                   </View>
                   <View style={styles.flex}>
                     <AppText variant="name" numberOfLines={2}>

@@ -33,6 +33,7 @@ export function Bottle({
   sub,
   scale = 1,
   photoHeight = 96,
+  own = false,
 }: {
   uri: string | null;
   category: ProductCategory;
@@ -40,7 +41,10 @@ export function Bottle({
   sub?: string | null;
   scale?: number;
   photoHeight?: number;
+  /** The photo is the person's own: it stands as a Polaroid (D63). */
+  own?: boolean;
 }) {
+  if (uri && own) return <Polaroid uri={uri} name={name} height={photoHeight} />;
   if (uri) {
     return (
       <View style={{ width: photoHeight * 0.7, height: photoHeight }} accessible={false}>
@@ -121,6 +125,8 @@ export function Glass() {
 export type ShelfProduct = {
   key: string;
   uri: string | null;
+  /** The photo is the person's own: drawn as a Polaroid (D63). */
+  own?: boolean;
   category: ProductCategory;
   name: string;
   sub?: string | null;
@@ -208,7 +214,7 @@ export function ShelfLedge({
               accessibilityLabel={p.note ? `${p.label}. Note: ${p.note}` : p.label}
               style={({ pressed }) => [styles.product, pressed && styles.pressed]}
             >
-              <Bottle uri={p.uri} category={p.category} name={p.name} sub={p.sub} photoHeight={photoHeight} />
+              <Bottle uri={p.uri} own={p.own} category={p.category} name={p.name} sub={p.sub} photoHeight={photoHeight} />
             </Pressable>
           </View>
           ),
@@ -255,7 +261,40 @@ export function ShelfLedge({
   );
 }
 
+/** A few fixed tilts, picked by name, so a Polaroid always leans the same way. */
+const TILTS = ['-3deg', '2deg', '-1.5deg', '3deg', '-2deg'];
+const tiltOf = (name: string) => TILTS[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % TILTS.length] ?? '0deg';
+
+/**
+ * Your own photo as a small Polaroid leaning on the shelf (D63): a white frame, the photo,
+ * and the product's name handwritten underneath when there's room. It says "this is yours"
+ * and lets any snap look at home next to catalogue packshots.
+ */
+export function Polaroid({ uri, name, height }: { uri: string; name: string; height: number }) {
+  const width = Math.round(height * 0.8);
+  const pad = Math.max(3, Math.round(height * 0.05));
+  const showName = height >= 60;
+  const bottom = showName ? Math.round(height * 0.17) : pad;
+  const caption = name.trim().split(/\s+/).slice(0, 2).join(' ');
+  return (
+    <View
+      accessible={false}
+      style={[styles.polaroid, { width, height, padding: pad, paddingBottom: bottom, transform: [{ rotate: tiltOf(name) }] }]}
+    >
+      <Image source={{ uri }} style={styles.polaroidPhoto} contentFit="cover" transition={150} />
+      {showName ? (
+        <Text numberOfLines={1} style={[styles.polaroidName, { left: pad, right: pad, bottom: 1, fontSize: Math.round(bottom * 0.78) }]}>
+          {caption}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  polaroid: { backgroundColor: colors.ground, borderRadius: 2, boxShadow: '0 3px 10px rgba(0, 0, 0, 0.16)' },
+  polaroidPhoto: { flex: 1, backgroundColor: colors.tile },
+  polaroidName: { position: 'absolute', fontFamily: fonts.hand, color: colors.inkHand, textAlign: 'center' },
   bottle: { alignItems: 'center' },
   body: {
     backgroundColor: colors.bottle,

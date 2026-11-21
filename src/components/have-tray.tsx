@@ -19,6 +19,8 @@ export type TrayItem = {
   name: string;
   category: ProductCategory;
   uri: string | null;
+  /** The photo is the person's own: drawn as a Polaroid (D63). */
+  own?: boolean;
   sub: string | null;
   /** Brand, name and shade, for screen readers. */
   label: string;
@@ -199,7 +201,7 @@ function TrayCard({
       {...responder.panHandlers}
     >
       <View style={styles.cardArt}>
-        <Bottle uri={item.uri} category={item.category} name={item.name} sub={item.sub} photoHeight={70} scale={0.62} />
+        <Bottle uri={item.uri} own={item.own} category={item.category} name={item.name} sub={item.sub} photoHeight={70} scale={0.62} />
       </View>
       <Text style={styles.cardName} numberOfLines={1}>
         {item.name}
@@ -212,7 +214,7 @@ function TrayCard({
 export function TrayGhost({ item }: { item: TrayItem }) {
   return (
     <View style={styles.ghost} pointerEvents="none">
-      <Bottle uri={item.uri} category={item.category} name={item.name} sub={item.sub} photoHeight={96} />
+      <Bottle uri={item.uri} own={item.own} category={item.category} name={item.name} sub={item.sub} photoHeight={96} />
     </View>
   );
 }

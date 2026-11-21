@@ -73,7 +73,7 @@ export default function ArchivedScreen() {
                   style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}
                 >
                   <View style={styles.thumb}>
-                    <Bottle uri={e.imageUrl} category={e.category} name={e.name} photoHeight={52} />
+                    <Bottle uri={e.imageUrl} own={e.ownPhoto} category={e.category} name={e.name} photoHeight={52} />
                   </View>
                   <View style={styles.flex}>
                     <Text style={styles.brand}>{e.brand}</Text>

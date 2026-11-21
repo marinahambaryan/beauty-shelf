@@ -14,7 +14,7 @@ import { ShopStack } from '@/components/where-to-buy';
 import { PhotoSoon } from '@/components/photo-soon';
 import { PlacesSheet, Stickers } from '@/components/places';
 import { CatalogueStatus, SendToCatalogue } from '@/components/send-to-catalogue';
-import { Bottle } from '@/components/shelf';
+import { Bottle, Polaroid } from '@/components/shelf';
 import {
   AppText,
   Button,
@@ -259,7 +259,10 @@ function Editor({
             importantForAccessibility="no-hide-descendants"
             style={[styles.heroArt, { top: insets.top + 44 }]}
           >
-            {entry.imageUrl ? (
+            {entry.imageUrl && entry.ownPhoto ? (
+              // Your own photo stands as a Polaroid here too (D63).
+              <Polaroid uri={entry.imageUrl} name={entry.name} height={200} />
+            ) : entry.imageUrl ? (
               <Image source={{ uri: entry.imageUrl }} style={StyleSheet.absoluteFill} contentFit="contain" transition={150} />
             ) : (
               <Bottle uri={null} category={entry.category} name={entry.name} sub={entry.variant} scale={2} />
@@ -273,7 +276,7 @@ function Editor({
           </View>
           <Stickers entry={entry} onPress={() => setPlacesOpen(true)} />
           {/* Your own photo needs no credit; a catalogue photo does (D43), now as an ⓘ on the photo. */}
-          <CreditBadge credit={entry.photoPath || entry.imagePath ? null : entry.imageCredit} sourceUrl={entry.catalogSourceUrl} />
+          <CreditBadge credit={entry.ownPhoto ? null : entry.imageCredit} sourceUrl={entry.catalogSourceUrl} />
           {entry.productId ? (
             <ShopStack productId={entry.productId} productName={entry.name} top={insets.top + 60} />
           ) : entry.sourceUrl ? (
@@ -310,6 +313,17 @@ function Editor({
           </View>
           {/* Added yourself: where it stands with the catalogue (D56). */}
           {entry.personalProductId && !entry.productId ? <CatalogueStatus personalProductId={entry.personalProductId} /> : null}
+          {/* Added yourself and now in the catalogue: its photo, or your Polaroid if you'd rather (D63). */}
+          {entry.source === 'personal' && entry.productId && entry.imagePath ? (
+            <View style={styles.photoChoice}>
+              <Text style={styles.meta}>{entry.keepOwnPhoto ? 'Your Polaroid' : 'Catalogue photo'}</Text>
+              <TextAction
+                label={entry.keepOwnPhoto ? 'Use the catalogue photo' : 'Use my Polaroid'}
+                onPress={() => update.mutate({ id: entry.id, version: entry.version, patch: { keep_own_photo: !entry.keepOwnPhoto } })}
+                disabled={update.isPending}
+              />
+            </View>
+          ) : null}
         </View>
 
         {tabs ? (
@@ -624,6 +638,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.55 },
   // Photo header: edge to edge, warm grey, round white back and more buttons.
   hero: { marginHorizontal: -space.xl, backgroundColor: colors.wash, overflow: 'hidden' },
+  photoChoice: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xs },
   heroArt: { position: 'absolute', left: 48, right: 48, bottom: 20, alignItems: 'center', justifyContent: 'center' },
   heroButton: { position: 'absolute' },
   heroLeft: { left: 12 },

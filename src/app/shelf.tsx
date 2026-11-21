@@ -197,7 +197,7 @@ function Editor({
 
   const preview = cleaned.flatMap((p) => {
     const e = byId.get(p.libraryItemId);
-    return e ? [{ key: e.id, uri: e.imageUrl, category: e.category, name: e.name, sub: e.variant, note: p.note, label: e.name }] : [];
+    return e ? [{ key: e.id, uri: e.imageUrl, own: e.ownPhoto, category: e.category, name: e.name, sub: e.variant, note: p.note, label: e.name }] : [];
   });
   const ledges = ledgesOf(preview);
   const swapName = swapIn ? byId.get(swapIn)?.name : null;
@@ -351,7 +351,7 @@ function Editor({
 function Thumb({ entry }: { entry: LibraryEntry }) {
   return (
     <View style={styles.thumb}>
-      <Bottle uri={entry.imageUrl} category={entry.category} name={entry.name} scale={0.55} photoHeight={46} />
+      <Bottle uri={entry.imageUrl} own={entry.ownPhoto} category={entry.category} name={entry.name} scale={0.55} photoHeight={46} />
     </View>
   );
 }

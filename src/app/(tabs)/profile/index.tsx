@@ -82,6 +82,7 @@ export default function ProfileScreen() {
         (e): ShelfProduct => ({
           key: e.id,
           uri: e.imageUrl,
+          own: e.ownPhoto,
           category: e.category,
           name: e.name,
           sub: e.variant,
@@ -270,7 +271,7 @@ function ListRow({ entry, tab, inRoutine }: { entry: LibraryEntry; tab: Ownershi
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <View style={styles.thumb} accessible={false} importantForAccessibility="no-hide-descendants">
-        <Bottle uri={entry.imageUrl} category={entry.category} name={entry.name} scale={0.55} photoHeight={42} />
+        <Bottle uri={entry.imageUrl} own={entry.ownPhoto} category={entry.category} name={entry.name} scale={0.55} photoHeight={42} />
       </View>
       <View style={styles.flex}>
         <Text style={styles.brand} numberOfLines={1}>

@@ -238,6 +238,7 @@ function ShelfView({ collection, items }: { collection: CollectionSummary; items
           products={ledge.map((it) => ({
             key: it.key,
             uri: it.uri,
+            own: it.own,
             category: it.category,
             name: it.name,
             sub: it.variant,
@@ -368,7 +369,7 @@ function ShoppingList({ items }: { items: DisplayItem[] }) {
 function Thumb({ item, big = false }: { item: DisplayItem; big?: boolean }) {
   return (
     <View style={big ? styles.thumbBig : styles.thumb}>
-      <Bottle uri={item.uri} category={item.category} name={item.name} scale={big ? 0.9 : 0.55} photoHeight={big ? 120 : 46} />
+      <Bottle uri={item.uri} own={item.own} category={item.category} name={item.name} scale={big ? 0.9 : 0.55} photoHeight={big ? 120 : 46} />
     </View>
   );
 }

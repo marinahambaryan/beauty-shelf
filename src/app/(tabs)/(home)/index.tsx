@@ -67,6 +67,7 @@ export default function HomeScreen() {
             {
               key: e.id,
               uri: e.imageUrl,
+              own: e.ownPhoto,
               category: e.category,
               name: e.name,
               sub: e.variant,
@@ -140,7 +141,7 @@ export default function HomeScreen() {
   const onRoutine = new Set(products.map((p) => p.key));
   const trayItems: TrayItem[] = owned
     .filter((e) => !onRoutine.has(e.id))
-    .map((e) => ({ key: e.id, name: e.name, category: e.category, uri: e.imageUrl, sub: e.variant, label: describeEntry(e) }));
+    .map((e) => ({ key: e.id, name: e.name, category: e.category, uri: e.imageUrl, own: e.ownPhoto, sub: e.variant, label: describeEntry(e) }));
   const trayOpen = editing;
   useHideTabBar(trayOpen);
   const dropTarget = useRef<ShelfDropTarget>(null);
@@ -215,7 +216,7 @@ export default function HomeScreen() {
                 <View style={styles.peek} accessibilityLabel={`In Have: ${owned.map((e) => e.name).join(', ')}`}>
                   {owned.slice(0, PEEK_COUNT).map((e) => (
                     <View key={e.id} style={styles.peekItem}>
-                      <Bottle uri={e.imageUrl} category={e.category} name={e.name} sub={e.variant} photoHeight={54} />
+                      <Bottle uri={e.imageUrl} own={e.ownPhoto} category={e.category} name={e.name} sub={e.variant} photoHeight={54} />
                       <Text style={styles.peekName} numberOfLines={1}>
                         {e.name}
                       </Text>

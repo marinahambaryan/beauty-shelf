@@ -19,6 +19,8 @@ export type DisplayItem = {
   variant: string | null;
   category: ProductCategory;
   uri: string | null;
+  /** The photo is the person's own: drawn as a Polaroid (D63). */
+  own?: boolean;
   checked: boolean | null;
   quantity: number | null;
 };
@@ -41,6 +43,7 @@ export function displayItems(collection: CollectionSummary, library: readonly Li
         variant: p.variant,
         category: p.category,
         uri: entry ? entry.imageUrl : (i.product?.imageUrl ?? null),
+        own: entry?.ownPhoto ?? false,
         checked: i.checked,
         quantity: i.quantity,
       },
@@ -106,7 +109,7 @@ export function CollectionCard({
 const lookName: Record<CollectionLook, string> = { mini_shelf: 'mini shelf', pouch: 'pouch', basket: 'wire basket', board: 'board' };
 
 /** Just the drawing, also used by the look picker. Decorative: the card carries the words. */
-export function LookArt({ look, items }: { look: CollectionLook; items: readonly Pick<DisplayItem, 'key' | 'uri' | 'category' | 'name'>[] }) {
+export function LookArt({ look, items }: { look: CollectionLook; items: readonly Pick<DisplayItem, 'key' | 'uri' | 'own' | 'category' | 'name'>[] }) {
   return (
     <View accessible={false} importantForAccessibility="no-hide-descendants">
       {look === 'mini_shelf' ? (
@@ -122,7 +125,7 @@ export function LookArt({ look, items }: { look: CollectionLook; items: readonly
   );
 }
 
-type ArtItems = { items: readonly Pick<DisplayItem, 'key' | 'uri' | 'category' | 'name'>[] };
+type ArtItems = { items: readonly Pick<DisplayItem, 'key' | 'uri' | 'own' | 'category' | 'name'>[] };
 
 function MiniShelf({ items }: ArtItems) {
   const heights = [74, 86, 62, 90, 70];
@@ -130,7 +133,7 @@ function MiniShelf({ items }: ArtItems) {
     <View style={styles.mini}>
       <View style={styles.miniRow}>
         {items.slice(0, 5).map((it, i) => (
-          <Bottle key={it.key} uri={it.uri} category={it.category} name={it.name} scale={0.7} photoHeight={heights[i] ?? 70} />
+          <Bottle key={it.key} uri={it.uri} own={it.own} category={it.category} name={it.name} scale={0.7} photoHeight={heights[i] ?? 70} />
         ))}
       </View>
       <Glass />
@@ -147,7 +150,7 @@ function Pouch({ items }: ArtItems) {
       <View style={styles.pouchProducts}>
         {shown.map((it, i) => (
           <View key={it.key} style={{ transform: [{ rotate: TILTS[i] ?? '0deg' }], marginHorizontal: -8 }}>
-            <Bottle uri={it.uri} category={it.category} name={it.name} scale={0.8} photoHeight={[98, 114, 106][i] ?? 100} />
+            <Bottle uri={it.uri} own={it.own} category={it.category} name={it.name} scale={0.8} photoHeight={[98, 114, 106][i] ?? 100} />
           </View>
         ))}
       </View>
@@ -175,7 +178,7 @@ function Basket({ items }: ArtItems) {
       <View style={styles.basketProducts}>
         {shown.map((it, i) => (
           <View key={it.key} style={{ transform: [{ rotate: ['-9deg', '5deg', '-3deg'][i] ?? '0deg' }], marginHorizontal: -10 }}>
-            <Bottle uri={it.uri} category={it.category} name={it.name} scale={0.8} photoHeight={[100, 118, 92][i] ?? 100} />
+            <Bottle uri={it.uri} own={it.own} category={it.category} name={it.name} scale={0.8} photoHeight={[100, 118, 92][i] ?? 100} />
           </View>
         ))}
       </View>
@@ -201,7 +204,7 @@ function Board({ items }: ArtItems) {
   const [a, b, c] = items;
   const cell = (it: (typeof items)[number] | undefined, big: boolean) => (
     <View style={[styles.cell, big && styles.big]}>
-      {it ? <Bottle uri={it.uri} category={it.category} name={it.name} scale={big ? 0.9 : 0.5} photoHeight={big ? 104 : 50} /> : null}
+      {it ? <Bottle uri={it.uri} own={it.own} category={it.category} name={it.name} scale={big ? 0.9 : 0.5} photoHeight={big ? 104 : 50} /> : null}
     </View>
   );
   return (

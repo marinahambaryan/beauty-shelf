@@ -24,8 +24,12 @@ export type LibraryEntry = {
   name: string;
   variant: string | null;
   category: ProductCategory;
-  /** What to show: the person's own photo (signed URL) when there is one, else the catalogue's. */
+  /** What to show: the person's own photo (signed URL) or the catalogue's; see withPhotos (D63). */
   imageUrl: string | null;
+  /** The photo shown is the person's own: it stands as a Polaroid (D63). */
+  ownPhoto: boolean;
+  /** Added yourself and now in the catalogue: keep your Polaroid instead of the catalogue photo. */
+  keepOwnPhoto: boolean;
   /** The person's own photo of this entry, in the private product-photos bucket. */
   photoPath: string | null;
   /** The photo given when a product was added manually, in the same bucket. */
@@ -65,7 +69,7 @@ export type LibraryEntry = {
 
 const LIBRARY_SELECT = `
   id, catalog_variant_id, personal_product_id, photo_path, ownership_status, usage_status, rating, notes, repurchase_intent,
-  finished_at, opened_on, lasts_months, pack_expires_on, position, created_at, updated_at, version,
+  finished_at, opened_on, lasts_months, pack_expires_on, keep_own_photo, position, created_at, updated_at, version,
   archived_at, archive_reason, archive_note, lent_to, remind_on, on_list, times_used_up,
   product_variants(label, image_url, product_id, products(name, category, image_url, image_credit, source_url, brands(name))),
   personal_products(brand_name, name, category, variant_label, image_path, source_url, linked_variant_id,
@@ -92,6 +96,8 @@ export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
       openedOn: row.opened_on,
       lastsMonths: row.lasts_months,
       packExpiresOn: row.pack_expires_on,
+      keepOwnPhoto: row.keep_own_photo,
+      ownPhoto: false,
       archivedAt: row.archived_at,
       archiveReason: isArchiveReason(row.archive_reason) ? row.archive_reason : null,
       archiveNote: row.archive_note,
@@ -125,7 +131,7 @@ export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
     }
     const p = row.personal_products;
     // Once the catalogue has it (D38), it shows the catalogue photo and everyone's ratings;
-    // your own photo, if you gave one, still wins (withPhotos).
+    // your own photo only if you chose to keep your Polaroid (D63, withPhotos).
     const linked = p?.linked ?? null;
     return {
       ...base,
@@ -151,20 +157,35 @@ export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
  * Own photos live in a private bucket, so each is shown through a short-lived signed URL,
  * fetched in one request for the whole library. A photo that can't be signed falls back
  * to the catalogue image (or the neutral stand-in) rather than failing the list.
+ * Which own photo is shown is `shownOwnPhotoPath` (D63).
  */
 async function withPhotos(db: Supabase, entries: LibraryEntry[]): Promise<LibraryEntry[]> {
-  const paths = [...new Set(entries.map(ownPhotoPath).filter((p): p is string => Boolean(p)))];
+  const paths = [...new Set(entries.map(shownOwnPhotoPath).filter((p): p is string => Boolean(p)))];
   if (!paths.length) return entries;
   const urls = await signPhotos(db, paths).catch(() => new Map<string, string>());
   return entries.map((e) => {
-    const path = ownPhotoPath(e);
+    const path = shownOwnPhotoPath(e);
     const url = path ? urls.get(path) : undefined;
-    return url ? { ...e, imageUrl: url } : e;
+    return url ? { ...e, imageUrl: url, ownPhoto: true } : e;
   });
 }
 
 /** The person's own photo wins over the one given when added manually. */
 export const ownPhotoPath = (e: Pick<LibraryEntry, 'photoPath' | 'imagePath'>) => e.photoPath ?? e.imagePath;
+
+/**
+ * The own photo to show, if any (D63). A product you added yourself shows yours until the
+ * catalogue has it; then the catalogue photo, unless you chose to keep your Polaroid. A photo
+ * you set on a catalogue product is always shown: you chose it over the catalogue's.
+ */
+export function shownOwnPhotoPath(
+  e: Pick<LibraryEntry, 'source' | 'productId' | 'photoPath' | 'imagePath' | 'keepOwnPhoto' | 'imageUrl'>,
+): string | null {
+  const own = ownPhotoPath(e);
+  // Approved, with a catalogue photo to show instead (an approval without one keeps yours).
+  if (e.source === 'personal' && e.productId && e.imageUrl && !e.keepOwnPhoto) return null;
+  return own;
+}
 
 export type LibraryCounts = Record<OwnershipStatus | 'all', number>;
 

@@ -38,7 +38,7 @@ export const ProductTile = memo(function ProductTile({ entry, height = 150 }: { 
       accessibilityRole="button"
       accessibilityLabel={describe(entry)}
     >
-      <Bottle uri={entry.imageUrl} category={entry.category} name={entry.name} sub={entry.variant} photoHeight={height - 30} />
+      <Bottle uri={entry.imageUrl} own={entry.ownPhoto} category={entry.category} name={entry.name} sub={entry.variant} photoHeight={height - 30} />
     </Pressable>
   );
 });

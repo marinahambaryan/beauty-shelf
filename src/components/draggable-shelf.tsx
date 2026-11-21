@@ -214,7 +214,7 @@ export function DraggableShelf({
             { transform: [{ translateX: pan.x }, { translateY: pan.y }, { scale: 1.12 }] },
           ]}
         >
-          <Bottle uri={lifted.uri} category={lifted.category} name={lifted.name} sub={lifted.sub} photoHeight={drag.photoHeight} />
+          <Bottle uri={lifted.uri} own={lifted.own} category={lifted.category} name={lifted.name} sub={lifted.sub} photoHeight={drag.photoHeight} />
         </Animated.View>
       ) : null}
     </View>
@@ -348,7 +348,7 @@ function DragCell({
         <View style={[styles.slot, { height: Math.round(photoHeight * 0.85), width: Math.min(56, Math.round(photoHeight * 0.6)) }]} />
       ) : (
         <Animated.View style={[styles.product, editing && { transform: [{ rotate: turn }] }]}>
-          <Bottle uri={product.uri} category={product.category} name={product.name} sub={product.sub} photoHeight={photoHeight} />
+          <Bottle uri={product.uri} own={product.own} category={product.category} name={product.name} sub={product.sub} photoHeight={photoHeight} />
           {editing && onRemove ? (
             <Pressable
               onPress={onRemove}

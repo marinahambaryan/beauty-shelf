@@ -413,3 +413,10 @@ Profile's header has one round menu button (☰) instead of the clock and the se
 *21 Nov 2026*
 
 The menu from D61 (and "Where is it?") used a sliding Modal, which slid the dim background up together with the sheet, so the whole screen seemed to move. A shared `Sheet` (`components/sheet.tsx`) now fades the background in while only the white sheet slides up (280 ms, easing out), and on closing both go together (200 ms) before the next page opens, so a menu row doesn't open a page under a half-closed sheet. With Reduce Motion it appears and goes at once. The Profile menu and "Where is it?" use it.
+
+## D63 · Your own photo is a Polaroid; after approval, the catalogue photo unless you keep it
+*21 Nov 2026*
+
+Chosen on the canvas (PlaceholderMore, option 2) over tinted drawings, a sticker, duotone, a silhouette, a sketch, a dotted outline, a monogram and a shelf tag. When the photo shown is your own, it stands as a small Polaroid: a white frame, your photo, the product's name handwritten underneath (the notes font) when there's room, tilted a little by name. It says "this is yours" and lets any snap sit next to catalogue packshots. `Bottle` takes `own`; `Polaroid` is in `components/shelf.tsx`; entries carry `ownPhoto`.
+
+Which photo shows (`shownOwnPhotoPath` in `data/library.ts`): a product you added yourself shows your Polaroid until it's approved; once the catalogue has its photo, that photo shows, unless you chose to keep your Polaroid (new `library_items.keep_own_photo`, migration `20261123000000_keep_own_photo`, applied to hosted). An approval without a catalogue photo keeps yours. A photo you set on a catalogue product always shows, since you picked it over the catalogue's. The product page of an approved product you added says "Catalogue photo · Use my Polaroid" or "Your Polaroid · Use the catalogue photo". Products without your photo keep the drawn stand-in.
