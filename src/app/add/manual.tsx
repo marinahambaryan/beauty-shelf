@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 
@@ -33,6 +33,7 @@ import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
 import { suggestNew } from '@/data/submissions';
 import { readPack } from '@/data/read-pack';
+import { photoFromUrl } from '@/lib/photo-picker';
 import { requireSupabase } from '@/lib/supabase';
 import { colors, radius, space, text, touchTarget } from '@/theme/tokens';
 
@@ -71,8 +72,8 @@ export default function AddManuallyScreen() {
   const fromLink = params.from === 'link';
   const add = useAddManually();
   const [photo, setPhoto] = useState<string | null>(null);
-  // From a link the shop's photo is never used (D38): a drawing stands in until the
-  // catalogue has its own photo. Sharing it with everyone, after review, is on by default (D56).
+  // From a link, the shop's first photo is kept privately as your photo, shown as a Polaroid
+  // until the catalogue has its own (D66). Sharing it with everyone, after review, is on by default (D56).
   const [suggest, setSuggest] = useState(true);
   const [saving, setSaving] = useState(false);
   // The "Yours" answers and the link live outside the form's schema: they're optional extras (D49).
@@ -110,11 +111,30 @@ export default function AddManuallyScreen() {
   });
   const [category, name, status] = useWatch({ control, name: ['category', 'name', 'status'] });
 
+  // The shop's photo, loaded once when the form opens from a link (D66). Replace or remove it like any photo.
+  const shopImage = fromLink ? (parseList(params.images)[0] ?? null) : null;
+  const [fromShop, setFromShop] = useState(false);
+  useEffect(() => {
+    if (!shopImage) return;
+    let live = true;
+    photoFromUrl(shopImage)
+      .then((p) => {
+        if (!live) return;
+        setPhoto((current) => current ?? p.uri);
+        setFromShop(true);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [shopImage]);
+
   // Reading the pack from your photo (D65): fills in only what's still empty; you edit the rest.
   const [reading, setReading] = useState(false);
   const [filledFromPhoto, setFilledFromPhoto] = useState(false);
   const onPhoto = (uri: string | null) => {
     setPhoto(uri);
+    setFromShop(false);
     setFilledFromPhoto(false);
     if (!uri) return;
     setReading(true);
@@ -273,8 +293,11 @@ export default function AddManuallyScreen() {
           Filled in from your photo. Check it and change anything that’s off.
         </Text>
       ) : null}
+      {fromShop && photo ? (
+        <Text style={styles.small}>The shop’s photo, only for you. It stands as a Polaroid until the catalogue has its own photo.</Text>
+      ) : null}
       {fromLink && !photo ? (
-        <Text style={styles.small}>Photo coming soon: we don’t use shop photos. Until it’s in the catalogue, it stands on your shelf as a drawing.</Text>
+        <Text style={styles.small}>No photo yet. Add your own, or it stands on your shelf as a drawing until it’s in the catalogue.</Text>
       ) : null}
 
       {/* One chip with the category, guessed from the name; tap it for the full row (D51, D55). */}
