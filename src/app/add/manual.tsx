@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 
 import { CATEGORY_ICON, Icon } from '@/components/icons';
@@ -32,6 +32,7 @@ import { personalProductSchema, type PersonalProductForm, type PersonalProductIn
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
 import { suggestNew } from '@/data/submissions';
+import { readPack } from '@/data/read-pack';
 import { requireSupabase } from '@/lib/supabase';
 import { colors, radius, space, text, touchTarget } from '@/theme/tokens';
 
@@ -96,7 +97,7 @@ export default function AddManuallyScreen() {
   const [catTouched, setCatTouched] = useState(Boolean(startCategory));
   const [catOpen, setCatOpen] = useState(false);
 
-  const { control, handleSubmit, setValue } = useForm<PersonalProductForm, unknown, PersonalProductInput>({
+  const { control, handleSubmit, setValue, getValues } = useForm<PersonalProductForm, unknown, PersonalProductInput>({
     resolver: zodResolver(personalProductSchema),
     defaultValues: {
       brand: params.brand ?? '',
@@ -108,6 +109,38 @@ export default function AddManuallyScreen() {
     },
   });
   const [category, name, status] = useWatch({ control, name: ['category', 'name', 'status'] });
+
+  // Reading the pack from your photo (D65): fills in only what's still empty; you edit the rest.
+  const [reading, setReading] = useState(false);
+  const [filledFromPhoto, setFilledFromPhoto] = useState(false);
+  const onPhoto = (uri: string | null) => {
+    setPhoto(uri);
+    setFilledFromPhoto(false);
+    if (!uri) return;
+    setReading(true);
+    readPack(requireSupabase(), uri)
+      .then((read) => {
+        if (!read) return;
+        let filled = false;
+        const fill = (field: 'brand' | 'name' | 'variantLabel', value: string | null) => {
+          if (!value || (getValues(field) ?? '').trim()) return;
+          setValue(field, value, { shouldDirty: true });
+          filled = true;
+        };
+        fill('brand', read.brand);
+        fill('name', read.name);
+        if (read.variant && !(getValues('variantLabel') ?? '').trim()) {
+          fill('variantLabel', read.variant);
+          setShown((v) => ({ ...v, shade: true }));
+        }
+        if (read.category && !catTouched) {
+          setValue('category', read.category);
+          filled = true;
+        }
+        setFilledFromPhoto(filled);
+      })
+      .finally(() => setReading(false));
+  };
 
   const onSubmit = handleSubmit((values) => {
     const { patch, errors } = extrasPatch(values.status, { ...extras, lastsMonths: lasts });
@@ -183,7 +216,7 @@ export default function AddManuallyScreen() {
       <View style={styles.product}>
         <PhotoThumb
           uri={photo}
-          onChange={setPhoto}
+          onChange={onPhoto}
           busy={add.isPending && Boolean(photo)}
           placeholder={<Bottle uri={null} category={category} name={name || 'Product'} scale={0.9} />}
         />
@@ -230,6 +263,16 @@ export default function AddManuallyScreen() {
           />
         </View>
       </View>
+      {reading ? (
+        <View style={styles.readRow} accessibilityLiveRegion="polite">
+          <ActivityIndicator size="small" color={colors.ink} />
+          <Text style={styles.small}>Reading the pack…</Text>
+        </View>
+      ) : filledFromPhoto ? (
+        <Text style={styles.small} accessibilityLiveRegion="polite">
+          Filled in from your photo. Check it and change anything that’s off.
+        </Text>
+      ) : null}
       {fromLink && !photo ? (
         <Text style={styles.small}>Photo coming soon: we don’t use shop photos. Until it’s in the catalogue, it stands on your shelf as a drawing.</Text>
       ) : null}
@@ -545,6 +588,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 const styles = StyleSheet.create({
   field: { gap: space.sm },
   product: { flexDirection: 'row', alignItems: 'flex-start', gap: space.lg },
+  readRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   names: { flex: 1, minWidth: 0, gap: space.xs },
   // Lets the chips scroll to the screen's edge.
   bleed: { marginRight: -space.xl },

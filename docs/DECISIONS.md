@@ -429,3 +429,10 @@ Hosted was cleared of catalogue products, so the local seed is now empty too and
 *22 Nov 2026*
 
 The small dashed shelf on an empty Empties, Have or Want tab is replaced by the tab's own icon (empty jar, tick, cart with a heart; D58) large in a soft round tile, then a centred title, one line and one button (canvas EmptyIcon, chosen over faded products, ways to add, a handwritten note, how-it-works steps and suggestions from other tabs; suggestions are kept in mind for later). Have: "Add a product" and Want: "Find products" both open the Search tab, not the separate Add product sheet (a copy of the same search). Empties has no button: finishing a product is what fills it.
+
+## D65 · Reading the pack from your photo
+*22 Nov 2026*
+
+Adding a photo on Add it yourself (typed in or from a link) now reads the pack and fills in what's still empty: brand, product name, shade or size (the Shade field appears), and the category unless you picked one. Anything you or the link already filled in is never overwritten, and everything stays editable. While it reads, "Reading the pack…" shows under the photo; then "Filled in from your photo. Check it and change anything that's off."
+
+How: the app sends a 1024 px JPEG to the `read-pack` Edge Function, which asks the Anthropic API (model `claude-haiku-5-5`, override with `READ_PACK_MODEL`) to read the printed text and answer with JSON, then keeps only short strings and a known category. The photo isn't stored by this. Signed-in only, 30 reads a day each (`claim_pack_read`, migration `20261124000000_pack_reads`, applied to hosted). It needs the `ANTHROPIC_API_KEY` secret in Supabase; without it the function answers `not_configured` and the form just stays as it is. Search by photo (canvas Photo*) will use the same function.
