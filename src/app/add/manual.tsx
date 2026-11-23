@@ -19,7 +19,6 @@ import { useAddManually } from '@/data/mutations';
 import { useShelf } from '@/data/queries';
 import { extrasPatch, NO_EXTRAS, productLinkSchema, type AddExtras } from '@/domain/add-extras';
 import { daysAgoISO, whenLabel } from '@/domain/dates';
-import { usualLasts } from '@/domain/expiry';
 import {
   CATEGORIES,
   categoryLabel,
@@ -199,9 +198,8 @@ export default function AddManuallyScreen() {
       },
     );
   });
-  // Until you pick one, After opening starts on what packs like this usually say (D50).
-  const usual = usualLasts(category, name ?? '');
-  const lasts = extras.lastsMonths ?? usual?.months ?? null;
+  // No guess: After opening stays empty until the person sets it from their pack's jar (23 Nov).
+  const lasts = extras.lastsMonths;
   const openedOn = extras.opened === 'today' ? todayISO() : extras.opened === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(extras.openedOn) ? extras.openedOn : null;
   const bestBefore = expiresOn(openedOn, lasts, extras.packOn);
   const finishedOn = /^\d{4}-\d{2}-\d{2}$/.test(extras.finishedOn) ? extras.finishedOn : null;
@@ -365,11 +363,14 @@ export default function AddManuallyScreen() {
               label="After opening"
               value={lasts ? monthsLabel(lasts) : 'Add'}
               jar={lasts}
-              sub={lasts && extras.lastsMonths === null && usual ? `Usual for ${usual.kind}` : undefined}
               open={openRow === 'lasts'}
-              onPress={() => toggle('lasts')}
+              onPress={() => {
+                // Opening the wheel picks what it shows, like on the product page.
+                if (lasts === null && openRow !== 'lasts') put({ lastsMonths: 12 });
+                toggle('lasts');
+              }}
             >
-              <LastsPicker value={lasts ?? 12} onChange={(m) => put({ lastsMonths: m })} usual={usual} />
+              <LastsPicker value={lasts ?? 12} onChange={(m) => put({ lastsMonths: m })} usual={null} />
             </ExpiryRow>
             <ExpiryRow
               label="Date on the pack"
