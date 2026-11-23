@@ -143,6 +143,9 @@ describe('submissions', () => {
     assert.equal(lib.length, 1);
     const [done] = await as(alice, (q) => q('select status, product_id from catalog_submissions where id = $1', [sub]));
     assert.deepEqual(done, { status: 'approved', product_id: productId });
+    // The sender's linked entry counts on the admin product page.
+    const p = await as(owner, (q) => q('select admin_get_product($1)', [productId])).then(one);
+    assert.equal(p.variants[0].in_libraries, 1);
   });
 
   test('approving with a shade makes it a named variant', async () => {
