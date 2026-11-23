@@ -1,9 +1,9 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
-import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppText, Screen } from '@/components/ui';
@@ -11,6 +11,7 @@ import { AuthProvider, useAuth } from '@/lib/auth';
 import { reportFailure, retryRead } from '@/lib/connectivity';
 import { env } from '@/lib/env';
 import { useAccountCache } from '@/lib/query-persist';
+import { supabase } from '@/lib/supabase';
 import { fontAssets } from '@/theme/fonts';
 import { colors } from '@/theme/tokens';
 
@@ -66,9 +67,30 @@ export default function RootLayout() {
   );
 }
 
+/**
+ * Where a fresh sign-in lands: Profile while the library is empty (that's where "Add a product"
+ * is), Home once there's something in it. Opening the app with a saved sign-in keeps its route.
+ */
+async function landAfterSignIn() {
+  if (!supabase) return;
+  const { count, error } = await supabase.from('library_items').select('id', { count: 'exact', head: true });
+  router.replace(!error && count === 0 ? '/(tabs)/profile' : '/(tabs)/(home)');
+}
+
 function RootNavigator() {
   const { session, ready } = useAuth();
-  const cacheReady = useAccountCache(session?.user.id ?? null);
+  const userId = session?.user.id ?? null;
+  const cacheReady = useAccountCache(userId);
+
+  // undefined until auth is ready; the first value is the sign-in restored at launch.
+  const lastUser = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!ready) return;
+    const before = lastUser.current;
+    lastUser.current = userId;
+    if (before === undefined || !userId || before === userId) return;
+    void landAfterSignIn();
+  }, [ready, userId]);
 
   useEffect(() => {
     if (ready && cacheReady) SplashScreen.hideAsync().catch(() => {});
