@@ -441,7 +441,7 @@ function Editor({
                     <Detail
                       label="Opened"
                       value={opensOn ? dateLabel(opensOn) : 'Add the date'}
-                      sub={opensOn ? undefined : 'Get a reminder before it expires'}
+                      sub={opensOn || form.ownershipStatus === 'finished' ? undefined : 'Get a reminder before it expires'}
                       open={open === 'opened' || Boolean(errors.openedOn)}
                       onPress={() => toggle('opened')}
                     >
@@ -459,7 +459,7 @@ function Editor({
                       label="After opening"
                       value={form.lastsMonths ? monthsLabel(form.lastsMonths) : 'Add'}
                       jar={form.lastsMonths}
-                      sub={form.lastsMonths ? undefined : usual ? `${usual.kind.charAt(0).toUpperCase()}${usual.kind.slice(1)} usually say ${usual.months}M` : undefined}
+                      sub={form.lastsMonths ? undefined : usual ? `Usual for ${usual.kind}: ${usual.months}M` : undefined}
                       open={open === 'lasts'}
                       onPress={() => {
                         if (!form.lastsMonths && open !== 'lasts') set('lastsMonths', usual?.months ?? 12);

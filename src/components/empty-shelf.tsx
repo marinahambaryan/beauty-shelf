@@ -78,7 +78,7 @@ export function EmptyShelf({
               {spots.map((s, i) => (
                 <View key={i} style={{ width: Math.max(s[0], 52), alignItems: 'center' }}>
                   {notesUnder[i] ? (
-                    <Text numberOfLines={1} style={styles.faintNote}>
+                    <Text numberOfLines={1} style={[styles.faintNote, styles.noteUnder]}>
                       {notesUnder[i]}
                     </Text>
                   ) : null}
@@ -125,6 +125,8 @@ const styles = StyleSheet.create({
   spotFilled: { borderWidth: 1, borderStyle: 'solid', backgroundColor: colors.tile },
   notes: { height: 24, flexDirection: 'row', justifyContent: 'space-around', paddingHorizontal: 2 },
   faintNote: { ...text.handSmall, color: stone[400], paddingTop: 5, transform: [{ rotate: '2deg' }] },
+  // Wider than its spot and centred under it, so a short note isn't cut to "your no…".
+  noteUnder: { width: 140, textAlign: 'center' },
   words: { gap: 6 },
   center: { alignItems: 'center' },
   centerText: { textAlign: 'center' },

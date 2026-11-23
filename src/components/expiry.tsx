@@ -124,7 +124,7 @@ export function LastsPicker({
   const onWheel = (JAR_MONTHS as readonly number[]).includes(value);
   const [typing, setTyping] = useState(!onWheel);
   const [typed, setTyped] = useState(onWheel ? '' : String(value));
-  const hint = usual ? `${usual.kind.charAt(0).toUpperCase()}${usual.kind.slice(1)} usually say ${usual.months}M` : 'Match the number on your pack’s jar';
+  const hint = usual ? `Usual for ${usual.kind}: ${usual.months}M` : 'Match the number on your pack’s jar';
 
   return (
     <View style={styles.picker}>
