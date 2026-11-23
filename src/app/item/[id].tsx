@@ -50,7 +50,6 @@ import {
   type ItemPatch,
 } from '@/domain/library';
 import { finishedDateSchema, noteSchema, openedDateSchema } from '@/domain/validation';
-import { usualLasts } from '@/domain/expiry';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
 import { colors, fonts, radius, space, stone, text } from '@/theme/tokens';
@@ -176,7 +175,6 @@ function Editor({
   const patch = itemPatch(savedDraft(entry), draft);
   const dirty = Object.keys(patch).length > 0 || !notes.success || !finished.success || !opened.success;
   const bestBefore = expiresOn(draft.openedOn, draft.lastsMonths, draft.packExpiresOn);
-  const usual = usualLasts(entry.category, entry.name);
   const left = bestBefore ? daysUntil(bestBefore) : null;
 
   const save = () => {
@@ -459,14 +457,13 @@ function Editor({
                       label="After opening"
                       value={form.lastsMonths ? monthsLabel(form.lastsMonths) : 'Add'}
                       jar={form.lastsMonths}
-                      sub={form.lastsMonths ? undefined : usual ? `Usual for ${usual.kind}: ${usual.months}M` : undefined}
                       open={open === 'lasts'}
                       onPress={() => {
-                        if (!form.lastsMonths && open !== 'lasts') set('lastsMonths', usual?.months ?? 12);
+                        if (!form.lastsMonths && open !== 'lasts') set('lastsMonths', 12);
                         toggle('lasts');
                       }}
                     >
-                      <LastsPicker value={form.lastsMonths ?? usual?.months ?? 12} onChange={(m) => set('lastsMonths', m)} usual={usual} />
+                      <LastsPicker value={form.lastsMonths ?? 12} onChange={(m) => set('lastsMonths', m)} usual={null} />
                     </ExpiryRow>
                     <ExpiryRow
                       label="Date on the pack"
@@ -483,31 +480,36 @@ function Editor({
                   </>
                 ) : null}
 
-                <Detail
-                  label="Buy again?"
-                  value={form.repurchaseIntent ? repurchaseLabel[form.repurchaseIntent] : 'Not set'}
-                  open={open === 'again'}
-                  onPress={() => toggle('again')}
-                >
-                  <Chips
-                    options={REPURCHASE_INTENTS.map((r) => ({ value: r, label: repurchaseLabel[r] }))}
-                    value={form.repurchaseIntent}
-                    onChange={(r) => set('repurchaseIntent', r)}
-                    onClear={() => set('repurchaseIntent', null)}
-                    accessibilityLabel="Would you buy it again?"
-                  />
-                </Detail>
+                {/* Only once you've had it: a product you just want has nothing to buy again or rate yet (23 Nov). */}
+                {form.ownershipStatus !== 'wishlist' ? (
+                  <>
+                    <Detail
+                      label="Buy again?"
+                      value={form.repurchaseIntent ? repurchaseLabel[form.repurchaseIntent] : 'Not set'}
+                      open={open === 'again'}
+                      onPress={() => toggle('again')}
+                    >
+                      <Chips
+                        options={REPURCHASE_INTENTS.map((r) => ({ value: r, label: repurchaseLabel[r] }))}
+                        value={form.repurchaseIntent}
+                        onChange={(r) => set('repurchaseIntent', r)}
+                        onClear={() => set('repurchaseIntent', null)}
+                        accessibilityLabel="Would you buy it again?"
+                      />
+                    </Detail>
 
-                {/* Catalogue products are rated for everyone on the Reviews tab; ones added manually keep a private rating. */}
-                {!entry.productId ? (
-                  <Detail
-                    label="Your rating"
-                    value={form.rating ? `${form.rating} of 5` : 'Not rated'}
-                    open={open === 'rating'}
-                    onPress={() => toggle('rating')}
-                  >
-                    <RatingInput value={form.rating} onChange={(r) => set('rating', r)} />
-                  </Detail>
+                    {/* Catalogue products are rated for everyone on the Reviews tab; ones added manually keep a private rating. */}
+                    {!entry.productId ? (
+                      <Detail
+                        label="Your rating"
+                        value={form.rating ? `${form.rating} of 5` : 'Not rated'}
+                        open={open === 'rating'}
+                        onPress={() => toggle('rating')}
+                      >
+                        <RatingInput value={form.rating} onChange={(r) => set('rating', r)} />
+                      </Detail>
+                    ) : null}
+                  </>
                 ) : null}
               </View>
               <Text style={styles.onlyYou}>{tabs ? 'Only you see this tab.' : 'Only you see this.'}</Text>
