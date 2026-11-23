@@ -13,7 +13,7 @@ export const admin = new pg.Pool({ connectionString: url, max: 4 });
 /** Creates an auth user (as the superuser, like Supabase Auth would) and returns its id. */
 export async function createUser(label) {
   const email = `${label}-${Math.random().toString(36).slice(2)}@test.local`;
-  const { rows } = await admin.query('insert into auth.users (email) values ($1) returning id', [email]);
+  const { rows } = await admin.query('insert into auth.users (id, email) values (gen_random_uuid(), $1) returning id', [email]);
   return rows[0].id;
 }
 

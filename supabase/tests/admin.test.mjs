@@ -18,9 +18,6 @@ const submit = (uid, productId, note = null) =>
   as(uid, (q) => q('select submit_personal_product($1, $2)', [productId, note])).then(one);
 
 before(async () => {
-  // The plain-Postgres shim has a reduced auth.users; Supabase already has these columns.
-  await admin.query('alter table auth.users add column if not exists last_sign_in_at timestamptz');
-  await admin.query('alter table auth.users add column if not exists banned_until timestamptz');
   owner = await createUser('owner');
   helper = await createUser('helper');
   alice = await createUser('alice');

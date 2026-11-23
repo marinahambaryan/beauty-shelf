@@ -7,8 +7,6 @@ let carla;
 const one = (rows) => Object.values(rows[0])[0];
 
 before(async () => {
-  await admin.query('alter table auth.users add column if not exists last_sign_in_at timestamptz');
-  await admin.query('alter table auth.users add column if not exists banned_until timestamptz');
   owner = await createUser('ls-owner');
   carla = await createUser('ls-carla');
   await admin.query('insert into public.admins (user_id) values ($1)', [owner]);
