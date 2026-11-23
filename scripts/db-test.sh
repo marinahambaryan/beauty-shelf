@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds a throwaway database from the Supabase migrations + seed and runs the
+# Builds a throwaway database from the Supabase migrations + test fixture catalogue and runs the
 # database test suite (RLS, constraints, RPCs) against it.
 #
 # Plain PostgreSQL (default):  TEST_DB_ADMIN_URL=postgresql://postgres:postgres@localhost:5432/postgres npm run test:db
@@ -19,7 +19,13 @@ if [[ "${SKIP_DB_BUILD:-0}" != "1" ]]; then
     psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f "$f"
   done
   psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f supabase/seed.sql
+  psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/fixtures/catalog.sql
   export DATABASE_URL="$DB_URL"
+else
+  # Local stack: the seed is empty, so load the test catalogue once (skipped if already there).
+  if [[ "$(psql "$DATABASE_URL" -tAq -c "select count(*) from public.products")" == "0" ]]; then
+    psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f supabase/tests/fixtures/catalog.sql
+  fi
 fi
 
 node --test supabase/tests/*.test.mjs

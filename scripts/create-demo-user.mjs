@@ -14,20 +14,9 @@ const EMAIL = 'demo@beautyshelf.local';
 const PASSWORD = 'ShelfDemo2026';
 const NAME = 'Demo';
 
-// [variant id, status, usage, note]: ids are the stable ones in supabase/seed.sql.
-const ITEMS = [
-  ['c0000000-0000-4000-8000-000000000101', 'owned', 'using', 'My everyday shade.'], // Matte Revolution — Pillow Talk
-  ['c0000000-0000-4000-8000-000000000201', 'owned', 'using', null], // Soft Pinch — Joy
-  ['c0000000-0000-4000-8000-000000001001', 'owned', 'unopened', null], // Black Saffron — 50 ml
-  ['c0000000-0000-4000-8000-000000000302', 'wishlist', null, 'Try in store first.'], // Double Wear — 1W2 Sand
-  ['c0000000-0000-4000-8000-000000000501', 'finished', null, null], // Dipbrow — Taupe
-  // The products with packshots, so Home and Library show real images.
-  ['c0000000-0000-4000-8000-000000001701', 'owned', 'using', null], // Purito Mighty Bamboo Panthenol Cream
-  ['c0000000-0000-4000-8000-000000001801', 'owned', 'using', null], // Round Lab 1025 Dokdo Toner
-  ['c0000000-0000-4000-8000-000000001901', 'owned', 'using', null], // Round Lab 1025 Dokdo Cleanser
-  ['c0000000-0000-4000-8000-000000002001', 'owned', 'using', null], // Anua Azelaic Acid serum
-  ['c0000000-0000-4000-8000-000000001601', 'wishlist', null, null], // Dr. Althea 345 Relief Cream
-];
+// [variant id, status, usage, note]. Empty since D64: the local catalogue starts with no
+// products. Add variant ids here once the catalogue has some.
+const ITEMS = [];
 
 const env = Object.fromEntries(
   readFileSync(new URL('../.env.local', import.meta.url), 'utf8')

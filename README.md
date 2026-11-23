@@ -22,7 +22,7 @@ Manual equivalent:
 ```bash
 npm install
 npx supabase start          # local Postgres, Auth, Storage, Studio
-npx supabase db reset       # applies supabase/migrations + supabase/seed.sql
+npx supabase db reset       # applies supabase/migrations + supabase/seed.sql (empty catalogue)
 cp .env.example .env.local  # paste the API URL and anon key printed by `supabase start`
 npm start
 ```

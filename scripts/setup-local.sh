@@ -36,7 +36,7 @@ if ! npx supabase status >/dev/null 2>&1; then
   fi
 fi
 
-step "Applying migrations and seed catalog"
+step "Applying migrations (empty catalogue)"
 npx supabase db reset
 # Catalogue packshots in supabase/catalog-images (bucket declared in config.toml).
 npx supabase seed buckets
@@ -62,7 +62,7 @@ if [ "$SKIP_TESTS" -eq 0 ]; then
   step "Database tests against the local stack"
   DB_URL=$(get DB_URL)
   DATABASE_URL="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:55322/postgres}" SKIP_DB_BUILD=1 npm run test:db
-  # Tests create throwaway users; reset so you start from a clean, seeded database.
+  # Tests create throwaway users and load the test catalogue; reset so you start clean.
   npx supabase db reset >/dev/null
 fi
 
@@ -75,6 +75,6 @@ $(printf '\033[1;32m✓ Beauty Shelf is set up.\033[0m')
   Supabase Studio:    ${STUDIO:-http://127.0.0.1:55323}
   Stop the backend:   npx supabase stop
 
-  Phone on the same Wi-Fi? 127.0.0.1 points at the phone itself — set
-  EXPO_PUBLIC_SUPABASE_URL in .env.local to http://<your-mac-LAN-IP>:55321 instead.
+  Phone on the same Wi-Fi works as-is: in development the app swaps 127.0.0.1 for
+  your Mac's address (taken from the Expo dev server), so keep .env.local on 127.0.0.1.
 EOF

@@ -2,7 +2,7 @@ import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { admin, as, createUser, expectDenied } from './helpers.mjs';
 
-// Seeded catalogue products (seed.sql).
+// Test catalogue products (tests/fixtures/catalog.sql).
 const LIPSTICK = 'a0000000-0000-4000-8000-000000000001';
 const FOUNDATION = 'a0000000-0000-4000-8000-000000000003';
 
