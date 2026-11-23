@@ -1,6 +1,7 @@
 import { pushRecent } from '../recent-searches';
 
 jest.mock('@react-native-async-storage/async-storage', () => ({ getItem: jest.fn(), setItem: jest.fn() }));
+jest.mock('../auth', () => ({ useAuth: () => ({ session: null }) }));
 
 describe('pushRecent', () => {
   test('puts the newest search first and drops a repeat, ignoring case', () => {
