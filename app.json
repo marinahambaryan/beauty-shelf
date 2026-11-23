@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Beauty Shelf",
+    "name": "beauty shelf",
     "slug": "beauty-shelf",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -47,7 +47,8 @@
           "cameraPermission": "Beauty Shelf uses the camera so you can take a picture of a product.",
           "microphonePermission": false
         }
-      ]
+      ],
+      "expo-status-bar"
     ],
     "scheme": "beautyshelf",
     "experiments": {
