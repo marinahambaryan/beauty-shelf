@@ -74,7 +74,12 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
     return [...counts].filter(([b]) => b.toLowerCase() !== q).slice(0, 3);
   }, [results, settled]);
 
-  const addManually = () => router.push({ pathname: '/add/manual', params: query.trim() ? { name: query.trim() } : {} });
+  // Coming from a category ("Nothing in Skincare yet"), the form starts in that category.
+  const addManually = () =>
+    router.push({
+      pathname: '/add/manual',
+      params: { ...(query.trim() ? { name: query.trim() } : {}), ...(category ? { category } : {}) },
+    });
   const addFromLink = () => router.push('/add/link');
   const quickAdd = useAddVariant();
   // + adds a single-shade product straight away to Have; with shades or sizes, pick one first.
