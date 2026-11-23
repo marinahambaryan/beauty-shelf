@@ -48,7 +48,8 @@ export function Bottle({
   if (uri) {
     return (
       <View style={{ width: photoHeight * 0.7, height: photoHeight }} accessible={false}>
-        <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="contain" transition={150} />
+        {/* Bottom-aligned so a cut-out product stands on the glass instead of floating mid-air. */}
+        <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="contain" contentPosition="bottom" transition={150} />
       </View>
     );
   }
