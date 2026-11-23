@@ -25,7 +25,8 @@ create table auth.users (
   created_at timestamptz not null default now(),
   -- Columns the admin RPCs read; Supabase's auth.users already has them.
   last_sign_in_at timestamptz,
-  banned_until timestamptz
+  banned_until timestamptz,
+  raw_user_meta_data jsonb
 );
 
 -- Same resolution order as Supabase's auth.uid().
