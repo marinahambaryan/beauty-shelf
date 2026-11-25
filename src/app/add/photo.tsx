@@ -10,7 +10,7 @@ import type { CatalogSearchResult } from '@/data/catalog';
 import { searchCatalogueFor } from '@/data/find-existing';
 import type { LibraryEntry } from '@/data/library';
 import { useLibrary } from '@/data/queries';
-import { readPack, type PackRead } from '@/data/read-pack';
+import { packReadMessage, readPack, type PackRead } from '@/data/read-pack';
 import { findSame } from '@/domain/duplicates';
 import { categoryLabel, ownershipLabel } from '@/domain/library';
 import { toAppError } from '@/lib/errors';
@@ -22,7 +22,7 @@ import { colors, fonts, radius, space, text } from '@/theme/tokens';
 type State =
   | { phase: 'start'; error?: string }
   | { phase: 'reading'; uri: string }
-  | { phase: 'done'; uri: string; read: PackRead | null; results: CatalogSearchResult[] };
+  | { phase: 'done'; uri: string; read: PackRead | null; results: CatalogSearchResult[]; error: string | null };
 
 /**
  * Search by photo (D69, canvas "Search by photo"): the camera opens straight away; we read the
@@ -39,9 +39,10 @@ export default function SearchByPhotoScreen() {
       const photo = await pickPhoto(source);
       if (!photo) return;
       setState({ phase: 'reading', uri: photo.uri });
-      const read = await readPack(requireSupabase(), photo.uri);
+      const result = await readPack(requireSupabase(), photo.uri);
+      const read = result.ok ? result.read : null;
       const results = read && (read.brand || read.name) ? await searchCatalogueFor(requireSupabase(), read) : [];
-      setState({ phase: 'done', uri: photo.uri, read, results });
+      setState({ phase: 'done', uri: photo.uri, read, results, error: result.ok ? null : packReadMessage(result.reason) });
     } catch (e) {
       setState({ phase: 'start', error: toAppError(e).message });
     }
@@ -121,7 +122,7 @@ export default function SearchByPhotoScreen() {
                 ) : null}
               </>
             ) : (
-              <Text style={styles.soft}>We couldn’t read the name on this photo.</Text>
+              <Text style={styles.soft}>{done?.error ?? 'We couldn’t read the name on this photo.'}</Text>
             )}
             {done ? <TextAction label="Try another photo" onPress={() => void take('camera')} /> : null}
           </View>

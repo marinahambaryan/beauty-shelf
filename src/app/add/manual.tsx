@@ -36,7 +36,7 @@ import { personalProductSchema, type PersonalProductForm, type PersonalProductIn
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
 import { suggestNew } from '@/data/submissions';
-import { readPack } from '@/data/read-pack';
+import { packReadMessage, readPack } from '@/data/read-pack';
 import { photoFromUrl } from '@/lib/photo-picker';
 import { requireSupabase } from '@/lib/supabase';
 import { colors, radius, space, text, touchTarget } from '@/theme/tokens';
@@ -139,6 +139,7 @@ export default function AddManuallyScreen() {
 
   // Reading the pack from your photo (D65): fills in only what's still empty; you edit the rest.
   const [reading, setReading] = useState(false);
+  const [readError, setReadError] = useState<string | null>(null);
   const [filledFromPhoto, setFilledFromPhoto] = useState(params.from === 'photo' && Boolean(params.brand || params.name));
 
   // Already there? (D69) Checked after reading a photo and before saving. Once you choose to add
@@ -155,11 +156,13 @@ export default function AddManuallyScreen() {
     setPhoto(uri);
     setFromShop(false);
     setFilledFromPhoto(false);
+    setReadError(null);
     if (!uri) return;
     setReading(true);
     readPack(requireSupabase(), uri)
-      .then((read) => {
-        if (!read) return;
+      .then((result) => {
+        if (!result.ok) return setReadError(packReadMessage(result.reason));
+        const read = result.read;
         let filled = false;
         const fill = (field: 'brand' | 'name' | 'variantLabel', value: string | null) => {
           if (!value || (getValues(field) ?? '').trim()) return;
@@ -172,10 +175,13 @@ export default function AddManuallyScreen() {
           fill('variantLabel', read.variant);
           setShown((v) => ({ ...v, shade: true }));
         }
-        if (read.category && !catTouched) {
-          setValue('category', read.category);
+        // The category read off the pack; else guessed from the name we read.
+        const readCategory = read.category ?? (read.name ? guessCategory([read.brand, read.name].filter(Boolean).join(' ')) : null);
+        if (readCategory && !catTouched) {
+          setValue('category', readCategory);
           filled = true;
         }
+        if (!filled) setReadError('We couldn’t read the name on this photo. Type the brand and name.');
         setFilledFromPhoto(filled);
         if (filled) {
           void lookFor(formQuery()).then((found) => {
@@ -325,6 +331,10 @@ export default function AddManuallyScreen() {
           <ActivityIndicator size="small" color={colors.ink} />
           <Text style={styles.small}>Reading the pack…</Text>
         </View>
+      ) : readError && photo ? (
+        <Text style={styles.small} accessibilityLiveRegion="polite">
+          {readError}
+        </Text>
       ) : filledFromPhoto ? (
         <Text style={styles.small} accessibilityLiveRegion="polite">
           Filled in from your photo. Check it and change anything that’s off.

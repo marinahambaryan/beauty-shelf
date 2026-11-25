@@ -1,3 +1,4 @@
+import { FunctionsHttpError } from '@supabase/supabase-js';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
 import { CATEGORIES, type ProductCategory } from '@/domain/library';
@@ -6,24 +7,42 @@ import type { Supabase } from '@/lib/supabase';
 /** What the read-pack server function read off a product's photo (D65). Any part can be missing. */
 export type PackRead = { brand: string | null; name: string | null; variant: string | null; category: ProductCategory | null };
 
+/** Why a photo wasn't read, so the form can say so instead of staying silently empty. */
+export type PackReadFailure = 'not_configured' | 'too_many_reads' | 'failed';
+
+export type PackResult = { ok: true; read: PackRead } | { ok: false; reason: PackReadFailure };
+
 /** Long edge sent for reading: enough for the print on a pack, small enough to send quickly. */
 const READ_EDGE = 1024;
 
-/**
- * Sends a smaller copy of the photo to be read, and returns what's printed on the pack.
- * Returns null when reading isn't set up, the daily limit is reached or anything fails:
- * the form then just stays as it is.
- */
-export async function readPack(db: Supabase, uri: string): Promise<PackRead | null> {
+/** Sends a smaller copy of the photo to be read, and returns what's printed on the pack, or why it couldn't. */
+export async function readPack(db: Supabase, uri: string): Promise<PackResult> {
   try {
     const image = await ImageManipulator.manipulate(uri).resize({ width: READ_EDGE }).renderAsync();
     const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.7, base64: true });
-    if (!saved.base64) return null;
+    if (!saved.base64) return { ok: false, reason: 'failed' };
     const { data, error } = await db.functions.invoke<PackRead>('read-pack', { method: 'POST', body: { image: saved.base64 } });
-    if (error || !data) return null;
+    if (error) {
+      const body = error instanceof FunctionsHttpError ? await (error.context as Response).json().catch(() => null) : null;
+      const code = body && typeof body.error === 'string' ? body.error : '';
+      return { ok: false, reason: code === 'not_configured' || code === 'too_many_reads' ? code : 'failed' };
+    }
+    if (!data) return { ok: false, reason: 'failed' };
     const category = data.category && (CATEGORIES as readonly string[]).includes(data.category) ? data.category : null;
-    return { brand: data.brand ?? null, name: data.name ?? null, variant: data.variant ?? null, category };
+    return { ok: true, read: { brand: data.brand ?? null, name: data.name ?? null, variant: data.variant ?? null, category } };
   } catch {
-    return null;
+    return { ok: false, reason: 'failed' };
+  }
+}
+
+/** What to tell the person when a photo couldn't be read. */
+export function packReadMessage(reason: PackReadFailure): string {
+  switch (reason) {
+    case 'not_configured':
+      return 'Reading photos isn’t set up yet. Type the brand and name.';
+    case 'too_many_reads':
+      return 'You’ve read a lot of photos today. Type the brand and name, or try again tomorrow.';
+    default:
+      return 'We couldn’t read this photo. Type the brand and name.';
   }
 }

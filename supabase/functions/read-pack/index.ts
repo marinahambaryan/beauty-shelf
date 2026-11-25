@@ -43,6 +43,7 @@ Deno.serve(async (req) => {
   }
 
   const { error: limitError } = await db.rpc('claim_pack_read');
+  if (limitError) console.error('read-pack: claim_pack_read', limitError.message);
   if (limitError) return json({ error: limitError.message.includes('too_many') ? 'too_many_reads' : 'failed' }, 429);
 
   try {
@@ -64,7 +65,11 @@ Deno.serve(async (req) => {
       }),
       signal: AbortSignal.timeout(20_000),
     });
-    if (!res.ok) return json({ error: 'failed' }, 502);
+    if (!res.ok) {
+      // Shows in the function's logs: a wrong key (401), an unknown model (404), the API's limits (429).
+      console.error('read-pack: Claude API', res.status, (await res.text()).slice(0, 300));
+      return json({ error: 'failed' }, 502);
+    }
     const body = await res.json();
     const text: string = (body?.content ?? []).filter((b: { type: string }) => b.type === 'text').map((b: { text: string }) => b.text).join('');
     return json(clean(text), 200);
