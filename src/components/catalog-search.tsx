@@ -298,9 +298,9 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
             </Pressable>
           ) : (
             <Pressable
-              onPress={addManually}
+              onPress={() => router.push('/add/photo')}
               accessibilityRole="button"
-              accessibilityLabel="Add a product yourself, with your own photo"
+              accessibilityLabel="Search by photo"
               hitSlop={8}
               style={({ pressed }) => [styles.camera, pressed && styles.pressed]}
             >

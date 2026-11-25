@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { AddButton, AddSheet } from '@/components/add-sheet';
 import { Icon, STATUS_ICON, type IconName } from '@/components/icons';
 import { openItem } from '@/components/ProductRow';
 import { ProfileMenu } from '@/components/profile-menu';
@@ -108,9 +109,11 @@ export default function ProfileScreen() {
   const diarySeen = useDiarySeen();
   const diaryNew = hasNewSince(events.data?.[0]?.at, diarySeen);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const emptyAction = EMPTY[status].action;
 
   return (
+    <View style={styles.flex}>
     <Screen contentStyle={styles.content}>
       <View style={styles.header}>
         <View style={styles.headerLeft}>
@@ -254,6 +257,10 @@ export default function ProfileScreen() {
         </View>
       )}
     </Screen>
+    {/* + in the bottom-right corner, above the tab bar: photo, link or by hand (D69). */}
+    <AddButton onPress={() => setAddOpen(true)} />
+    <AddSheet visible={addOpen} onClose={() => setAddOpen(false)} />
+    </View>
   );
 }
 
@@ -313,7 +320,8 @@ const styles = StyleSheet.create({
   emptyIcon: { width: 112, height: 112, borderRadius: 56, backgroundColor: colors.wash, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1 },
   pressed: { opacity: 0.55 },
-  content: { gap: space.lg },
+  // Room under the last row for the + button (D69).
+  content: { gap: space.lg, paddingBottom: 200 },
   // Header: 52 pt avatar, name 20 semibold, a soft 13 pt line, the menu button at the right (D61).
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.xs },
   headerLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },

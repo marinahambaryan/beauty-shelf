@@ -1,11 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 
 import { CATEGORY_ICON, Icon } from '@/components/icons';
 
+import { ExistingSheet } from '@/components/existing-sheet';
 import { ExpiryRow, LastsPicker, monthsLabel, PackPicker, packLabel, startingPackDate } from '@/components/expiry';
 import { guessCategory } from '../../../supabase/functions/_shared/product-page';
 import { PhotoThumb } from '@/components/photo-field';
@@ -16,7 +17,9 @@ import { Bottle } from '@/components/shelf';
 import { AppText, Button, Chips, Notice, Screen, TextAction, TextField, TopBar } from '@/components/ui';
 import { SHELF_CAPACITY } from '@/data/collections';
 import { useAddManually } from '@/data/mutations';
-import { useShelf } from '@/data/queries';
+import { findExisting, type Existing } from '@/data/find-existing';
+import { useLibrary, useShelf } from '@/data/queries';
+import { normalize, type BrandAndName } from '@/domain/duplicates';
 import { extrasPatch, NO_EXTRAS, productLinkSchema, type AddExtras } from '@/domain/add-extras';
 import { daysAgoISO, whenLabel } from '@/domain/dates';
 import {
@@ -40,8 +43,12 @@ import { colors, radius, space, text, touchTarget } from '@/theme/tokens';
 
 type Params = {
   name?: string;
-  /** Set by Add from a link (app/add/link.tsx), with what the shop's page gave. */
-  from?: 'link';
+  /** Set by Add from a link (app/add/link.tsx), with what the shop's page gave; or by search by photo (app/add/photo.tsx). */
+  from?: 'link' | 'photo';
+  /** From search by photo: the photo taken, already read. */
+  photo?: string;
+  /** Already asked "Is it this one?" for this brand and name (D69). */
+  checked?: string;
   source?: string;
   site?: string;
   brand?: string;
@@ -72,7 +79,7 @@ export default function AddManuallyScreen() {
   const params = useLocalSearchParams<Params>();
   const fromLink = params.from === 'link';
   const add = useAddManually();
-  const [photo, setPhoto] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<string | null>(params.photo ?? null);
   // From a link, the shop's first photo is kept privately as your photo, shown as a Polaroid
   // until the catalogue has its own (D66). Sharing it with everyone, after review, is on by default (D56).
   const [suggest, setSuggest] = useState(true);
@@ -132,7 +139,18 @@ export default function AddManuallyScreen() {
 
   // Reading the pack from your photo (D65): fills in only what's still empty; you edit the rest.
   const [reading, setReading] = useState(false);
-  const [filledFromPhoto, setFilledFromPhoto] = useState(false);
+  const [filledFromPhoto, setFilledFromPhoto] = useState(params.from === 'photo' && Boolean(params.brand || params.name));
+
+  // Already there? (D69) Checked after reading a photo and before saving. Once you choose to add
+  // your own for a brand and name, it isn't asked again.
+  const library = useLibrary();
+  const [existing, setExisting] = useState<Existing | null>(null);
+  const [checking, setChecking] = useState(false);
+  const keyOf = (q: BrandAndName) => `${normalize(q.brand)}|${normalize(q.name)}`;
+  const answered = useRef<string | null>(params.checked ? keyOf({ brand: params.brand ?? '', name: params.name ?? '' }) : null);
+  const submitAfter = useRef(false);
+  const formQuery = (): BrandAndName => ({ brand: getValues('brand') ?? '', name: getValues('name') ?? '' });
+  const lookFor = async (q: BrandAndName) => (answered.current === keyOf(q) ? null : findExisting(requireSupabase(), library.data ?? [], q));
   const onPhoto = (uri: string | null) => {
     setPhoto(uri);
     setFromShop(false);
@@ -159,11 +177,20 @@ export default function AddManuallyScreen() {
           filled = true;
         }
         setFilledFromPhoto(filled);
+        if (filled) {
+          void lookFor(formQuery()).then((found) => {
+            if (!found) return;
+            submitAfter.current = false;
+            setExisting(found);
+          });
+        }
       })
       .finally(() => setReading(false));
   };
 
-  const onSubmit = handleSubmit((values) => {
+  // Built when pressed (not during render), so the duplicate check can read its refs.
+  const onSubmit = (skipCheck = false) =>
+    handleSubmit(async (values) => {
     const { patch, errors } = extrasPatch(values.status, { ...extras, lastsMonths: lasts });
     const typedLink = fromLink ? { success: true as const, data: params.source ?? null } : productLinkSchema.safeParse(link);
     const linkError = typedLink.success ? undefined : typedLink.error.issues[0]?.message;
@@ -171,6 +198,14 @@ export default function AddManuallyScreen() {
     if (errors.openedOn) setOpenRow('opened');
     else if (errors.finishedOn) setOpenRow('used');
     if (errors.openedOn || errors.finishedOn || linkError) return;
+    setChecking(true);
+    const found = skipCheck ? null : await lookFor({ brand: values.brand, name: values.name }).finally(() => setChecking(false));
+    setChecking(false);
+    if (found) {
+      submitAfter.current = true;
+      setExisting(found);
+      return;
+    }
     add.mutate(
       {
         ...values,
@@ -197,7 +232,7 @@ export default function AddManuallyScreen() {
         },
       },
     );
-  });
+  })();
   // No guess: After opening stays empty until the person sets it from their pack's jar (23 Nov).
   const lasts = extras.lastsMonths;
   const openedOn = extras.opened === 'today' ? todayISO() : extras.opened === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(extras.openedOn) ? extras.openedOn : null;
@@ -539,7 +574,17 @@ export default function AddManuallyScreen() {
           ios_backgroundColor={colors.ledge}
         />
       </View>
-      <Button label="Add to library" onPress={onSubmit} loading={add.isPending || saving} />
+      <Button label="Add to library" onPress={() => void onSubmit()} loading={add.isPending || saving || checking} />
+      <ExistingSheet
+        existing={existing}
+        onClose={() => setExisting(null)}
+        onOpen={(id) => router.replace({ pathname: '/item/[id]', params: { id } })}
+        onAddCatalogue={(productId) => router.replace({ pathname: '/add/[productId]', params: { productId } })}
+        onAddMine={() => {
+          answered.current = keyOf(formQuery());
+          if (submitAfter.current) void onSubmit(true);
+        }}
+      />
     </Screen>
   );
 }

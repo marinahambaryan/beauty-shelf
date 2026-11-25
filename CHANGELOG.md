@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Add from Profile, search by photo, no copies**: a + on Profile opens Take a photo · Paste a link · Add it yourself. The camera in Search now searches by photo: it reads the pack and shows matches in your library and the catalogue, or opens Add it yourself filled in. Adding a product that's already in your library or the catalogue asks first. (D69)
 - **About when?**: dates are picked with a row of stops (Today, 3 days … 6 months) or an exact date on a small calendar, instead of typing YYYY-MM-DD. (D67)
 - **Shop photo as your Polaroid**: adding from a link keeps the shop’s photo privately as your photo, shown as a Polaroid until the catalogue photo is approved. (D66)
 - **Read from your photo**: adding a photo on Add it yourself fills in the brand, name, shade or size and category from the pack, only where they're empty. Needs the ANTHROPIC_API_KEY secret and the `pack_reads` migration (applied to hosted). (D65)

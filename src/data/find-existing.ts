@@ -1,0 +1,41 @@
+import { catalogueQueries, findSame, sameProduct, type BrandAndName } from '@/domain/duplicates';
+import type { Supabase } from '@/lib/supabase';
+import { supabaseCatalog, type CatalogSearchResult } from './catalog';
+import type { LibraryEntry } from './library';
+
+/** Something you're adding that's already there: in your library, or in the catalogue (D69). */
+export type Existing = { kind: 'library'; entry: LibraryEntry } | { kind: 'catalogue'; product: CatalogSearchResult };
+
+/**
+ * Catalogue products for what a photo or form says, trying the most precise search first
+ * (see catalogueQueries). Empty when nothing matches or the search fails.
+ */
+export async function searchCatalogueFor(db: Supabase, q: { brand: string | null; name: string | null }, limit = 6): Promise<CatalogSearchResult[]> {
+  const catalog = supabaseCatalog(db);
+  try {
+    for (const query of catalogueQueries(q)) {
+      const results = await catalog.search({ query, limit });
+      if (results.length) return results;
+    }
+  } catch {
+    // A failed search just means no suggestion.
+  }
+  return [];
+}
+
+/**
+ * The same product already in your library (open it instead of a copy), else in the
+ * catalogue (add that one instead). Null when there's no brand and name to go on.
+ */
+export async function findExisting(db: Supabase, library: readonly LibraryEntry[], q: BrandAndName): Promise<Existing | null> {
+  if (!q.brand.trim() || !q.name.trim()) return null;
+  const mine = findSame(library, q);
+  if (mine) return { kind: 'library', entry: mine };
+  const hit = (await searchCatalogueFor(db, q, 10)).find((r) => sameProduct(r, q));
+  if (!hit) return null;
+  const owned = findSame(
+    library.filter((e) => e.productId === hit.productId),
+    { brand: hit.brand, name: hit.name },
+  ) ?? library.find((e) => e.productId === hit.productId);
+  return owned ? { kind: 'library', entry: owned } : { kind: 'catalogue', product: hit };
+}
