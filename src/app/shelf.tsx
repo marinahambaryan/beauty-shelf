@@ -2,7 +2,6 @@ import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, StyleSheet, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 
-import { DragList } from '@/components/drag-list';
 import { Bottle, ledgesOf, ShelfLedge } from '@/components/shelf';
 import {
   AppText,
@@ -32,7 +31,6 @@ import { colors, fonts, radius, space } from '@/theme/tokens';
 
 /** Handwriting on the glass stays short: a word or two, like a label. */
 const SHELF_NOTE_MAX = 40;
-const ROW_HEIGHT = 76;
 
 /**
  * Edit shelf: its name, what stands on it, in which order (drag the handles), and what's
@@ -132,7 +130,6 @@ function Editor({
   });
   // Full shelf: the product waiting to swap in, until you pick which one it replaces.
   const [swapIn, setSwapIn] = useState<string | null>(null);
-  const [dragging, setDragging] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const save = useSaveShelf();
   const remove = useDeleteCollection();
@@ -144,14 +141,6 @@ function Editor({
   // The shelf is what you use now, so you add from Have.
   const rest = library.filter((e) => !placedIds.has(e.id) && e.ownershipStatus === 'owned' && !e.archivedAt);
 
-  const move = (from: number, to: number) =>
-    setPlacements((ps) => {
-      if (to < 0 || to >= ps.length) return ps;
-      const next = [...ps];
-      const [p] = next.splice(from, 1);
-      if (p) next.splice(to, 0, p);
-      return next;
-    });
   const setNote = (i: number, note: string) => setPlacements((ps) => ps.map((p, j) => (j === i ? { ...p, note } : p)));
   const takeOff = (i: number) => setPlacements((ps) => ps.filter((_, j) => j !== i));
   const add = (id: string) => {
@@ -204,7 +193,7 @@ function Editor({
   const swapName = swapIn ? byId.get(swapIn)?.name : null;
 
   return (
-    <Screen bottomInset scrollEnabled={!dragging}>
+    <Screen bottomInset>
       <TopBar
         onBack={() => goBack()}
         icon="close"
@@ -248,21 +237,14 @@ function Editor({
             <AppText variant="body" style={styles.flex}>{`Your routine is full. Tap the product ${swapName ?? 'it'} should replace.`}</AppText>
             <TextAction label="Cancel" onPress={() => setSwapIn(null)} />
           </View>
-        ) : placements.length > 1 ? (
-          <AppText variant="bodySoft">Drag the handles to change the order.</AppText>
         ) : null}
-        <DragList
-          items={placements}
-          keyOf={(p) => p.libraryItemId}
-          labelOf={(p) => byId.get(p.libraryItemId)?.name ?? 'product'}
-          rowHeight={ROW_HEIGHT}
-          onMove={move}
-          onDragChange={setDragging}
-          renderRow={(p, i) => {
+        {/* Notes only: the order is set by dragging on Home's shelf, so there is no reordering here. */}
+        <View>
+          {placements.map((p, i) => {
             const e = byId.get(p.libraryItemId);
             if (!e) return null;
             return (
-              <>
+              <View key={p.libraryItemId} style={styles.placed}>
                 <Thumb entry={e} />
                 <View style={styles.flex}>
                   <AppText variant="name" numberOfLines={1}>
@@ -291,10 +273,10 @@ function Editor({
                     accessibilityLabel={`Remove ${e.name} from your routine`}
                   />
                 )}
-              </>
+              </View>
             );
-          }}
-        />
+          })}
+        </View>
       </Section>
 
       {rest.length ? (
