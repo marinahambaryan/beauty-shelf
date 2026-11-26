@@ -81,3 +81,17 @@ test('after review, admins see the photos of catalogue products unless they said
   assert.deepEqual(listed.map((r) => r.photo_shared), [null]);
   await assert.rejects(as(alice, (q) => q('select * from admin_list_product_photos($1)', [product])));
 });
+
+test('approving can keep their Polaroid on their shelf', async () => {
+  const p = await addWithPhoto(alice, 'Polaroid Kept');
+  const id = await as(alice, (q) => q('select submit_personal_product($1) as id', [p])).then((r) => r[0].id);
+  await assert.rejects(as(owner, (q) => q('select admin_keep_their_polaroid($1)', [id])), /not_approved/);
+  await as(owner, (q) =>
+    q(`select admin_approve_submission($1, 'Share Brand', 'Polaroid Kept', 'skincare', null, null, null, null)`, [id]),
+  );
+  await assert.rejects(as(alice, (q) => q('select admin_keep_their_polaroid($1)', [id])));
+  const n = await as(owner, (q) => q('select admin_keep_their_polaroid($1) as n', [id])).then((r) => r[0].n);
+  assert.equal(n, 1);
+  const rows = await admin.query('select keep_own_photo from library_items where personal_product_id = $1', [p]);
+  assert.deepEqual(rows.rows, [{ keep_own_photo: true }]);
+});
