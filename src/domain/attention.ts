@@ -142,7 +142,8 @@ export function attentionCards(
       title: `${e.name} is in the catalogue`,
       body: 'Thanks for suggesting it. It has its photo and everyone’s ratings now.',
       action: { label: 'See it', patch: {}, open: true },
-      laterLabel: 'Later',
+      // It's news, not a reminder: OK just closes it.
+      laterLabel: 'OK',
     });
   }
 
