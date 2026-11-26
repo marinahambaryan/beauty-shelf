@@ -1,8 +1,9 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
-import { Animated, Easing, PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, LayoutAnimation, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 
 import { moveId } from '@/domain/profile';
+import { useReduceMotion } from '@/lib/reduce-motion';
 import { colors, space } from '@/theme/tokens';
 import { Icon } from './icons';
 import { Bottle, ledgesOf, ShelfLedge, ShelfTagView, type ShelfProduct } from './shelf';
@@ -11,6 +12,9 @@ import { Bottle, ledgesOf, ShelfLedge, ShelfTagView, type ShelfProduct } from '.
 const LIFT_AFTER_MS = 400;
 /** Moving further than this before it lifts means you meant to scroll or tap, not drag. */
 const SLOP = 10;
+/** How the others slide aside while you drag, and how long the product takes to settle when dropped. */
+const REFLOW_MS = 180;
+const SETTLE_MS = 160;
 
 type Rect = { x: number; y: number; w: number; h: number };
 type Drag = { key: string; from: number; to: number; rects: Map<string, Rect>; photoHeight: number };
@@ -63,7 +67,13 @@ export function DraggableShelf({
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const [pan] = useState(() => new Animated.ValueXY());
+  const [lift] = useState(() => new Animated.Value(1));
   const [wiggle] = useState(() => new Animated.Value(0));
+  const reduceMotion = useReduceMotion();
+  // Where the lifted product is, relative to where it was picked up (pan's value, readable).
+  const offset = useRef({ x: 0, y: 0 });
+  // Set when the shelf itself takes over the touch from the product's cell (see shelfResponder).
+  const handedOver = useRef(false);
   const keys = products.map((p) => p.key);
   const onScreen = useRef<Rect | null>(null);
   useImperativeHandle(dropTarget, () => ({
@@ -114,7 +124,7 @@ export function DraggableShelf({
     setDrag(next);
   };
 
-  const lift = (key: string, photoHeight: number) => {
+  const pickUp = (key: string, photoHeight: number) => {
     const from = keys.indexOf(key);
     if (from < 0) return;
     if (!editing) {
@@ -124,6 +134,10 @@ export function DraggableShelf({
       tick();
     }
     pan.setValue({ x: 0, y: 0 });
+    offset.current = { x: 0, y: 0 };
+    handedOver.current = false;
+    lift.setValue(1);
+    Animated.spring(lift, { toValue: 1.12, friction: 6, tension: 160, useNativeDriver: true }).start();
     onDragChange?.(true);
     // Drop targets are where products stood when you picked one up, so they don't shift under your finger.
     update({ key, from, to: from, rects: new Map(rects.current), photoHeight });
@@ -133,6 +147,7 @@ export function DraggableShelf({
     const d = dragRef.current;
     const start = d?.rects.get(d.key);
     if (!d || !start) return;
+    offset.current = { x: dx, y: dy };
     pan.setValue({ x: dx, y: dy });
     const px = start.x + start.w / 2 + dx;
     const py = start.y + start.h / 2 + dy;
@@ -149,17 +164,65 @@ export function DraggableShelf({
     });
     if (best !== d.to) {
       tick();
+      // The others slide into their new places instead of jumping.
+      if (!reduceMotion) LayoutAnimation.configureNext({ duration: REFLOW_MS, update: { type: 'easeInEaseOut' }, create: { type: 'easeInEaseOut', property: 'opacity' } });
       update({ ...d, to: best });
     }
   };
 
   const drop = (commit: boolean) => {
     const d = dragRef.current;
-    update(null);
-    pan.setValue({ x: 0, y: 0 });
-    onDragChange?.(false);
-    if (d && commit && d.to !== d.from) onMove(d.from, d.to);
+    if (!d) return;
+    const finish = () => {
+      if (!reduceMotion) LayoutAnimation.configureNext({ duration: REFLOW_MS, update: { type: 'easeInEaseOut' } });
+      update(null);
+      pan.setValue({ x: 0, y: 0 });
+      lift.setValue(1);
+      onDragChange?.(false);
+      if (commit && d.to !== d.from) onMove(d.from, d.to);
+    };
+    // It settles into its spot (or back where it came from) before the shelf takes it back.
+    const start = d.rects.get(d.key);
+    const spot = d.rects.get(keys[commit ? d.to : d.from] ?? d.key);
+    if (reduceMotion || !start || !spot) return finish();
+    Animated.parallel([
+      Animated.timing(pan, { toValue: { x: spot.x - start.x, y: spot.y + spot.h - (start.y + start.h) }, duration: SETTLE_MS, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.timing(lift, { toValue: 1, duration: SETTLE_MS, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+    ]).start(finish);
   };
+
+  // Once a product is lifted, the shelf takes the touch over from its cell. The cell can move to
+  // another ledge as the others make room, and a touch owned by a cell that goes away is
+  // cancelled: that dropped the product back where it started.
+  const handlers = useRef({ hover, drop });
+  useLayoutEffect(() => {
+    handlers.current = { hover, drop };
+  });
+  const base = useRef({ x: 0, y: 0 });
+  // The handlers only read the refs while a product is dragged, never during render.
+  // eslint-disable-next-line react-hooks/refs
+  const [shelfResponder] = useState(() =>
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: () => {
+        if (!dragRef.current || handedOver.current) return false;
+        handedOver.current = true;
+        return true;
+      },
+      onPanResponderGrant: () => {
+        base.current = { ...offset.current };
+      },
+      onPanResponderMove: (_e, g) => handlers.current.hover(base.current.x + g.dx, base.current.y + g.dy),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderRelease: () => {
+        handedOver.current = false;
+        handlers.current.drop(true);
+      },
+      onPanResponderTerminate: () => {
+        handedOver.current = false;
+        handlers.current.drop(false);
+      },
+    }),
+  );
 
   // While dragging, the shelf shows the order it would have if you let go now.
   const shown = drag ? moveId(keys, drag.from, drag.to) : keys;
@@ -167,13 +230,13 @@ export function DraggableShelf({
     const p = byKey.get(k);
     if (!p) return [];
     // Tags step aside in edit mode, like badges on a jiggling home screen.
-    return [{ ...p, note: drag?.key === k ? null : p.note, tag: editing ? undefined : p.tag }];
+    return [{ ...p, noteHidden: drag?.key === k, tag: editing ? undefined : p.tag }];
   });
   const lifted = drag ? byKey.get(drag.key) : undefined;
   const start = drag ? drag.rects.get(drag.key) : undefined;
 
   return (
-    <View ref={container} style={styles.shelves}>
+    <View ref={container} style={styles.shelves} {...shelfResponder.panHandlers}>
       {ledgesOf(preview).map((ledge, i) => (
         <ShelfLedge
           key={i}
@@ -192,7 +255,8 @@ export function DraggableShelf({
                 mirrored={index % 2 === 1}
                 container={container}
                 onMeasure={(r) => rects.current.set(p.key, r)}
-                onLift={() => lift(p.key, photoHeight)}
+                onLift={() => pickUp(p.key, photoHeight)}
+                isHandedOver={() => handedOver.current}
                 onHover={hover}
                 onDrop={drop}
                 onRemove={onRemove ? () => onRemove(p.key) : undefined}
@@ -211,7 +275,7 @@ export function DraggableShelf({
           style={[
             styles.lifted,
             { left: start.x, top: start.y, width: start.w, height: start.h },
-            { transform: [{ translateX: pan.x }, { translateY: pan.y }, { scale: 1.12 }] },
+            { transform: [{ translateX: pan.x }, { translateY: pan.y }, { scale: lift }] },
           ]}
         >
           <Bottle uri={lifted.uri} own={lifted.own} category={lifted.category} name={lifted.name} sub={lifted.sub} photoHeight={drag.photoHeight} />
@@ -233,6 +297,7 @@ function DragCell({
   container,
   onMeasure,
   onLift,
+  isHandedOver,
   onHover,
   onDrop,
   onRemove,
@@ -249,6 +314,8 @@ function DragCell({
   container: RefObject<Host | null>;
   onMeasure: (r: Rect) => void;
   onLift: () => void;
+  /** True once the shelf has taken the touch over (the cell then lets go without dropping). */
+  isHandedOver: () => boolean;
   onHover: (dx: number, dy: number) => void;
   onDrop: (commit: boolean) => void;
   onRemove?: () => void;
@@ -256,9 +323,9 @@ function DragCell({
 }) {
   const self = useRef<Host>(null);
   // The responder lives for the cell's lifetime; it reads the latest props through a ref.
-  const props = useRef({ onLift, onHover, onDrop, onPress: product.onPress, editing });
+  const props = useRef({ onLift, isHandedOver, onHover, onDrop, onPress: product.onPress, editing });
   useLayoutEffect(() => {
-    props.current = { onLift, onHover, onDrop, onPress: product.onPress, editing };
+    props.current = { onLift, isHandedOver, onHover, onDrop, onPress: product.onPress, editing };
   });
   const state = useRef({ timer: null as ReturnType<typeof setTimeout> | null, lifted: false });
 
@@ -277,8 +344,8 @@ function DragCell({
   const [responder] = useState(() =>
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
-      // Until it lifts, a scroll may take the touch over; once lifted, the drag keeps it.
-      onPanResponderTerminationRequest: () => !state.current.lifted,
+      // Until it lifts, a scroll may take the touch over; once lifted, only the shelf may (it carries the drag on).
+      onPanResponderTerminationRequest: () => !state.current.lifted || props.current.isHandedOver(),
       onPanResponderGrant: () => {
         state.current.lifted = false;
         cancelTimer();
@@ -304,7 +371,8 @@ function DragCell({
         cancelTimer();
         if (state.current.lifted) {
           state.current.lifted = false;
-          props.current.onDrop(false);
+          // Handed to the shelf: the drag goes on there.
+          if (!props.current.isHandedOver()) props.current.onDrop(false);
         }
       },
     }),

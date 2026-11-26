@@ -133,6 +133,8 @@ export type ShelfProduct = {
   sub?: string | null;
   /** Handwriting on the glass above the product. */
   note?: string | null;
+  /** While it's being dragged its note isn't drawn, but its space stays, so the shelf doesn't jump. */
+  noteHidden?: boolean;
   /** What a screen reader says for the product. */
   label: string;
   onPress?: () => void;
@@ -224,7 +226,7 @@ export function ShelfLedge({
       <Glass />
       {width > 0
         ? products.map((p, i) => {
-            if (!p.note) return null;
+            if (!p.note || p.noteHidden) return null;
             const center = column * i + column / 2;
             const left = Math.min(Math.max(center - noteWidth / 2, -4), width - noteWidth + 4);
             const odd = i % 2 === 1;
