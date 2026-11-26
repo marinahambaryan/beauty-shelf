@@ -49,14 +49,14 @@ export type Database = {
                   ]
                 },"catalog_submissions": {
                   Row: {
-                    "barcode": string | null,"brand_name": string,"category": Database["public"]['Enums']["product_category"],"created_at": string,"id": string,"image_path": string | null,"name": string,"note": string | null,"page_image_urls": string[] | null,"personal_product_id": string,"product_id": string | null,"review_note": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"source_url": string | null,"status": Database["public"]['Enums']["submission_status"],"user_id": string,"variant_id": string | null,"variant_label": string | null
+                    "barcode": string | null,"brand_name": string,"category": Database["public"]['Enums']["product_category"],"created_at": string,"id": string,"image_path": string | null,"name": string,"note": string | null,"page_image_urls": string[] | null,"personal_product_id": string,"photo_shared": boolean,"product_id": string | null,"review_note": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"source_url": string | null,"status": Database["public"]['Enums']["submission_status"],"user_id": string,"variant_id": string | null,"variant_label": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "brand_name": string,"category": Database["public"]['Enums']["product_category"],"created_at"?: string,"id"?: string,"image_path"?: string | null,"name": string,"note"?: string | null,"personal_product_id": string,"product_id"?: string | null,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["submission_status"],"user_id": string,"variant_id"?: string | null,"variant_label"?: string | null
+                    "brand_name": string,"category": Database["public"]['Enums']["product_category"],"created_at"?: string,"id"?: string,"image_path"?: string | null,"name": string,"note"?: string | null,"personal_product_id": string,"photo_shared"?: boolean,"product_id"?: string | null,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["submission_status"],"user_id": string,"variant_id"?: string | null,"variant_label"?: string | null
                   }
                   Update: {
-                    "brand_name"?: string,"category"?: Database["public"]['Enums']["product_category"],"created_at"?: string,"id"?: string,"image_path"?: string | null,"name"?: string,"note"?: string | null,"personal_product_id"?: string,"product_id"?: string | null,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["submission_status"],"user_id"?: string,"variant_id"?: string | null,"variant_label"?: string | null
+                    "brand_name"?: string,"category"?: Database["public"]['Enums']["product_category"],"created_at"?: string,"id"?: string,"image_path"?: string | null,"name"?: string,"note"?: string | null,"personal_product_id"?: string,"photo_shared"?: boolean,"product_id"?: string | null,"review_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: Database["public"]['Enums']["submission_status"],"user_id"?: string,"variant_id"?: string | null,"variant_label"?: string | null
                   }
                   Relationships: [
                     {
@@ -483,7 +483,7 @@ isOneToOne: false
 { Args: { "p_name": string }; Returns: boolean
                            },
 "submit_personal_product":
-{ Args: { "p_barcode"?: string,"p_note"?: string,"p_page_image_urls"?: string[],"p_personal_product_id": string }; Returns: string
+{ Args: { "p_barcode"?: string,"p_note"?: string,"p_page_image_urls"?: string[],"p_personal_product_id": string,"p_share_photo"?: boolean }; Returns: string
                            }
           }
           Enums: {

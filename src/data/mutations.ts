@@ -258,7 +258,8 @@ export function useMarkPurchased() {
 export function useSendToCatalogue(personalProductId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ note }: { note: string | null }) => sendToCatalogue(requireSupabase(), { personalProductId, note }),
+    mutationFn: ({ note, sharePhoto }: { note: string | null; sharePhoto?: boolean }) =>
+      sendToCatalogue(requireSupabase(), { personalProductId, note, sharePhoto }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.submission(personalProductId) }),
   });
 }

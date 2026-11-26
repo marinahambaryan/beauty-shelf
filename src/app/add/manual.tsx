@@ -122,6 +122,9 @@ export default function AddManuallyScreen() {
   // The shop's photo, loaded once when the form opens from a link (D66). Replace or remove it like any photo.
   const shopImage = fromLink ? (parseList(params.images)[0] ?? null) : null;
   const [fromShop, setFromShop] = useState(false);
+  // Off until they say yes: their own photo becomes the catalogue photo only with consent (D70).
+  const [sharePhoto, setSharePhoto] = useState(false);
+  const canSharePhoto = Boolean(photo && !fromShop);
   useEffect(() => {
     if (!shopImage) return;
     let live = true;
@@ -231,7 +234,14 @@ export default function AddManuallyScreen() {
         onSuccess: async ({ id, partial }) => {
           if (suggest) {
             setSaving(true);
-            await suggestNew(requireSupabase(), id, fromLink ? { pageImages: parseList(params.images).slice(0, 6), barcode: params.barcode ?? null } : { pageImages: [], barcode: null });
+            const share = { sharePhoto: canSharePhoto && sharePhoto };
+            await suggestNew(
+              requireSupabase(),
+              id,
+              fromLink
+                ? { pageImages: parseList(params.images).slice(0, 6), barcode: params.barcode ?? null, ...share }
+                : { pageImages: [], barcode: null, ...share },
+            );
             setSaving(false);
           }
           router.replace({ pathname: '/item/[id]', params: { id, added: '1', ...(partial ? { partial: '1' } : {}) } });
@@ -584,6 +594,23 @@ export default function AddManuallyScreen() {
           ios_backgroundColor={colors.ledge}
         />
       </View>
+      {suggest && canSharePhoto ? (
+        <View style={styles.sharePhoto}>
+          <View style={styles.flex}>
+            <Text style={styles.shareTitle}>Use my photo too</Text>
+            <Text style={styles.small}>If it’s clear, we cut it out and show it with this product for everyone.</Text>
+          </View>
+          <Switch
+            value={sharePhoto}
+            onValueChange={setSharePhoto}
+            accessibilityLabel="Use my photo too"
+            accessibilityHint="If it’s clear, we cut it out and show it with this product for everyone."
+            trackColor={{ false: colors.ledge, true: colors.ink }}
+            thumbColor={colors.ground}
+            ios_backgroundColor={colors.ledge}
+          />
+        </View>
+      ) : null}
       <Button label="Add to library" onPress={() => void onSubmit()} loading={add.isPending || saving || checking} />
       <ExistingSheet
         existing={existing}
@@ -667,6 +694,7 @@ const styles = StyleSheet.create({
   },
   addChipLabel: { ...text.strong, color: colors.ink },
   share: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingTop: space.lg, borderTopWidth: 1, borderColor: colors.rule },
+  sharePhoto: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   shareTitle: { ...text.strong, color: colors.ink },
   disabled: { opacity: 0.4 },
   flex: { flex: 1 },

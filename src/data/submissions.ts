@@ -16,13 +16,21 @@ export async function getSubmission(db: Supabase, personalProductId: string): Pr
 
 export async function sendToCatalogue(
   db: Supabase,
-  input: { personalProductId: string; note: string | null; pageImages?: string[]; barcode?: string | null },
+  input: {
+    personalProductId: string;
+    note: string | null;
+    pageImages?: string[];
+    barcode?: string | null;
+    /** They agreed that their own photo may become the catalogue photo (D70). */
+    sharePhoto?: boolean;
+  },
 ): Promise<void> {
   const { error } = await db.rpc('submit_personal_product', {
     p_personal_product_id: input.personalProductId,
     p_note: input.note ?? undefined,
     p_page_image_urls: input.pageImages?.length ? input.pageImages : undefined,
     p_barcode: input.barcode ?? undefined,
+    p_share_photo: input.sharePhoto ?? undefined,
   });
   if (error) throw error;
 }
@@ -36,7 +44,7 @@ export async function sendToCatalogue(
 export async function suggestNew(
   db: Supabase,
   libraryItemId: string,
-  extra: { pageImages: string[]; barcode: string | null },
+  extra: { pageImages: string[]; barcode: string | null; sharePhoto?: boolean },
 ): Promise<boolean> {
   const { data } = await db.from('library_items').select('personal_product_id').eq('id', libraryItemId).maybeSingle();
   if (!data?.personal_product_id) return false;

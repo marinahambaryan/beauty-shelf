@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Switch, Text, View } from 'react-native';
 
 import { AppText, Button, Notice, Section, TextField } from '@/components/ui';
 import { useSendToCatalogue } from '@/data/mutations';
@@ -13,12 +13,23 @@ import { colors, radius, space, stone, text } from '@/theme/tokens';
  * Lets a person share a product they added manually. Nothing leaves their library until they
  * do this, so the form says exactly who sees what before they send it (D22).
  */
-export function SendToCatalogue({ personalProductId, quietWhilePending = false }: { personalProductId: string; quietWhilePending?: boolean }) {
+export function SendToCatalogue({
+  personalProductId,
+  quietWhilePending = false,
+  hasPhoto = false,
+}: {
+  personalProductId: string;
+  quietWhilePending?: boolean;
+  /** It has a photo they added, which they can agree to share (D70). */
+  hasPhoto?: boolean;
+}) {
   const submission = useSubmission(personalProductId);
   const send = useSendToCatalogue(personalProductId);
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState('');
   const [noteError, setNoteError] = useState<string>();
+  // Off until they say yes: their photo becomes the catalogue photo only with consent (D70).
+  const [sharePhoto, setSharePhoto] = useState(false);
 
   // This is an extra, so a failed lookup leaves the page as it was.
   if (submission.isPending || submission.isError) return null;
@@ -30,7 +41,7 @@ export function SendToCatalogue({ personalProductId, quietWhilePending = false }
     const parsed = submissionNoteSchema.safeParse(note);
     if (!parsed.success) return setNoteError(parsed.error.issues[0]?.message);
     setNoteError(undefined);
-    send.mutate({ note: parsed.data }, { onSuccess: () => setOpen(false) });
+    send.mutate({ note: parsed.data, sharePhoto: hasPhoto && sharePhoto }, { onSuccess: () => setOpen(false) });
   };
 
   return (
@@ -75,6 +86,23 @@ export function SendToCatalogue({ personalProductId, quietWhilePending = false }
             multiline
             maxLength={500}
           />
+          {hasPhoto ? (
+            <View style={styles.row}>
+              <View style={styles.flex}>
+                <Text style={styles.title}>Use my photo too</Text>
+                <AppText variant="small">If it’s clear, we cut it out and show it with this product for everyone.</AppText>
+              </View>
+              <Switch
+                value={sharePhoto}
+                onValueChange={setSharePhoto}
+                accessibilityLabel="Use my photo too"
+                accessibilityHint="If it’s clear, we cut it out and show it with this product for everyone."
+                trackColor={{ false: colors.ledge, true: colors.ink }}
+                thumbColor={colors.ground}
+                ios_backgroundColor={colors.ledge}
+              />
+            </View>
+          ) : null}
           {send.isError ? <Notice>{toAppError(send.error).message}</Notice> : null}
           <Button label="Send" onPress={submit} loading={send.isPending} />
           <Button label="Cancel" variant="plain" onPress={() => setOpen(false)} disabled={send.isPending} />
@@ -100,6 +128,12 @@ export function CatalogueStatus({ personalProductId }: { personalProductId: stri
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  flex: { flex: 1 },
+  title: { ...text.strong, color: colors.ink },
+});
 
 const pill = StyleSheet.create({
   wrap: {

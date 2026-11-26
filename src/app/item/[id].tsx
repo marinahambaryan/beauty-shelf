@@ -515,7 +515,7 @@ function Editor({
               <Text style={styles.onlyYou}>{tabs ? 'Only you see this tab.' : 'Only you see this.'}</Text>
             </View>
 
-            {entry.personalProductId ? <SendToCatalogue personalProductId={entry.personalProductId} quietWhilePending={photoSoon} /> : null}
+            {entry.personalProductId ? <SendToCatalogue personalProductId={entry.personalProductId} quietWhilePending={photoSoon} hasPhoto={Boolean(entry.imagePath)} /> : null}
           </>
         )}
       </Screen>
