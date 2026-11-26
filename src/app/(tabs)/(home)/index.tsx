@@ -54,7 +54,8 @@ export default function HomeScreen() {
   const saveRoutine = useSaveShelf();
 
   const { arranged, products } = useMemo(() => {
-    const byId = new Map(data.filter((e) => !e.archivedAt).map((e) => [e.id, e]));
+    // The routine holds products in Have (D72); one moved to Want or used up leaves it at once.
+    const byId = new Map(data.filter((e) => !e.archivedAt && e.ownershipStatus === 'owned').map((e) => [e.id, e]));
     const items = shelf.shelf?.items ?? [];
     const notes = new Map(items.map((ref) => [ref.libraryItemId, ref.note]));
     // While a change saves, show the order you made (including a product just added from the tray).

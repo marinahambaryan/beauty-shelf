@@ -458,3 +458,8 @@ Typing YYYY-MM-DD is gone. Opened and Used up (on Add it yourself and on the pro
 *26 Nov 2026*
 
 Turning Have off on "Where is it?" always meant "used it up", so a product added to Have by mistake landed in Empties when you moved it to Want. Now it asks "Not in Have any more?": **I used it up** puts it in Empties as before; **I never had it** moves it to Want if it's on your list, else asks Move to Want or Delete it. A product that's in Empties now shows **Not used up?** beside the Empties line: Back to Have or Move to Want. The app sends the new status with `finished_at` cleared; the database (`20261201000000_not_used_up.sql`) takes one off `times_used_up` and removes the latest Used up line from the history for that change only. Buying it again (Have on, keeping the date) is unchanged. Applied to hosted.
+
+## D72 · The routine only holds products in Have
+*26 Nov 2026*
+
+Home's routine is what you use now, picked from Have. A product that leaves Have (moved to Want because you never had it, or used up) used to stay on the routine. Now the database takes it off when its status leaves Have (`20261202000000_routine_is_have.sql`, like archiving in D37; other collections keep it), and Home only draws products that are in Have. The migration also clears routine spots already held by products that aren't in Have. Applied to hosted.
