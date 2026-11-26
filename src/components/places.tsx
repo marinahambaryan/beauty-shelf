@@ -6,7 +6,7 @@ import { onYourList, placesSentence, stickersOf, usedUpCount, type Sticker } fro
 import { colors, space, text } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
 import { Sheet } from './sheet';
-import { Button } from './ui';
+import { Button, TextAction } from './ui';
 
 const TILT: Record<Sticker['kind'], string> = { have: '-3deg', list: '2deg', usedUp: '-1deg', archived: '-2deg' };
 /** The collection icons on the stickers (D58); archived has none. */
@@ -57,6 +57,7 @@ export function PlacesSheet({
   onClose,
   onHave,
   onList,
+  onNotUsedUp,
 }: {
   entry: LibraryEntry;
   visible: boolean;
@@ -64,6 +65,8 @@ export function PlacesSheet({
   onClose: () => void;
   onHave: (have: boolean) => void;
   onList: (on: boolean) => void;
+  /** Takes it out of Empties when it was put there by mistake (D71). */
+  onNotUsedUp: () => void;
 }) {
   const have = entry.ownershipStatus === 'owned';
   const inWant = entry.ownershipStatus === 'wishlist';
@@ -84,7 +87,7 @@ export function PlacesSheet({
           <Row
             icon="have"
             title="Have"
-            sub={have ? 'You have one now. Turn off when you’ve used it up.' : 'Turn on when you have one.'}
+            sub={have ? 'You have one now.' : 'Turn on when you have one.'}
             value={have}
             disabled={busy}
             onChange={onHave}
@@ -103,6 +106,7 @@ export function PlacesSheet({
               <Text style={styles.rowTitle}>Empties</Text>
               <Text style={styles.rowSub}>{usedLine}</Text>
             </View>
+            {entry.ownershipStatus === 'finished' ? <TextAction label="Not used up?" onPress={onNotUsedUp} disabled={busy} /> : null}
           </View>
 
           <View style={styles.done}>

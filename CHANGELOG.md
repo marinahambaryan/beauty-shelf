@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Never had it**: turning Have off asks whether you used it up or never had it, so a mistake doesn't land in Empties; "Not used up?" takes one back out. Needs the `not_used_up` migration (applied to hosted). (D71)
 - **Add from Profile, search by photo, no copies**: a + on Profile opens Take a photo · Paste a link · Add it yourself. The camera in Search now searches by photo: it reads the pack and shows matches in your library and the catalogue, or opens Add it yourself filled in. Adding a product that's already in your library or the catalogue asks first. (D69)
 - **About when?**: dates are picked with a row of stops (Today, 3 days … 6 months) or an exact date on a small calendar, instead of typing YYYY-MM-DD. (D67)
 - **Shop photo as your Polaroid**: adding from a link keeps the shop’s photo privately as your photo, shown as a Polaroid until the catalogue photo is approved. (D66)

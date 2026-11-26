@@ -13,6 +13,7 @@ import { CreditBadge } from '@/components/photo-credit';
 import { ShopStack } from '@/components/where-to-buy';
 import { PhotoSoon } from '@/components/photo-soon';
 import { PlacesSheet, Stickers } from '@/components/places';
+import { onYourList } from '@/domain/places';
 import { CatalogueStatus, SendToCatalogue } from '@/components/send-to-catalogue';
 import { Bottle, Polaroid } from '@/components/shelf';
 import { WhenPicker } from '@/components/when-picker';
@@ -199,6 +200,36 @@ function Editor({
     Alert.alert(deleteTitle, deleteBody, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: doDelete },
+    ]);
+  };
+
+  // Have off (D71): used it up, or never had it? Only a used-up product goes in Empties.
+  const usedUp = () =>
+    place({ ownership_status: 'finished', usage_status: null, finished_at: entry.finishedAt?.slice(0, 10) === todayISO() ? entry.finishedAt : todayISO() });
+  const neverHad = () => {
+    if (onYourList(entry)) return place({ ownership_status: 'wishlist' });
+    Alert.alert(`Where should ${entry.name} go?`, 'Move it to Want, or delete it.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Move to Want', onPress: () => place({ ownership_status: 'wishlist' }) },
+      { text: 'Delete it', style: 'destructive', onPress: askDelete },
+    ]);
+  };
+  const turnHaveOff = () => {
+    if (process.env.EXPO_OS === 'web') return usedUp();
+    Alert.alert('Not in Have any more?', 'If you used it up, it goes in Empties.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'I used it up', onPress: usedUp },
+      { text: 'I never had it', onPress: neverHad },
+    ]);
+  };
+  // In Empties by mistake (D71): back to Have or Want, its used-up date and history line removed.
+  const notUsedUp = () => {
+    const back = (to: 'owned' | 'wishlist') => place({ ownership_status: to, finished_at: null });
+    if (process.env.EXPO_OS === 'web') return back(onYourList(entry) ? 'wishlist' : 'owned');
+    Alert.alert('Take it out of Empties?', 'Its used-up date goes too.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Back to Have', onPress: () => back('owned') },
+      { text: 'Move to Want', onPress: () => back('wishlist') },
     ]);
   };
 
@@ -525,14 +556,9 @@ function Editor({
         visible={placesOpen && !archived}
         busy={placed.isPending}
         onClose={() => setPlacesOpen(false)}
-        onHave={(have) =>
-          place(
-            have
-              ? { ownership_status: 'owned' }
-              : { ownership_status: 'finished', usage_status: null, finished_at: entry.finishedAt?.slice(0, 10) === todayISO() ? entry.finishedAt : todayISO() },
-          )
-        }
+        onHave={(have) => (have ? place({ ownership_status: 'owned' }) : turnHaveOff())}
         onList={(on) => place({ on_list: on })}
+        onNotUsedUp={notUsedUp}
       />
       {dirty || update.isError ? (
         <View style={[styles.saveBar, { paddingBottom: insets.bottom + space.md }]}>
