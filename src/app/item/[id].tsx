@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -81,6 +81,8 @@ export default function ItemScreen() {
   );
   // Outside the Editor, which starts fresh after each save, so "Where is it?" stays open (D42).
   const [placesOpen, setPlacesOpen] = useState(false);
+  // The editor says whether it has unsaved changes: "Where is it?" waits for them to be saved.
+  const [editorDirty, setEditorDirty] = useState(false);
   // Also outside the Editor, so a save doesn't jump back to Yours.
   const [tab, setTab] = useState<Tab>('yours');
 
@@ -109,12 +111,15 @@ export default function ItemScreen() {
     );
   }
   // Keyed by version: a save (here or elsewhere) starts the editor fresh from what was stored.
+  // "Where is it?" sits beside the editor, not in it: the editor starts fresh after every save,
+  // and a sheet inside it went away and slid up again on each switch.
   return (
-    <Editor
+    <>
+      <Editor
       key={`${entry.id}:${entry.version}`}
       entry={entry}
+      onDirtyChange={setEditorDirty}
       notice={notice ?? (params.existing === '1' ? `Already in ${ownershipLabel[entry.ownershipStatus]}.` : null)}
-      placesOpen={placesOpen}
       onPlacesOpen={setPlacesOpen}
       tab={tab}
       onTab={setTab}
@@ -123,6 +128,73 @@ export default function ItemScreen() {
         setNotice(null);
         void item.refetch();
       }}
+      />
+      <ItemPlaces entry={entry} visible={placesOpen && !entry.archivedAt} dirty={editorDirty} onClose={() => setPlacesOpen(false)} />
+    </>
+  );
+}
+
+/** "Where is it?" for one library entry (D42, D71): Have and Want save at once. */
+function ItemPlaces({ entry, visible, dirty, onClose }: { entry: LibraryEntry; visible: boolean; dirty: boolean; onClose: () => void }) {
+  const placed = useUpdateItem();
+  const remove = useDeleteItem();
+  const place = (patch: ItemPatch) => {
+    if (dirty) {
+      if (process.env.EXPO_OS !== 'web') Alert.alert('Save or discard your changes first');
+      return;
+    }
+    placed.mutate({ id: entry.id, version: entry.version, patch });
+  };
+  const askDelete = () =>
+    Alert.alert(
+      `Delete ${entry.name}?`,
+      entry.notes || entry.rating
+        ? 'Your notes and rating will be deleted too, and it leaves your shelf. A review you shared stays.'
+        : 'It will also leave your shelf. A review you shared stays.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: () => remove.mutate(entry, { onSuccess: () => goBack() }) },
+      ],
+    );
+  // Have off (D71): used it up, or never had it? Only a used-up product goes in Empties.
+  const usedUp = () =>
+    place({ ownership_status: 'finished', usage_status: null, finished_at: entry.finishedAt?.slice(0, 10) === todayISO() ? entry.finishedAt : todayISO() });
+  const neverHad = () => {
+    if (onYourList(entry)) return place({ ownership_status: 'wishlist' });
+    Alert.alert(`Where should ${entry.name} go?`, 'Move it to Want, or delete it.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Move to Want', onPress: () => place({ ownership_status: 'wishlist' }) },
+      { text: 'Delete it', style: 'destructive', onPress: askDelete },
+    ]);
+  };
+  const turnHaveOff = () => {
+    if (process.env.EXPO_OS === 'web') return usedUp();
+    Alert.alert('Not in Have any more?', 'If you used it up, it goes in Empties.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'I used it up', onPress: usedUp },
+      { text: 'I never had it', onPress: neverHad },
+    ]);
+  };
+  // In Empties by mistake (D71): back to Have or Want, its used-up date and history line removed.
+  const notUsedUp = () => {
+    const back = (to: 'owned' | 'wishlist') => place({ ownership_status: to, finished_at: null });
+    if (process.env.EXPO_OS === 'web') return back(onYourList(entry) ? 'wishlist' : 'owned');
+    Alert.alert('Take it out of Empties?', 'Its used-up date goes too.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Back to Have', onPress: () => back('owned') },
+      { text: 'Move to Want', onPress: () => back('wishlist') },
+    ]);
+  };
+  return (
+    <PlacesSheet
+      entry={entry}
+      visible={visible}
+      busy={placed.isPending}
+      error={placed.isError ? toAppError(placed.error).message : null}
+      onClose={onClose}
+      onHave={(have) => (have ? place({ ownership_status: 'owned' }) : turnHaveOff())}
+      onList={(on) => place({ on_list: on })}
+      onNotUsedUp={notUsedUp}
     />
   );
 }
@@ -133,7 +205,7 @@ type Open = 'note' | 'finished' | 'opened' | 'lasts' | 'pack' | 'again' | 'ratin
 
 function Editor({
   entry,
-  placesOpen,
+  onDirtyChange,
   onPlacesOpen: setPlacesOpen,
   tab,
   onTab,
@@ -142,7 +214,7 @@ function Editor({
   onReload,
 }: {
   entry: LibraryEntry;
-  placesOpen: boolean;
+  onDirtyChange: (dirty: boolean) => void;
   onPlacesOpen: (open: boolean) => void;
   tab: Tab;
   onTab: (tab: Tab) => void;
@@ -203,48 +275,11 @@ function Editor({
     ]);
   };
 
-  // Have off (D71): used it up, or never had it? Only a used-up product goes in Empties.
-  const usedUp = () =>
-    place({ ownership_status: 'finished', usage_status: null, finished_at: entry.finishedAt?.slice(0, 10) === todayISO() ? entry.finishedAt : todayISO() });
-  const neverHad = () => {
-    if (onYourList(entry)) return place({ ownership_status: 'wishlist' });
-    Alert.alert(`Where should ${entry.name} go?`, 'Move it to Want, or delete it.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Move to Want', onPress: () => place({ ownership_status: 'wishlist' }) },
-      { text: 'Delete it', style: 'destructive', onPress: askDelete },
-    ]);
-  };
-  const turnHaveOff = () => {
-    if (process.env.EXPO_OS === 'web') return usedUp();
-    Alert.alert('Not in Have any more?', 'If you used it up, it goes in Empties.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'I used it up', onPress: usedUp },
-      { text: 'I never had it', onPress: neverHad },
-    ]);
-  };
-  // In Empties by mistake (D71): back to Have or Want, its used-up date and history line removed.
-  const notUsedUp = () => {
-    const back = (to: 'owned' | 'wishlist') => place({ ownership_status: to, finished_at: null });
-    if (process.env.EXPO_OS === 'web') return back(onYourList(entry) ? 'wishlist' : 'owned');
-    Alert.alert('Take it out of Empties?', 'Its used-up date goes too.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Back to Have', onPress: () => back('owned') },
-      { text: 'Move to Want', onPress: () => back('wishlist') },
-    ]);
-  };
-
   const conflict = update.isError && toAppError(update.error).kind === 'conflict';
   const note = form.notes.trim();
   const opensOn = draft.openedOn;
-  // "Where is it?" (D42): Have and Want save straight away, like archiving.
-  const placed = useUpdateItem();
-  const place = (patch: ItemPatch) => {
-    if (dirty) {
-      if (process.env.EXPO_OS !== 'web') Alert.alert('Save or discard your changes first');
-      return;
-    }
-    placed.mutate({ id: entry.id, version: entry.version, patch });
-  };
+  // "Where is it?" lives beside the editor (ItemPlaces); it waits while there are unsaved changes.
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
   // ⋯ → Archive in one tap; the reason is optional and added on the page (D37).
   const archived = Boolean(entry.archivedAt);
   const toggleArchive = () => {
@@ -415,7 +450,6 @@ function Editor({
               ) : (
                 <>
                   {expired && savedBest && savedLeft !== null ? <ExpiredBand entry={entry} bestBefore={savedBest} daysLeft={savedLeft} /> : null}
-                  {placed.isError ? <Notice>{toAppError(placed.error).message}</Notice> : null}
                 </>
               )}
 
@@ -551,15 +585,6 @@ function Editor({
         )}
       </Screen>
 
-      <PlacesSheet
-        entry={entry}
-        visible={placesOpen && !archived}
-        busy={placed.isPending}
-        onClose={() => setPlacesOpen(false)}
-        onHave={(have) => (have ? place({ ownership_status: 'owned' }) : turnHaveOff())}
-        onList={(on) => place({ on_list: on })}
-        onNotUsedUp={notUsedUp}
-      />
       {dirty || update.isError ? (
         <View style={[styles.saveBar, { paddingBottom: insets.bottom + space.md }]}>
           {update.isError ? <Notice>{toAppError(update.error).message}</Notice> : null}

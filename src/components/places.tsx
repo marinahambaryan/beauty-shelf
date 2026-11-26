@@ -6,7 +6,7 @@ import { onYourList, placesSentence, stickersOf, usedUpCount, type Sticker } fro
 import { colors, space, text } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
 import { Sheet } from './sheet';
-import { Button, TextAction } from './ui';
+import { Button, Notice, TextAction } from './ui';
 
 const TILT: Record<Sticker['kind'], string> = { have: '-3deg', list: '2deg', usedUp: '-1deg', archived: '-2deg' };
 /** The collection icons on the stickers (D58); archived has none. */
@@ -54,6 +54,7 @@ export function PlacesSheet({
   entry,
   visible,
   busy,
+  error = null,
   onClose,
   onHave,
   onList,
@@ -62,6 +63,8 @@ export function PlacesSheet({
   entry: LibraryEntry;
   visible: boolean;
   busy: boolean;
+  /** Why the last switch didn't save. */
+  error?: string | null;
   onClose: () => void;
   onHave: (have: boolean) => void;
   onList: (on: boolean) => void;
@@ -109,6 +112,7 @@ export function PlacesSheet({
             {entry.ownershipStatus === 'finished' ? <TextAction label="Not used up?" onPress={onNotUsedUp} disabled={busy} /> : null}
           </View>
 
+          {error ? <Notice>{error}</Notice> : null}
           <View style={styles.done}>
             <Button label="Done" onPress={() => close()} />
           </View>
