@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, StyleSheet, TextInput, View, type ViewStyle } from 'react-native';
+import { Alert, StyleSheet, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 
 import { DragList } from '@/components/drag-list';
 import { Bottle, ledgesOf, ShelfLedge } from '@/components/shelf';
@@ -18,6 +18,7 @@ import {
   TextAction,
   TextField,
   TopBar,
+  useRevealFocused,
 } from '@/components/ui';
 import { SHELF_CAPACITY, type CollectionSummary, type ShelfPlacement } from '@/data/collections';
 import type { LibraryEntry } from '@/data/library';
@@ -267,7 +268,7 @@ function Editor({
                   <AppText variant="name" numberOfLines={1}>
                     {e.name}
                   </AppText>
-                  <TextInput
+                  <NoteInput
                     value={p.note ?? ''}
                     onChangeText={(v) => setNote(i, v)}
                     placeholder="write on the glass…"
@@ -346,6 +347,12 @@ function Editor({
       ) : null}
     </Screen>
   );
+}
+
+/** The note field: scrolls up above the keyboard when focused, like a TextField. */
+function NoteInput(props: TextInputProps) {
+  const reveal = useRevealFocused();
+  return <TextInput {...props} onFocus={() => reveal?.()} />;
 }
 
 function Thumb({ entry }: { entry: LibraryEntry }) {

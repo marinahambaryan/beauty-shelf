@@ -1,8 +1,10 @@
-import { useEffect, useState, type ReactNode, type Ref } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator,
   Animated,
+  Dimensions,
   Easing,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,6 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useOnline } from '@/lib/connectivity';
 import { useReduceMotion } from '@/lib/reduce-motion';
+import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { colors, fonts, radius, space, tabBarClearance, text, touchTarget, type } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
 
@@ -40,10 +43,24 @@ export function AppText({ variant = 'body', style, ...rest }: TextProps & { vari
  * A scrolling page. There is no navigation bar: each page draws its own title, so the
  * page owns the top safe area. Tab pages leave room for the floating tab bar.
  */
+/** Room kept between a focused field (and its hint or error) and the top of the keyboard. */
+const KEYBOARD_GAP = 72;
+const RevealContext = createContext<(() => void) | null>(null);
+
+/**
+ * For an input that isn't a TextField: call it from onFocus, and the page scrolls the focused
+ * field up above the keyboard. TextField does this by itself.
+ */
+export function useRevealFocused() {
+  return useContext(RevealContext);
+}
+
 export function Screen({
   children,
   contentStyle,
   bottomInset = false,
+  ref,
+  onScroll,
   ...rest
 }: ScrollViewProps & {
   ref?: Ref<ScrollViewInstance>;
@@ -53,21 +70,63 @@ export function Screen({
   bottomInset?: boolean;
 }) {
   const insets = useSafeAreaInsets();
+  // Fields stay above the keyboard: the page gets room to scroll past it, and the focused field
+  // scrolls up when the keyboard opens or another field is focused while it's open.
+  const keyboard = useKeyboardHeight();
+  const scroller = useRef<ScrollViewInstance | null>(null);
+  const offset = useRef(0);
+  const keyboardRef = useRef(0);
+  useEffect(() => {
+    keyboardRef.current = keyboard;
+  }, [keyboard]);
+  const reveal = useCallback(() => {
+    // After the keyboard and the page have moved.
+    setTimeout(() => {
+      const height = keyboardRef.current;
+      const input = TextInput.State.currentlyFocusedInput();
+      if (!height || !input || !scroller.current) return;
+      input.measureInWindow((_x, y, _w, h) => {
+        const visibleBottom = Dimensions.get('window').height - height;
+        const over = y + h + KEYBOARD_GAP - visibleBottom;
+        if (over > 0) scroller.current?.scrollTo({ y: offset.current + over, animated: true });
+      });
+    }, Platform.OS === 'ios' ? 80 : 120);
+  }, []);
+  useEffect(() => {
+    if (keyboard) reveal();
+  }, [keyboard, reveal]);
+  const setRef = (node: ScrollViewInstance | null) => {
+    scroller.current = node;
+    if (typeof ref === 'function') ref(node);
+    else if (ref) (ref as { current: ScrollViewInstance | null }).current = node;
+  };
+  const basePad = bottomInset ? insets.bottom + space.xxxl : tabBarClearance + insets.bottom;
   return (
-    <ScrollView
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-      style={styles.screen}
-      contentContainerStyle={[
-        styles.screenContent,
-        { paddingTop: insets.top + space.xl },
-        { paddingBottom: bottomInset ? insets.bottom + space.xxxl : tabBarClearance + insets.bottom },
-        contentStyle,
-      ]}
-      {...rest}
-    >
-      {children}
-    </ScrollView>
+    <RevealContext.Provider value={reveal}>
+      <ScrollView
+        ref={setRef}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        // iOS moves the scroll area's bottom up with the keyboard; Android gets the room as padding below.
+        automaticallyAdjustKeyboardInsets
+        scrollEventThrottle={16}
+        onScroll={(e) => {
+          offset.current = e.nativeEvent.contentOffset.y;
+          onScroll?.(e);
+        }}
+        style={styles.screen}
+        contentContainerStyle={[
+          styles.screenContent,
+          { paddingTop: insets.top + space.xl },
+          { paddingBottom: basePad },
+          contentStyle,
+          Platform.OS === 'android' && keyboard ? { paddingBottom: Math.max(basePad, keyboard + space.xl) } : null,
+        ]}
+        {...rest}
+      >
+        {children}
+      </ScrollView>
+    </RevealContext.Provider>
   );
 }
 
@@ -343,6 +402,7 @@ export function TextField({
   hideLabel?: boolean;
 }) {
   const [focused, setFocused] = useState(false);
+  const reveal = useRevealFocused();
   const filled = `${rest.value ?? rest.defaultValue ?? ''}`.length > 0;
   const up = focused || filled;
   const reduceMotion = useReduceMotion();
@@ -397,6 +457,7 @@ export function TextField({
           selectionColor={colors.ink}
           onFocus={(e) => {
             setFocused(true);
+            reveal?.();
             onFocus?.(e);
           }}
           onBlur={(e) => {

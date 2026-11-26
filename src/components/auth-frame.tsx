@@ -9,7 +9,7 @@ import { EmptyShelf } from './empty-shelf';
 export function AuthFrame({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={process.env.EXPO_OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={styles.flex} behavior={process.env.EXPO_OS === 'web' ? undefined : 'padding'}>
       <ScrollView
         style={styles.flex}
         keyboardShouldPersistTaps="handled"
