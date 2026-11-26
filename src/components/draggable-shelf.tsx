@@ -278,6 +278,8 @@ export function DraggableShelf({
             { transform: [{ translateX: pan.x }, { translateY: pan.y }, { scale: lift }] },
           ]}
         >
+          {/* A soft shadow on the glass under it, instead of a box around it. */}
+          <View style={styles.liftShadow} />
           <Bottle uri={lifted.uri} own={lifted.own} category={lifted.category} name={lifted.name} sub={lifted.sub} photoHeight={drag.photoHeight} />
         </Animated.View>
       ) : null}
@@ -457,6 +459,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
     zIndex: 10,
-    boxShadow: '0 18px 30px rgba(0, 0, 0, 0.22)',
+  },
+  liftShadow: {
+    position: 'absolute',
+    bottom: -6,
+    alignSelf: 'center',
+    width: '70%',
+    height: 10,
+    borderRadius: 999,
+    backgroundColor: 'rgba(0, 0, 0, 0.12)',
   },
 });
