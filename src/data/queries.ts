@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
 import type { ProductCategory } from '@/domain/library';
@@ -73,6 +73,29 @@ export const useCatalogSearch = (query: string, category: ProductCategory | null
     queryKey: keys.catalogSearch(query, category),
     enabled,
     queryFn: () => supabaseCatalog(requireSupabase()).search({ query, category: category ?? undefined }),
+    placeholderData: keepPreviousData,
+    staleTime: 5 * 60_000,
+  });
+
+/** Results come 20 at a time (D74); the next page loads as you scroll to the end. */
+export const SEARCH_PAGE = 20;
+export const useCatalogSearchPages = (query: string, category: ProductCategory | null, enabled = true) =>
+  useInfiniteQuery({
+    queryKey: [...keys.catalogSearch(query, category), 'pages'] as const,
+    enabled,
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      supabaseCatalog(requireSupabase()).search({ query, category: category ?? undefined, limit: SEARCH_PAGE, offset: pageParam }),
+    getNextPageParam: (last, all) => (last.length < SEARCH_PAGE ? undefined : all.length * SEARCH_PAGE),
+    placeholderData: keepPreviousData,
+    staleTime: 5 * 60_000,
+  });
+
+export const useCatalogCount = (query: string, category: ProductCategory | null, enabled = true) =>
+  useQuery({
+    queryKey: [...keys.catalogSearch(query, category), 'count'] as const,
+    enabled,
+    queryFn: () => supabaseCatalog(requireSupabase()).count({ query, category: category ?? undefined }),
     placeholderData: keepPreviousData,
     staleTime: 5 * 60_000,
   });

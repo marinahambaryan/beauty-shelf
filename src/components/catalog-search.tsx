@@ -1,12 +1,12 @@
 import { router } from 'expo-router';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Keyboard, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
+import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { CatalogSearchResult } from '@/data/catalog';
 import type { LibraryEntry } from '@/data/library';
 import { useAddVariant } from '@/data/mutations';
-import { useCatalogSearch, useLibrary, useTopRated } from '@/data/queries';
+import { useCatalogCount, useCatalogSearchPages, useLibrary, useTopRated } from '@/data/queries';
 import type { TopRated } from '@/data/reviews';
 import { CATEGORIES, categoryLabel, ownershipLabel, type ProductCategory } from '@/domain/library';
 import { toAppError } from '@/lib/errors';
@@ -51,11 +51,13 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
   const [focused, setFocused] = useState(modal);
   const settled = useDebouncedValue(query.trim(), 250);
   const showResults = query.trim() !== '' || category !== null;
-  const search = useCatalogSearch(settled, category, showResults);
+  const search = useCatalogSearchPages(settled, category, showResults);
+  const count = useCatalogCount(settled, category, showResults);
+  const total = count.data ?? null;
   const library = useLibrary();
   const topRated = useTopRated();
   const { recent, remember, clear } = useRecentSearches();
-  const results = useMemo(() => (showResults ? (search.data ?? []) : []), [search.data, showResults]);
+  const results = useMemo(() => (showResults ? (search.data?.pages.flat() ?? []) : []), [search.data, showResults]);
   const typing = query.trim() !== settled;
 
   // Which catalogue products are already in the library, and how.
@@ -116,14 +118,10 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
 
   return (
     <View style={styles.root}>
-      <Screen
-        bottomInset={modal}
-        contentStyle={{ paddingBottom: barBottom + BAR_HEIGHT + space.xxl }}
-      >
-        {modal ? <TopBar onBack={() => goBack()} icon="close" backLabel="Close" title="Add product" /> : null}
+      {!showResults ? (
+        <Screen bottomInset={modal} contentStyle={{ paddingBottom: barBottom + BAR_HEIGHT + space.xxl }}>
+          {modal ? <TopBar onBack={() => goBack()} icon="close" backLabel="Close" title="Add product" /> : null}
 
-        {!showResults ? (
-          <>
             {modal ? null : (
               <AppText variant="title" accessibilityRole="header">
                 Search
@@ -189,87 +187,125 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
                 ))}
               </View>
             ) : null}
-          </>
-        ) : (
-          <>
-            <Chips
-              scroll
-              options={CATEGORIES.map((c) => ({ value: c, label: categoryLabel[c] }))}
-              value={category}
-              onChange={setCategory}
-              onClear={() => setCategory(null)}
-              accessibilityLabel="Category"
+        </Screen>
+      ) : (
+        // Results load 20 at a time and only the rows on screen are drawn (D74), so a big catalogue stays quick.
+        <FlatList
+          style={styles.root}
+          data={results}
+          keyExtractor={(r) => r.productId}
+          renderItem={({ item: r }) => (
+            <ResultRow
+              result={r}
+              existing={inLibrary.get(r.productId)}
+              onPress={() => open(r.productId)}
+              onAdd={() => add(r)}
+              adding={quickAdd.isPending && quickAdd.variables?.variantId === r.defaultVariantId}
             />
-
-            {search.isPending || (typing && !results.length) ? (
+          )}
+          onEndReached={() => {
+            if (search.hasNextPage && !search.isFetchingNextPage) void search.fetchNextPage();
+          }}
+          onEndReachedThreshold={0.6}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          contentContainerStyle={[styles.list, { paddingTop: insets.top + space.xl, paddingBottom: barBottom + BAR_HEIGHT + space.xxl }]}
+          ListHeaderComponent={
+            <View style={styles.listHead}>
+              {modal ? <TopBar onBack={() => goBack()} icon="close" backLabel="Close" title="Add product" /> : null}
+              {/* A category chosen here or in Browse becomes the tag in the search bar (D74). */}
+              {category ? null : (
+                <Chips
+                  scroll
+                  options={CATEGORIES.map((c) => ({ value: c, label: categoryLabel[c] }))}
+                  value={category}
+                  onChange={setCategory}
+                  onClear={() => setCategory(null)}
+                  accessibilityLabel="Category"
+                />
+              )}
+              {brands.length ? (
+                <View style={styles.group}>
+                  <Text style={styles.kicker} accessibilityRole="header">
+                    BRANDS
+                  </Text>
+                  {brands.map(([brand, n]) => (
+                    <Pressable
+                      key={brand}
+                      onPress={() => setQuery(brand)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${brand}, ${n} ${n === 1 ? 'product' : 'products'}`}
+                      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+                    >
+                      <View style={styles.brandMark}>
+                        <Text style={styles.brandLetter}>{brand.charAt(0).toUpperCase()}</Text>
+                      </View>
+                      <View style={styles.flex}>
+                        <Text style={styles.rowName}>{brand}</Text>
+                        <Text style={styles.rowMeta}>{`${n} ${n === 1 ? 'product' : 'products'}`}</Text>
+                      </View>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+              {results.length ? (
+                <Text style={styles.kicker} accessibilityRole="header">
+                  {`${(category ? categoryLabel[category] : 'Products').toUpperCase()}${total !== null ? ` · ${total}` : ''}`}
+                </Text>
+              ) : null}
+              {quickAdd.isError ? <Notice>{toAppError(quickAdd.error).message}</Notice> : null}
+            </View>
+          }
+          ListEmptyComponent={
+            search.isPending || typing ? (
               <LoadingState label="Searching the catalogue" />
             ) : search.isError ? (
               <ErrorState message={toAppError(search.error).message} onRetry={() => search.refetch()} />
-            ) : results.length === 0 ? (
+            ) : (
               <View style={styles.noResults}>
                 <Text style={styles.noResultsTitle} accessibilityRole="header">
-                  {settled ? `No results for “${settled}”` : `Nothing in ${category ? categoryLabel[category] : 'the catalogue'} yet`}
+                  {settled ? `No results for “${settled}”${category ? ` in ${categoryLabel[category]}` : ''}` : `Nothing in ${category ? categoryLabel[category] : 'the catalogue'} yet`}
                 </Text>
                 <Text style={styles.noResultsBody}>It’s not in Beauty Shelf yet. Add it from a shop’s page, or yourself.</Text>
                 <AddElsewhere onLink={addFromLink} onManual={addManually} />
               </View>
-            ) : (
-              <>
-                {brands.length ? (
-                  <View style={styles.group}>
-                    <Text style={styles.kicker} accessibilityRole="header">
-                      BRANDS
-                    </Text>
-                    {brands.map(([brand, count]) => (
-                      <Pressable
-                        key={brand}
-                        onPress={() => setQuery(brand)}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${brand}, ${count} ${count === 1 ? 'product' : 'products'}`}
-                        style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-                      >
-                        <View style={styles.brandMark}>
-                          <Text style={styles.brandLetter}>{brand.charAt(0).toUpperCase()}</Text>
-                        </View>
-                        <View style={styles.flex}>
-                          <Text style={styles.rowName}>{brand}</Text>
-                          <Text style={styles.rowMeta}>{`${count} ${count === 1 ? 'product' : 'products'}`}</Text>
-                        </View>
-                      </Pressable>
-                    ))}
-                  </View>
-                ) : null}
-
-                <View style={styles.group}>
-                  <Text style={styles.kicker} accessibilityRole="header">
-                    {settled ? `PRODUCTS · ${results.length}` : `${(category ? categoryLabel[category] : 'Products').toUpperCase()} · ${results.length}`}
-                  </Text>
-                  {quickAdd.isError ? <Notice>{toAppError(quickAdd.error).message}</Notice> : null}
-                  {results.map((r) => (
-                    <ResultRow
-                      key={r.productId}
-                      result={r}
-                      existing={inLibrary.get(r.productId)}
-                      onPress={() => open(r.productId)}
-                      onAdd={() => add(r)}
-                      adding={quickAdd.isPending && quickAdd.variables?.variantId === r.defaultVariantId}
-                    />
-                  ))}
+            )
+          }
+          ListFooterComponent={
+            results.length ? (
+              search.isFetchingNextPage ? (
+                <View style={styles.more} accessibilityLiveRegion="polite">
+                  <ActivityIndicator color={colors.ink} />
+                  <Text style={styles.rowMeta}>Loading more…</Text>
                 </View>
+              ) : search.hasNextPage ? undefined : (
                 <View style={styles.cantFind}>
                   <Text style={styles.kicker}>CAN’T FIND IT?</Text>
                   <AddElsewhere onLink={addFromLink} onManual={addManually} />
                 </View>
-              </>
-            )}
-          </>
-        )}
-      </Screen>
+              )
+            ) : undefined
+          }
+        />
+      )}
 
       <View pointerEvents="none" style={[styles.barBackdrop, { height: barBottom + BAR_HEIGHT + space.md }]} />
       <View style={[styles.barRow, { bottom: barBottom }]}>
         <View style={[styles.bar, focused && styles.barFocused]}>
           <Icon name="search" size={19} strokeWidth={1.9} />
+          {/* Searching inside a category (D74): the category as a tag in the bar; × leaves it. */}
+          {category ? (
+            <Pressable
+              onPress={() => setCategory(null)}
+              accessibilityRole="button"
+              accessibilityLabel={`Searching in ${categoryLabel[category]}. Remove`}
+              hitSlop={6}
+              style={({ pressed }) => [styles.scope, pressed && styles.pressed]}
+            >
+              <Text style={styles.scopeLabel}>{categoryLabel[category]}</Text>
+              <Icon name="close" size={11} color={colors.ground} strokeWidth={2.6} />
+            </Pressable>
+          ) : null}
           <TextInput
             ref={input}
             value={query}
@@ -277,7 +313,7 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             onSubmitEditing={() => remember(query)}
-            placeholder="Products, brands, shades"
+            placeholder={category ? `Search in ${categoryLabel[category].toLowerCase()}` : 'Products, brands, shades'}
             placeholderTextColor={colors.inkMuted}
             accessibilityLabel="Search products, brands and shades"
             autoFocus={modal}
@@ -439,7 +475,21 @@ const styles = StyleSheet.create({
   noResults: { gap: 6, paddingTop: space.sm },
   noResultsTitle: { ...text.subheading, color: colors.ink },
   noResultsBody: { ...text.body, color: colors.inkSoft, marginBottom: space.md },
-  cantFind: { gap: space.sm, marginTop: space.md },
+  cantFind: { gap: space.sm, marginTop: space.xl },
+  list: { paddingHorizontal: space.xl },
+  listHead: { gap: space.xl, marginBottom: space.sm },
+  more: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, minHeight: 56 },
+  scope: {
+    height: 30,
+    paddingLeft: 10,
+    paddingRight: 7,
+    borderRadius: radius.full,
+    backgroundColor: colors.ink,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  scopeLabel: { ...text.caption, fontFamily: fonts.semibold, color: colors.ground },
   elsewhere: { borderTopWidth: 1, borderColor: colors.rule },
   elsewhereRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: space.md, borderBottomWidth: 1, borderColor: colors.rule, paddingVertical: space.sm },
   elsewhereIcon: { width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' },

@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Search in a category**: Browse (or a chip) puts the category in the search bar as a tag you can remove; results load 20 at a time as you scroll, with the total in the heading. Needs the `count_catalog` migration (applied to hosted). (D74)
 - **Notes on Home**: in edit mode each product has its note in a dashed pill above it ("+ note" when empty); tap it to write or change the note in a small sheet. (D73)
 - **Routine = Have**: a product moved to Want or used up leaves your routine shelf. Needs the `routine_is_have` migration (applied to hosted). (D72)
 - **Never had it**: turning Have off asks whether you used it up or never had it, so a mistake doesn't land in Empties; "Not used up?" takes one back out. Needs the `not_used_up` migration (applied to hosted). (D71)

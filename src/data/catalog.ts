@@ -42,6 +42,8 @@ export type CatalogProduct = {
 export interface CatalogProvider {
   search(params: { query: string; category?: ProductCategory; limit?: number; offset?: number }): Promise<CatalogSearchResult[]>;
   getProduct(productId: string): Promise<CatalogProduct | null>;
+  /** How many products match, for headings like "SKINCARE · 312" while results load in pages (D74). */
+  count(params: { query: string; category?: ProductCategory }): Promise<number>;
 }
 
 export function supabaseCatalog(db: Supabase): CatalogProvider {
@@ -63,6 +65,12 @@ export function supabaseCatalog(db: Supabase): CatalogProvider {
         variantCount: r.variant_count,
         defaultVariantId: r.variant_count === 1 ? (r.default_variant_id ?? null) : null,
       }));
+    },
+
+    async count({ query, category }) {
+      const { data, error } = await db.rpc('count_catalog', { p_query: query, p_category: category });
+      if (error) throw error;
+      return data ?? 0;
     },
 
     async getProduct(productId) {

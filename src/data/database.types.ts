@@ -465,6 +465,9 @@ isOneToOne: false
 "save_shelf_layout":
 { Args: { "p_collection_id": string,"p_expected_version": number,"p_library_item_ids": (string)[],"p_notes": (string)[] }; Returns: number
                            },
+"count_catalog":
+{ Args: { "p_category"?: Database["public"]['Enums']["product_category"],"p_query": string }; Returns: number
+                           },
 "search_catalog":
 { Args: { "p_category"?: Database["public"]['Enums']["product_category"],"p_limit"?: number,"p_offset"?: number,"p_query": string }; Returns: {
               "brand_name": string,"category": Database["public"]['Enums']["product_category"],"default_variant_id": string,"image_url": string,"product_id": string,"product_name": string,"variant_count": number
