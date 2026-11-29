@@ -3,6 +3,7 @@ import { Animated, Easing, Modal, Pressable, StyleSheet, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useReduceMotion } from '@/lib/reduce-motion';
+import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { colors, space, stone } from '@/theme/tokens';
 
 /**
@@ -22,6 +23,8 @@ export function Sheet({
 }) {
   const insets = useSafeAreaInsets();
   const reduce = useReduceMotion();
+  // A field in a sheet keeps the sheet above the keyboard.
+  const keyboard = useKeyboardHeight();
   const [progress] = useState(() => new Animated.Value(0));
   const [height, setHeight] = useState(480);
   const [leaving, setLeaving] = useState(false);
@@ -61,7 +64,7 @@ export function Sheet({
         onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
         style={[
           styles.sheet,
-          { paddingBottom: insets.bottom + space.lg },
+          keyboard ? { bottom: keyboard, paddingBottom: space.lg } : { paddingBottom: insets.bottom + space.lg },
           {
             transform: [
               {

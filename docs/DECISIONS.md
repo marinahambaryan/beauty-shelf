@@ -463,3 +463,8 @@ Turning Have off on "Where is it?" always meant "used it up", so a product added
 *26 Nov 2026*
 
 Home's routine is what you use now, picked from Have. A product that leaves Have (moved to Want because you never had it, or used up) used to stay on the routine. Now the database takes it off when its status leaves Have (`20261202000000_routine_is_have.sql`, like archiving in D37; other collections keep it), and Home only draws products that are in Have. The migration also clears routine spots already held by products that aren't in Have. Applied to hosted.
+
+## D73 · Notes on the glass are written on Home, from a pill above each product
+*30 Nov 2026*
+
+In edit mode every product on the routine shows its note on one straight row above it, in a dashed pill: "+ note" when empty, the words and a ✎ when written (canvas NotesC1a, chosen over a Notes button, a Notes mode, paper tags and writing straight on the glass). A tap opens a small sheet, "Note on the glass", written in the handwriting it will have (40 characters), with Save note and Remove note; the sheet rides above the keyboard. Outside edit mode the notes stay handwriting, tilted, as before. The Notes link and the trip to Edit routine are gone from Home; Edit routine (`app/shelf.tsx`) is no longer linked from anywhere. `components/shelf.tsx` (`onNotePress`), `components/note-sheet.tsx`, `components/sheet.tsx` (keyboard).

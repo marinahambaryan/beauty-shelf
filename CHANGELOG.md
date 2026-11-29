@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Notes on Home**: in edit mode each product has its note in a dashed pill above it ("+ note" when empty); tap it to write or change the note in a small sheet. (D73)
 - **Routine = Have**: a product moved to Want or used up leaves your routine shelf. Needs the `routine_is_have` migration (applied to hosted). (D72)
 - **Never had it**: turning Have off asks whether you used it up or never had it, so a mistake doesn't land in Empties; "Not used up?" takes one back out. Needs the `not_used_up` migration (applied to hosted). (D71)
 - **Add from Profile, search by photo, no copies**: a + on Profile opens Take a photo · Paste a link · Add it yourself. The camera in Search now searches by photo: it reads the pack and shows matches in your library and the catalogue, or opens Add it yourself filled in. Adding a product that's already in your library or the catalogue asks first. (D69)

@@ -6,10 +6,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DraggableShelf, type ShelfDropTarget } from '@/components/draggable-shelf';
 import { HaveTray, TRAY_HEIGHT, TrayGhost, type TrayItem } from '@/components/have-tray';
 import { NeedsCard } from '@/components/needs-you';
+import { NoteSheet } from '@/components/note-sheet';
 import { openItem } from '@/components/ProductRow';
 import { EmptyShelf, EmptyWords, HOME_SPOTS, PillButton } from '@/components/empty-shelf';
 import { Bottle, type ShelfProduct } from '@/components/shelf';
-import { ErrorState, IconButton, LoadingState, Notice, Screen, TextAction } from '@/components/ui';
+import { ErrorState, IconButton, LoadingState, Notice, Screen } from '@/components/ui';
 import { SHELF_CAPACITY } from '@/data/collections';
 import type { LibraryEntry } from '@/data/library';
 import { useSaveShelf } from '@/data/mutations';
@@ -45,6 +46,8 @@ export default function HomeScreen() {
   // Your routine's order while a drag is being saved, so the shelf doesn't jump back.
   const [moved, setMoved] = useState<{ version: number; ids: string[] } | null>(null);
   const [dragging, setDragging] = useState(false);
+  // The product whose note on the glass is being written (D73).
+  const [noteFor, setNoteFor] = useState<string | null>(null);
   // Edit mode, like an iPhone home screen: the routine jiggles, products drag at a touch and show −.
   const [editing, setEditing] = useState(false);
   const scroller = useRef<ScrollViewInstance>(null);
@@ -75,16 +78,14 @@ export default function HomeScreen() {
               note: notes.get(id) ?? null,
               label: describeEntry(e),
               onPress: () => openItem(e.id),
+              onNotePress: editing ? () => setNoteFor(e.id) : undefined,
             },
           ]
         : [];
     });
     return { arranged: list.length > 0, products: list };
-  }, [data, shelf.shelf, moved]);
+  }, [data, shelf.shelf, moved, editing]);
 
-  // Notes on the glass are written in the shelf editor; everything else happens here (D41).
-  const editNotes = () =>
-    router.push(shelf.shelf ? { pathname: '/shelf', params: { id: shelf.shelf.id } } : '/shelf');
 
   // Drag a product on the routine to a new spot: the order saves at once, notes stay put.
   const routine = shelf.shelf;
@@ -129,6 +130,16 @@ export default function HomeScreen() {
     setMoved({ version: routine?.version ?? -1, ids });
     runSave(ids, routine ? { id: routine.id, version: routine.version, name: routine.name } : null);
   };
+  // A note on the glass (D73): the routine as it stands, with that one note changed.
+  const saveNote = (id: string, note: string | null) => {
+    if (!routine) return;
+    saveRoutine.mutate({
+      shelf: { id: routine.id, version: routine.version, name: routine.name },
+      placements: products.map((p) => ({ libraryItemId: p.key, note: p.key === id ? note : (p.note ?? null) })),
+      name: routine.name,
+    });
+  };
+  const noteProduct = noteFor ? products.find((p) => p.key === noteFor) : undefined;
   // From the Have tray: into the next spot, or the spot it was dropped on.
   const addToRoutine = (key: string, at?: number) => {
     if (products.length >= SHELF_CAPACITY || products.some((p) => p.key === key)) return;
@@ -243,10 +254,7 @@ export default function HomeScreen() {
         ) : (
           <>
             {editing ? (
-              <View style={styles.editRow}>
-                <Text style={[styles.editHint, styles.flex]}>Drag to rearrange · − removes a product (it stays in Have)</Text>
-                <TextAction label="Notes" onPress={editNotes} accessibilityLabel="Edit the notes on your routine" />
-              </View>
+              <Text style={styles.editHint}>Drag to rearrange · − removes a product · tap a note to write or change it</Text>
             ) : (
               // Option E: what needs you, one at a time, above the shelf (DECISIONS.md D36).
               <View style={styles.needs}>
@@ -292,6 +300,11 @@ export default function HomeScreen() {
           }}
         />
       ) : null}
+      <NoteSheet
+        product={noteProduct ? { name: noteProduct.name, note: noteProduct.note ?? null } : null}
+        onClose={() => setNoteFor(null)}
+        onSave={(note) => noteFor && saveNote(noteFor, note)}
+      />
       {ghost ? (
         <Animated.View pointerEvents="none" style={[styles.ghost, { transform: ghostAt.getTranslateTransform() }]}>
           <TrayGhost item={ghost} />
