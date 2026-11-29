@@ -106,7 +106,7 @@ export default function AddFromLinkScreen() {
         <>
           <Notice>{state.message}</Notice>
           {state.canAddByHand ? (
-            <Button label="Add it yourself" variant="secondary" onPress={() => openForm(null, link.trim())} />
+            <Button label="Type it in" variant="secondary" onPress={() => openForm(null, link.trim())} />
           ) : null}
         </>
       ) : null}

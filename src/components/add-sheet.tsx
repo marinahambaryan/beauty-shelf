@@ -39,9 +39,9 @@ export function AddSheet({ visible, onClose }: { visible: boolean; onClose: () =
             <Text style={styles.heading} accessibilityRole="header">
               Add a product
             </Text>
-            <Row icon="camera" title="Take a photo" sub="We look for it, and fill in what we can read" onPress={() => go('/add/photo')} />
+            <Row icon="camera" title="Take a photo" sub="We find it, or fill it in for you" onPress={() => go('/add/photo')} />
             <Row icon="link" title="Paste a link" sub="From any shop or brand site" onPress={() => go('/add/link')} />
-            <Row icon="edit" title="Add it yourself" sub="Type it in, with your own photo" onPress={() => go('/add/manual')} last />
+            <Row icon="edit" title="Type it in" sub="No photo? Add it by hand" onPress={() => go('/add/manual')} last />
           </>
         );
       }}

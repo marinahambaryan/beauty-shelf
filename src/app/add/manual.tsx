@@ -143,7 +143,9 @@ export default function AddManuallyScreen() {
   // Reading the pack from your photo (D65): fills in only what's still empty; you edit the rest.
   const [reading, setReading] = useState(false);
   const [readError, setReadError] = useState<string | null>(null);
-  const [filledFromPhoto, setFilledFromPhoto] = useState(params.from === 'photo' && Boolean(params.brand || params.name));
+  const [filledFromPhoto, setFilledFromPhoto] = useState(false);
+  // Arrived from Add with a photo with nothing matching (D75): say why this form opened.
+  const fromPhoto = params.from === 'photo' && Boolean(params.brand || params.name);
 
   // Already there? (D69) Checked after reading a photo and before saving. Once you choose to add
   // your own for a brand and name, it isn't asked again.
@@ -259,7 +261,8 @@ export default function AddManuallyScreen() {
 
   return (
     <Screen bottomInset>
-      <TopBar onBack={() => goBack('/search')} title={fromLink ? 'New product' : 'Add it yourself'} titleAlign="left" />
+      <TopBar onBack={() => goBack('/search')} title="New product" titleAlign="left" />
+      {fromPhoto ? <Notice tone="info">Not in Beauty Shelf yet. We filled this in from your photo: check it and add it.</Notice> : null}
       {fromLink ? (
         <>
           {params.source ? (

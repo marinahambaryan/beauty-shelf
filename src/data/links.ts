@@ -39,7 +39,7 @@ export function linkErrorMessage(code: LinkErrorCode): string {
     case 'blocked':
       return 'That shop doesn’t let apps read its pages. Add the details yourself — it only takes a moment.';
     case 'too_many_lookups':
-      return 'You’ve looked up a lot of links in the last hour. Try again later, or add it yourself.';
+      return 'You’ve looked up a lot of links in the last hour. Try again later, or type it in.';
     default:
       return 'We couldn’t read that page. Check the link, or add the details yourself.';
   }

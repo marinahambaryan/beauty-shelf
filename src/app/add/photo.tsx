@@ -25,8 +25,8 @@ type State =
   | { phase: 'done'; uri: string; read: PackRead | null; results: CatalogSearchResult[]; error: string | null };
 
 /**
- * Search by photo (D69, canvas "Search by photo"): the camera opens straight away; we read the
- * pack, look for it in your library and the catalogue, and if it isn't there, Add it yourself
+ * Add with a photo (D69, D75; canvas "One way to add"): the camera opens straight away; we read the
+ * pack, look for it in your library and the catalogue ("Is it one of these?"), and if it isn't there, the New product form
  * opens filled in with your photo. Opened from the camera in Search and from + on Profile.
  */
 export default function SearchByPhotoScreen() {
@@ -95,7 +95,7 @@ export default function SearchByPhotoScreen() {
 
   return (
     <Screen bottomInset>
-      <TopBar onBack={() => goBack('/search')} icon="close" backLabel="Close" title="Search by photo" titleAlign="left" />
+      <TopBar onBack={() => goBack('/search')} icon="close" backLabel="Close" title="Add with a photo" titleAlign="left" />
 
       {state.phase === 'start' ? (
         <View style={styles.start}>
@@ -103,6 +103,9 @@ export default function SearchByPhotoScreen() {
           {state.error ? <Notice>{state.error}</Notice> : null}
           <Button label="Take a photo" onPress={() => void take('camera')} />
           <Button label="Choose from your photos" variant="secondary" onPress={() => void take('library')} />
+          <View style={styles.center}>
+            <TextAction label="No photo? Type it in" onPress={() => router.replace('/add/manual')} />
+          </View>
         </View>
       ) : (
         <View style={styles.photoRow}>
@@ -129,9 +132,15 @@ export default function SearchByPhotoScreen() {
         </View>
       )}
 
+      {done && (mine || results.length) ? (
+        <Text style={[styles.title, styles.question]} accessibilityRole="header">
+          Is it one of these?
+        </Text>
+      ) : null}
+
       {done && mine ? (
         <View style={styles.section}>
-          <Text style={styles.kicker}>ALREADY IN YOUR LIBRARY</Text>
+          <Text style={styles.kicker}>ALREADY YOURS</Text>
           <ResultRow
             entryOrProduct={{ brand: mine.brand, name: mine.name, uri: mine.imageUrl, own: mine.ownPhoto, category: mine.category }}
             where={mine.archivedAt ? 'Archived' : ownershipLabel[mine.ownershipStatus]}
@@ -142,7 +151,7 @@ export default function SearchByPhotoScreen() {
 
       {done && results.length ? (
         <View style={styles.section}>
-          <Text style={styles.kicker}>{mine ? 'ALSO IN THE CATALOGUE' : 'IN THE CATALOGUE'}</Text>
+          <Text style={styles.kicker}>IN THE CATALOGUE</Text>
           {results.map((r) => {
             const have = inLibrary.get(r.productId);
             return (
@@ -159,11 +168,17 @@ export default function SearchByPhotoScreen() {
 
       {done ? (
         <View style={styles.section}>
-          <Text style={styles.title}>{mine || results.length ? 'Not here?' : readName ? 'Not in Beauty Shelf yet' : 'Add it yourself'}</Text>
-          <Text style={styles.soft}>
-            {readName ? 'Add it yourself: it’s filled in from your photo, and you check it.' : 'Your photo comes with you. Type the brand and name.'}
+          {mine || results.length ? null : (
+            <Text style={styles.title}>{readName ? 'Not in Beauty Shelf yet' : 'Add it as new'}</Text>
+          )}
+          <Button
+            label={mine || results.length ? 'None of these · add it as new' : 'Add it as new'}
+            variant={mine || results.length ? 'secondary' : 'primary'}
+            onPress={addMine}
+          />
+          <Text style={[styles.soft, styles.centerText]}>
+            {readName ? 'The form opens filled in from your photo.' : 'Your photo comes with you. Type the brand and name.'}
           </Text>
-          <Button label="Add it yourself" variant={mine || results.length ? 'secondary' : 'primary'} onPress={addMine} />
           <TextAction label="Paste a link instead" onPress={() => router.replace('/add/link')} />
         </View>
       ) : null}
@@ -215,6 +230,9 @@ const styles = StyleSheet.create({
   readName: { ...text.strong, color: colors.ink },
   soft: { ...text.caption, color: colors.inkSoft },
   title: { ...text.subheading, color: colors.ink },
+  question: { paddingTop: space.lg },
+  center: { alignItems: 'center' },
+  centerText: { textAlign: 'center' },
   section: { gap: space.sm, paddingTop: space.lg },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 72, paddingVertical: space.sm, borderBottomWidth: 1, borderColor: colors.rule },
   thumb: { width: 52, height: 64, borderRadius: radius.md, backgroundColor: colors.tile, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: space.xs },

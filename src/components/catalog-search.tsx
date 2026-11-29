@@ -336,7 +336,7 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
             <Pressable
               onPress={() => router.push('/add/photo')}
               accessibilityRole="button"
-              accessibilityLabel="Search by photo"
+              accessibilityLabel="Add with a photo"
               hitSlop={8}
               style={({ pressed }) => [styles.camera, pressed && styles.pressed]}
             >
@@ -445,7 +445,7 @@ function TopRatedRow({ product, existing, onPress }: { product: TopRated; existi
 function AddElsewhere({ onLink, onManual }: { onLink: () => void; onManual: () => void }) {
   const rows = [
     { icon: 'link' as const, title: 'Paste a link', sub: 'From any shop or brand site. We fill in the details.', onPress: onLink },
-    { icon: 'camera' as const, title: 'Add it yourself', sub: 'Take a photo and type the name.', onPress: onManual },
+    { icon: 'edit' as const, title: 'Type it in', sub: 'Add it by hand, with a photo if you like.', onPress: onManual },
   ];
   return (
     <View style={styles.elsewhere}>
