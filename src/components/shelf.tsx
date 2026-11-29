@@ -240,19 +240,19 @@ export function ShelfLedge({
                   accessibilityRole="button"
                   accessibilityLabel={p.note ? `Note on the glass above ${p.name}: ${p.note}. Change it` : `Add a note on the glass above ${p.name}`}
                   hitSlop={6}
-                  style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
+                  style={({ pressed }) => [styles.pill, p.note ? styles.pillWritten : styles.pillEmptyBox, pressed && styles.pressed]}
                 >
                   {p.note ? (
                     <>
                       <Text style={styles.pillNote} numberOfLines={1}>
                         {p.note}
                       </Text>
-                      <Icon name="edit" size={13} strokeWidth={2} color={colors.inkSoft} />
+                      <Icon name="edit" size={13} strokeWidth={2} color={colors.ink} />
                     </>
                   ) : (
                     <>
-                      <Icon name="plus" size={13} strokeWidth={2.2} color={colors.inkSoft} />
-                      <Text style={[styles.pillNote, styles.pillEmpty]}>note</Text>
+                      <Icon name="plus" size={12} strokeWidth={2.4} color={colors.inkSoft} />
+                      <Text style={styles.pillEmpty}>Add note</Text>
                     </>
                   )}
                 </Pressable>
@@ -372,16 +372,15 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
     paddingHorizontal: 10,
     borderRadius: radius.full,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: stone[500],
-    backgroundColor: colors.ground,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
   },
   pillNote: { fontFamily: fonts.hand, fontSize: 20, lineHeight: 24, color: colors.inkHand, flexShrink: 1 },
-  pillEmpty: { color: colors.inkSoft },
+  // Written: your handwriting, dark, in a solid outline. Empty: a small printed "Add note" in a dashed outline (30 Nov).
+  pillWritten: { borderWidth: 1.5, borderColor: colors.ink, backgroundColor: colors.ground },
+  pillEmptyBox: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: stone[500], backgroundColor: colors.wash },
+  pillEmpty: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: colors.inkSoft },
   pillStem: { width: 1.5, height: 12, backgroundColor: stone[500] },
   noNotes: { height: space.lg },
   note: { position: 'absolute', alignItems: 'center' },
