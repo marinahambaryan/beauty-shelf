@@ -8,15 +8,29 @@ import type { Supabase } from '@/lib/supabase';
 export type PackRead = { brand: string | null; name: string | null; variant: string | null; category: ProductCategory | null };
 
 /** Why a photo wasn't read, so the form can say so instead of staying silently empty. */
-export type PackReadFailure = 'not_configured' | 'too_many_reads' | 'failed';
+export type PackReadFailure = 'not_configured' | 'too_many_reads' | 'timeout' | 'failed';
 
 export type PackResult = { ok: true; read: PackRead } | { ok: false; reason: PackReadFailure };
 
 /** Long edge sent for reading: enough for the print on a pack, small enough to send quickly. */
 const READ_EDGE = 1024;
+/** The server gives the reader 20 s; past this the form says so instead of spinning forever. */
+const READ_TIMEOUT_MS = 30_000;
 
 /** Sends a smaller copy of the photo to be read, and returns what's printed on the pack, or why it couldn't. */
 export async function readPack(db: Supabase, uri: string): Promise<PackResult> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<PackResult>((resolve) => {
+    timer = setTimeout(() => resolve({ ok: false, reason: 'timeout' }), READ_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([read(db, uri), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function read(db: Supabase, uri: string): Promise<PackResult> {
   try {
     const image = await ImageManipulator.manipulate(uri).resize({ width: READ_EDGE }).renderAsync();
     const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.7, base64: true });
@@ -40,6 +54,8 @@ export function packReadMessage(reason: PackReadFailure): string {
   switch (reason) {
     case 'not_configured':
       return 'Reading photos isn’t set up yet. Type the brand and name.';
+    case 'timeout':
+      return 'Reading the photo took too long. Check your connection, or type the brand and name.';
     case 'too_many_reads':
       return 'You’ve read a lot of photos today. Type the brand and name, or try again tomorrow.';
     default:
