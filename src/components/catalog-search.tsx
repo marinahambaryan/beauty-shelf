@@ -118,15 +118,22 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
 
   return (
     <View style={styles.root}>
+      {/* The title stays put above the page, while typing and with results too. */}
+      {modal ? null : (
+        <View style={[styles.pageHead, { paddingTop: insets.top + space.xl }]}>
+          <AppText variant="title" accessibilityRole="header">
+            Search
+          </AppText>
+        </View>
+      )}
       {!showResults ? (
-        <Screen bottomInset={modal} contentStyle={{ paddingBottom: barBottom + BAR_HEIGHT + space.xxl }}>
+        <Screen
+          bottomInset={modal}
+          // The search bar rides above the keyboard on its own, so the page doesn't need to scroll for it.
+          revealFields={false}
+          contentStyle={[{ paddingBottom: barBottom + BAR_HEIGHT + space.xxl }, modal ? null : { paddingTop: space.lg }]}
+        >
           {modal ? <TopBar onBack={() => goBack()} icon="close" backLabel="Close" title="Add product" /> : null}
-
-            {modal ? null : (
-              <AppText variant="title" accessibilityRole="header">
-                Search
-              </AppText>
-            )}
 
             {recent.length ? (
               <View style={styles.group}>
@@ -209,7 +216,7 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
           onEndReachedThreshold={0.6}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          contentContainerStyle={[styles.list, { paddingTop: insets.top + space.xl, paddingBottom: barBottom + BAR_HEIGHT + space.xxl }]}
+          contentContainerStyle={[styles.list, { paddingTop: modal ? insets.top + space.xl : space.lg, paddingBottom: barBottom + BAR_HEIGHT + space.xxl }]}
           ListHeaderComponent={
             <View style={styles.listHead}>
               {modal ? <TopBar onBack={() => goBack()} icon="close" backLabel="Close" title="Add product" /> : null}
@@ -477,6 +484,7 @@ const styles = StyleSheet.create({
   noResultsBody: { ...text.body, color: colors.inkSoft, marginBottom: space.md },
   cantFind: { gap: space.sm, marginTop: space.xl },
   list: { paddingHorizontal: space.xl },
+  pageHead: { paddingHorizontal: space.xl, backgroundColor: colors.ground },
   listHead: { gap: space.xl, marginBottom: space.sm },
   more: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, minHeight: 56 },
   scope: {

@@ -59,6 +59,7 @@ export function Screen({
   children,
   contentStyle,
   bottomInset = false,
+  revealFields = true,
   ref,
   onScroll,
   ...rest
@@ -68,6 +69,11 @@ export function Screen({
   contentStyle?: StyleProp<ViewStyle>;
   /** Pages pushed over the tabs (no tab bar below) only clear the home indicator. */
   bottomInset?: boolean;
+  /**
+   * Scroll a focused field above the keyboard. Off for a page whose field lives outside the
+   * scroll area and moves with the keyboard itself (Search's bar), so the page stays put.
+   */
+  revealFields?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   // Fields stay above the keyboard: the page gets room to scroll past it, and the focused field
@@ -93,8 +99,8 @@ export function Screen({
     }, Platform.OS === 'ios' ? 80 : 120);
   }, []);
   useEffect(() => {
-    if (keyboard) reveal();
-  }, [keyboard, reveal]);
+    if (keyboard && revealFields) reveal();
+  }, [keyboard, reveal, revealFields]);
   const setRef = (node: ScrollViewInstance | null) => {
     scroller.current = node;
     if (typeof ref === 'function') ref(node);
@@ -102,13 +108,13 @@ export function Screen({
   };
   const basePad = bottomInset ? insets.bottom + space.xxxl : tabBarClearance + insets.bottom;
   return (
-    <RevealContext.Provider value={reveal}>
+    <RevealContext.Provider value={revealFields ? reveal : null}>
       <ScrollView
         ref={setRef}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         // iOS moves the scroll area's bottom up with the keyboard; Android gets the room as padding below.
-        automaticallyAdjustKeyboardInsets
+        automaticallyAdjustKeyboardInsets={revealFields}
         scrollEventThrottle={16}
         onScroll={(e) => {
           offset.current = e.nativeEvent.contentOffset.y;
