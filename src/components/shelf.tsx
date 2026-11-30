@@ -267,20 +267,27 @@ export function ShelfLedge({
             const center = column * i + column / 2;
             const left = Math.min(Math.max(center - noteWidth / 2, -4), width - noteWidth + 4);
             const odd = i % 2 === 1;
+            // A long note gets smaller handwriting, two lines at most and an ellipsis, so it never
+            // runs down over its product; it also stops staggering, to keep the room (30 Nov).
+            const long = p.note.length > 14;
             return (
               <View
                 key={`note-${p.key}`}
                 pointerEvents="none"
                 accessible={false}
                 importantForAccessibility="no-hide-descendants"
-                style={[styles.note, { left, width: noteWidth, top: odd ? 16 : 0 }]}
+                style={[styles.note, { left, width: noteWidth, top: odd && !long ? 16 : 0 }]}
               >
-                <Text style={[styles.noteText, { transform: [{ rotate: odd ? '3deg' : '-4deg' }] }]}>
+                <Text
+                  numberOfLines={2}
+                  ellipsizeMode="tail"
+                  style={[styles.noteText, long && styles.noteTextLong, { transform: [{ rotate: odd ? '3deg' : '-4deg' }] }]}
+                >
                   {p.note}
                 </Text>
                 <Svg
                   width={30}
-                  height={odd ? 24 : 32}
+                  height={long ? 18 : odd ? 24 : 32}
                   viewBox="0 0 40 44"
                   style={{ transform: [{ scaleX: odd ? -1 : 1 }] }}
                 >
@@ -386,4 +393,5 @@ const styles = StyleSheet.create({
   note: { position: 'absolute', alignItems: 'center' },
   // Tilted handwriting: let tall letters rise past the line box instead of being clipped.
   noteText: { ...type.hand, textAlign: 'center', alignSelf: 'stretch', overflow: 'visible', paddingVertical: 4 },
+  noteTextLong: { fontSize: 19, lineHeight: 20, paddingVertical: 2 },
 });
