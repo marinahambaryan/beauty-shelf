@@ -1,62 +1,45 @@
+import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CreditBadge } from '@/components/photo-credit';
 import { FromEveryone, RatingLine } from '@/components/reviews';
-import { STATUS_ICON } from '@/components/icons';
 import { Bottle } from '@/components/shelf';
-import { PhotoCredit } from '@/components/photo-credit';
 import { ShopStack } from '@/components/where-to-buy';
-import {
-  AppText,
-  Button,
-  Chips,
-  EmptyState,
-  ErrorState,
-  IconButton,
-  LoadingState,
-  Notice,
-  Screen,
-  Section,
-  TextField,
-  TopBar,
-} from '@/components/ui';
+import { AppText, Button, EmptyState, ErrorState, IconButton, LoadingState, Notice, Screen, Section, TextAction, TopBar } from '@/components/ui';
 import type { CatalogVariant } from '@/data/catalog';
 import { useAddVariant } from '@/data/mutations';
 import { useCatalogProduct, useLibrary } from '@/data/queries';
-import {
-  categoryLabel,
-  OWNERSHIP_STATUSES,
-  ownershipLabel,
-  variantKind,
-  type OwnershipStatus,
-} from '@/domain/library';
-import { noteSchema } from '@/domain/validation';
+import { categoryLabel, ownershipLabel, variantKind, type OwnershipStatus } from '@/domain/library';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
-import { colors, radius, space, text } from '@/theme/tokens';
+import { colors, fonts, space, text } from '@/theme/tokens';
 
 const variantName = (v: CatalogVariant) => v.label ?? v.shadeName ?? v.sizeLabel ?? 'Standard';
 
-/** Add product, step two: pick the shade or size, choose Owned / Wishlist / Finished, add. */
+/**
+ * A catalogue product you don't have yet (D79; canvas "Adding a product you don't have", D2): the
+ * same photo, shops and title as your own products' page, but no Yours | Reviews tabs, since
+ * nothing is yours yet. Pick a shade or size, read the reviews, then I have it · I want it at the
+ * bottom; Empties is the small "Used it up already?". Adding opens the product's own page.
+ */
 export default function AddProductScreen() {
   const { productId } = useLocalSearchParams<{ productId: string }>();
   const product = useCatalogProduct(productId);
   const library = useLibrary();
   const add = useAddVariant();
+  const insets = useSafeAreaInsets();
 
   const variants = useMemo(() => product.data?.variants ?? [], [product.data]);
   const single = variants.length === 1;
   const [picked, setPicked] = useState<string | null>(null);
   const variant = single ? variants[0] : variants.find((v) => v.id === picked);
-  // Nothing picked until you choose: a product you don't have shouldn't look like it's in Have.
-  const [status, setStatus] = useState<OwnershipStatus | null>(null);
-  const [needsStatus, setNeedsStatus] = useState(false);
-  const [note, setNote] = useState('');
-  const [noteError, setNoteError] = useState<string>();
   const [needsChoice, setNeedsChoice] = useState(false);
+  const [adding, setAdding] = useState<OwnershipStatus | null>(null);
 
-  // Which of this product's shades/sizes are already in the library, and how.
+  // Which of this product's shades/sizes are already in your products, and where.
   const owned = useMemo(() => {
     const byVariant = new Map<string, { id: string; status: OwnershipStatus }>();
     for (const e of library.data ?? []) if (e.variantId) byVariant.set(e.variantId, { id: e.id, status: e.ownershipStatus });
@@ -64,19 +47,15 @@ export default function AddProductScreen() {
   }, [library.data]);
   const existing = variant ? owned.get(variant.id) : undefined;
 
-  const openItem = (id: string, flag: 'added' | 'existing') =>
-    router.replace({ pathname: '/item/[id]', params: { id, [flag]: '1' } });
+  const openItem = (id: string, flag: 'added' | 'existing') => router.replace({ pathname: '/item/[id]', params: { id, [flag]: '1' } });
 
-  const submit = () => {
+  const addTo = (status: OwnershipStatus) => {
     if (!variant) return setNeedsChoice(true);
-    if (!status) return setNeedsStatus(true);
-    const parsed = noteSchema.safeParse(note);
-    if (!parsed.success) return setNoteError(parsed.error.issues[0]?.message);
-    setNoteError(undefined);
+    setAdding(status);
     add.mutate(
-      { variantId: variant.id, status, notes: parsed.data },
-      // Back to where you were (Search shows it as added); no second product page.
-      { onSuccess: () => goBack('/search') },
+      { variantId: variant.id, status, notes: null },
+      // The product's own page takes over: the sticker is on, the Yours tab is there (with Undo).
+      { onSuccess: (r) => openItem(r.libraryItemId, r.created ? 'added' : 'existing'), onSettled: () => setAdding(null) },
     );
   };
 
@@ -104,31 +83,37 @@ export default function AddProductScreen() {
   const p = product.data;
   const kind = variantKind(variants);
   const shown = variant ?? variants[0];
+  const photo = shown?.imageUrl ?? p.imageUrl;
+  const barHeight = 52 + space.md * 2 + insets.bottom;
 
   return (
-    <Screen bottomInset>
-      <View style={styles.hero}>
-        <View accessible={false} importantForAccessibility="no-hide-descendants">
-          <Bottle
-            uri={shown?.imageUrl ?? p.imageUrl}
-            category={p.category}
-            name={p.name}
-            sub={shown && !single ? variantName(shown) : categoryLabel[p.category]}
-            scale={2.4}
-            photoHeight={300}
-          />
+    <View style={styles.root}>
+      <Screen bottomInset contentStyle={[styles.content, { paddingTop: 0, paddingBottom: (existing ? space.xxxl : barHeight + space.xl) + insets.bottom }]}>
+        <View style={[styles.hero, { height: insets.top + 270 }]}>
+          <View accessible={false} importantForAccessibility="no-hide-descendants" style={[styles.heroArt, { top: insets.top + 44 }]}>
+            {photo ? (
+              <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="contain" transition={150} />
+            ) : (
+              <Bottle uri={null} category={p.category} name={p.name} sub={shown && !single ? variantName(shown) : null} scale={2} />
+            )}
+          </View>
+          <View style={[styles.heroButton, { top: insets.top + 4, left: 12 }]}>
+            <IconButton icon="back" tone="white" size={44} iconSize={20} onPress={() => goBack('/search')} accessibilityLabel="Back" />
+          </View>
+          <CreditBadge credit={shown?.imageUrl ? null : (p.imageCredit ?? null)} sourceUrl={p.sourceUrl} />
+          <ShopStack productId={p.id} productName={p.name} top={insets.top + 60} />
         </View>
-        <View style={styles.heroBack}>
-          <IconButton icon="back" tone="white" size={40} iconSize={20} onPress={() => goBack('/search')} accessibilityLabel="Back" />
+
+        <View style={styles.titleBlock}>
+          {p.brand ? <Text style={styles.brand}>{p.brand}</Text> : null}
+          <Text style={styles.name} accessibilityRole="header">
+            {p.name}
+          </Text>
+          <View style={styles.metaRow}>
+            <Text style={styles.meta}>{categoryLabel[p.category]}</Text>
+            <RatingLine productId={p.id} separator />
+          </View>
         </View>
-        <ShopStack productId={p.id} productName={p.name} top={64} />
-      </View>
-      <View style={styles.title}>
-        <AppText variant="heading">{p.name}</AppText>
-        <AppText variant="bodySoft">{[p.brand, categoryLabel[p.category]].filter(Boolean).join(' · ')}</AppText>
-        <RatingLine productId={p.id} />
-        <PhotoCredit credit={(shown?.imageUrl ? null : p.imageCredit) ?? null} sourceUrl={p.sourceUrl} />
-      </View>
 
       {!single ? (
         <Section label={kind} right={`${variants.length} ${kind === 'Shade' ? 'shades' : 'sizes'}`}>
@@ -172,43 +157,40 @@ export default function AddProductScreen() {
           <Notice tone="info">{`Already in ${ownershipLabel[existing.status]}.`}</Notice>
           <Button label="Open it" variant="secondary" onPress={() => openItem(existing.id, 'existing')} />
         </Section>
-      ) : (
-        <>
-          <Section label="Add to">
-            <Chips
-              options={OWNERSHIP_STATUSES.map((s) => ({ value: s, label: ownershipLabel[s], icon: STATUS_ICON[s] }))}
-              value={status}
-              onChange={(s) => {
-                setStatus(s);
-                setNeedsStatus(false);
-              }}
-              accessibilityLabel="Add to"
-            />
-            {needsStatus ? <Text style={styles.ask}>Choose Have, Want or Empties first.</Text> : null}
-          </Section>
-          <TextField
-            label="Note (optional)"
-            placeholder="Where you got it, what you think so far"
-            value={note}
-            onChangeText={setNote}
-            error={noteError}
-            multiline
-            maxLength={5000}
-          />
-          {add.isError ? <Notice>{toAppError(add.error).message}</Notice> : null}
-          <Button label={status ? `Add to ${ownershipLabel[status]}` : 'Add'} onPress={submit} loading={add.isPending} />
-        </>
-      )}
+      ) : null}
 
-      {/* Deciding whether you want it: what other people think. */}
-      <FromEveryone productId={p.id} productName={p.name} />
-    </Screen>
+        {/* Deciding whether you want it: what other people think. */}
+        <FromEveryone productId={p.id} productName={p.name} />
+
+        {existing ? null : (
+          <View style={styles.center}>
+            <TextAction label="Used it up already?" onPress={() => addTo('finished')} disabled={add.isPending} />
+          </View>
+        )}
+      </Screen>
+
+      {existing ? null : (
+        <View style={[styles.bar, { paddingBottom: insets.bottom + space.md }]}>
+          {add.isError ? <Notice>{toAppError(add.error).message}</Notice> : null}
+          <View style={styles.barButtons}>
+            <View style={styles.flex}>
+              <Button label="I have it" onPress={() => addTo('owned')} loading={adding === 'owned'} disabled={add.isPending} />
+            </View>
+            <View style={styles.flex}>
+              <Button label="I want it" variant="secondary" onPress={() => addTo('wishlist')} loading={adding === 'wishlist'} disabled={add.isPending} />
+            </View>
+          </View>
+        </View>
+      )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.ground },
   flex: { flex: 1 },
-  ask: { ...text.caption, color: colors.danger },
+  content: { gap: space.xl },
+  center: { alignItems: 'center' },
   choice: {
     minHeight: 48,
     flexDirection: 'row',
@@ -220,16 +202,28 @@ const styles = StyleSheet.create({
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: colors.fieldBorder, alignItems: 'center', justifyContent: 'center' },
   radioOn: { borderColor: colors.ink, borderWidth: 2 },
   radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.ink },
-  hero: {
-    height: 380,
-    borderRadius: radius.xl,
-    backgroundColor: colors.tile,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginHorizontal: -space.md,
-    overflow: 'hidden',
+  // As on your own products' page (item/[id]): edge to edge, warm grey, round white back button.
+  hero: { marginHorizontal: -space.xl, backgroundColor: colors.wash, overflow: 'hidden' },
+  heroArt: { position: 'absolute', left: 48, right: 48, bottom: 20, alignItems: 'center', justifyContent: 'center' },
+  heroButton: { position: 'absolute' },
+  titleBlock: { gap: 2, marginTop: -space.xs },
+  brand: { ...text.bodySm, color: colors.inkSoft },
+  name: { fontFamily: fonts.semibold, fontSize: 28, lineHeight: 33, letterSpacing: -0.6, color: colors.ink },
+  metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4, marginTop: 2 },
+  meta: { ...text.bodySm, color: colors.inkSoft },
+  // I have it · I want it, kept on screen while you read the reviews.
+  bar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    gap: space.sm,
+    paddingHorizontal: space.xl,
+    paddingTop: space.md,
+    backgroundColor: colors.ground,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.rule,
   },
-  heroBack: { position: 'absolute', top: 12, left: 12 },
-  title: { gap: space.xs, marginTop: -space.sm },
+  barButtons: { flexDirection: 'row', gap: space.md },
   pressed: { opacity: 0.5 },
 });

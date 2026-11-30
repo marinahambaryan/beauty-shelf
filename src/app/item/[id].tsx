@@ -77,8 +77,11 @@ export default function ItemScreen() {
   const entry = item.entry;
   // Lives here, not in the editor, so it survives the editor starting fresh after a save.
   const [notice, setNotice] = useState<string | null>(() =>
-    params.added === '1' ? (params.partial === '1' ? 'Added to library. Some details didn’t save — add them below.' : 'Added to library') : null,
+    params.added === '1' && params.partial === '1' ? 'Added. Some details didn’t save — add them below.' : null,
   );
+  // Just added from the catalogue or a form: "Added to Want" with Undo, until you change something (D79).
+  const [justAdded, setJustAdded] = useState(params.added === '1' && params.partial !== '1');
+  const undo = useDeleteItem();
   // Outside the Editor, which starts fresh after each save, so "Where is it?" stays open (D42).
   const [placesOpen, setPlacesOpen] = useState(false);
   // The editor says whether it has unsaved changes: "Where is it?" waits for them to be saved.
@@ -119,11 +122,20 @@ export default function ItemScreen() {
       key={`${entry.id}:${entry.version}`}
       entry={entry}
       onDirtyChange={setEditorDirty}
-      notice={notice ?? (params.existing === '1' ? `Already in ${ownershipLabel[entry.ownershipStatus]}.` : null)}
+      notice={
+        notice ??
+        (justAdded ? `Added to ${ownershipLabel[entry.ownershipStatus]}` : null) ??
+        (params.existing === '1' ? `Already in ${ownershipLabel[entry.ownershipStatus]}.` : null)
+      }
+      onUndo={justAdded && !notice ? () => undo.mutate(entry, { onSuccess: () => goBack() }) : undefined}
+      undoing={undo.isPending}
       onPlacesOpen={setPlacesOpen}
       tab={tab}
       onTab={setTab}
-      onSaved={() => setNotice('Changes saved')}
+      onSaved={() => {
+        setJustAdded(false);
+        setNotice('Changes saved');
+      }}
       onReload={() => {
         setNotice(null);
         void item.refetch();
@@ -210,6 +222,8 @@ function Editor({
   tab,
   onTab,
   notice,
+  onUndo,
+  undoing = false,
   onSaved,
   onReload,
 }: {
@@ -219,6 +233,9 @@ function Editor({
   tab: Tab;
   onTab: (tab: Tab) => void;
   notice: string | null;
+  /** Takes back an add that just happened: the product leaves your products again. */
+  onUndo?: () => void;
+  undoing?: boolean;
   onSaved: () => void;
   onReload: () => void;
 }) {
@@ -416,7 +433,14 @@ function Editor({
         ) : null}
 
         {photoSoon && entry.personalProductId ? <PhotoSoon entry={{ ...entry, personalProductId: entry.personalProductId }} /> : null}
-        {notice && !dirty ? <Notice tone="info">{notice}</Notice> : null}
+        {notice && !dirty ? (
+          <View style={styles.noticeRow}>
+            <View style={styles.flex}>
+              <Notice tone="info">{notice}</Notice>
+            </View>
+            {onUndo ? <TextAction label="Undo" onPress={onUndo} disabled={undoing} /> : null}
+          </View>
+        ) : null}
         {confirmInline ? (
           <View style={styles.confirm} accessibilityRole="alert">
             <AppText variant="label">{deleteTitle}</AppText>
@@ -695,6 +719,7 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4, marginTop: 2 },
   meta: { ...text.bodySm, color: colors.inkSoft },
   section: { gap: space.md },
+  noticeRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   // Yours | Reviews under the title; the one you're on is black with an underline.
   tabs: { flexDirection: 'row', borderBottomWidth: 1, borderColor: colors.rule, marginTop: -space.sm },
   tab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderColor: 'transparent', marginBottom: -1 },
