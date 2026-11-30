@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FromEveryone, RatingLine } from '@/components/reviews';
 import { STATUS_ICON } from '@/components/icons';
@@ -34,7 +34,7 @@ import {
 import { noteSchema } from '@/domain/validation';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
-import { colors, radius, space } from '@/theme/tokens';
+import { colors, radius, space, text } from '@/theme/tokens';
 
 const variantName = (v: CatalogVariant) => v.label ?? v.shadeName ?? v.sizeLabel ?? 'Standard';
 
@@ -49,7 +49,9 @@ export default function AddProductScreen() {
   const single = variants.length === 1;
   const [picked, setPicked] = useState<string | null>(null);
   const variant = single ? variants[0] : variants.find((v) => v.id === picked);
-  const [status, setStatus] = useState<OwnershipStatus>('owned');
+  // Nothing picked until you choose: a product you don't have shouldn't look like it's in Have.
+  const [status, setStatus] = useState<OwnershipStatus | null>(null);
+  const [needsStatus, setNeedsStatus] = useState(false);
   const [note, setNote] = useState('');
   const [noteError, setNoteError] = useState<string>();
   const [needsChoice, setNeedsChoice] = useState(false);
@@ -67,6 +69,7 @@ export default function AddProductScreen() {
 
   const submit = () => {
     if (!variant) return setNeedsChoice(true);
+    if (!status) return setNeedsStatus(true);
     const parsed = noteSchema.safeParse(note);
     if (!parsed.success) return setNoteError(parsed.error.issues[0]?.message);
     setNoteError(undefined);
@@ -175,9 +178,13 @@ export default function AddProductScreen() {
             <Chips
               options={OWNERSHIP_STATUSES.map((s) => ({ value: s, label: ownershipLabel[s], icon: STATUS_ICON[s] }))}
               value={status}
-              onChange={setStatus}
+              onChange={(s) => {
+                setStatus(s);
+                setNeedsStatus(false);
+              }}
               accessibilityLabel="Add to"
             />
+            {needsStatus ? <Text style={styles.ask}>Choose Have, Want or Empties first.</Text> : null}
           </Section>
           <TextField
             label="Note (optional)"
@@ -189,7 +196,7 @@ export default function AddProductScreen() {
             maxLength={5000}
           />
           {add.isError ? <Notice>{toAppError(add.error).message}</Notice> : null}
-          <Button label="Add to library" onPress={submit} loading={add.isPending} />
+          <Button label={status ? `Add to ${ownershipLabel[status]}` : 'Add'} onPress={submit} loading={add.isPending} />
         </>
       )}
 
@@ -201,6 +208,7 @@ export default function AddProductScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  ask: { ...text.caption, color: colors.danger },
   choice: {
     minHeight: 48,
     flexDirection: 'row',

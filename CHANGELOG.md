@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Adding from the catalogue**: nothing is picked until you choose Have, Want or Empties, and the button says where it goes ("Add to Want"); before, Have looked chosen for a product you don't have. **Remove from my products** replaces "Delete from library", and the confirmation says the product stays in Beauty Shelf.
 - **Show one kind on your shelf**: once your routine holds two kinds or more, a row of small caps (ALL · SKINCARE · MAKEUP…) sits above the shelf; tap one and a pen circle draws round it while only those products stay, in your order. Tap it again, or All, for the whole shelf. Home always opens on All, and edit mode shows the whole shelf. (D78)
 - **When the name isn't printed**: a photo of a pack with only a logo (a Dior lipstick, say) now asks "Is it Dior Addict Lipstick?" from what the pack looks like. Yes looks for that product, or fills in New product with it; No, or no guess, shows that brand's products in the category. A stronger model takes one more look when the first finds no name. Redeploy `read-pack` (done on hosted). (D77)
 - **Shade and size**: New product has separate Shade and Size fields; mixed text from a shop page or a photo is split into the two. Needs the `shade_and_size` migration (applied to hosted). (D76)

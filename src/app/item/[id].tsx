@@ -106,7 +106,7 @@ export default function ItemScreen() {
     return (
       <Screen bottomInset>
         <TopBar onBack={() => goBack()} />
-        <EmptyState title="This isn’t in your library" body="It may have been deleted on another device." />
+        <EmptyState title="This isn’t in your products" body="It may have been removed on another device." />
       </Screen>
     );
   }
@@ -147,13 +147,13 @@ function ItemPlaces({ entry, visible, dirty, onClose }: { entry: LibraryEntry; v
   };
   const askDelete = () =>
     Alert.alert(
-      `Delete ${entry.name}?`,
+      `Remove ${entry.name} from your products?`,
       entry.notes || entry.rating
-        ? 'Your notes and rating will be deleted too, and it leaves your shelf. A review you shared stays.'
-        : 'It will also leave your shelf. A review you shared stays.',
+        ? 'Your notes and rating go too, and it leaves your shelf. It stays in Beauty Shelf, and a review you shared stays.'
+        : 'It leaves your shelf too. It stays in Beauty Shelf, and a review you shared stays.',
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: () => remove.mutate(entry, { onSuccess: () => goBack() }) },
+        { text: 'Remove', style: 'destructive', onPress: () => remove.mutate(entry, { onSuccess: () => goBack() }) },
       ],
     );
   // Have off (D71): used it up, or never had it? Only a used-up product goes in Empties.
@@ -161,10 +161,10 @@ function ItemPlaces({ entry, visible, dirty, onClose }: { entry: LibraryEntry; v
     place({ ownership_status: 'finished', usage_status: null, finished_at: entry.finishedAt?.slice(0, 10) === todayISO() ? entry.finishedAt : todayISO() });
   const neverHad = () => {
     if (onYourList(entry)) return place({ ownership_status: 'wishlist' });
-    Alert.alert(`Where should ${entry.name} go?`, 'Move it to Want, or delete it.', [
+    Alert.alert(`Where should ${entry.name} go?`, 'Move it to Want, or remove it from your products.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Move to Want', onPress: () => place({ ownership_status: 'wishlist' }) },
-      { text: 'Delete it', style: 'destructive', onPress: askDelete },
+      { text: 'Remove it', style: 'destructive', onPress: askDelete },
     ]);
   };
   const turnHaveOff = () => {
@@ -262,16 +262,16 @@ function Editor({
   };
 
   const hasExperience = Boolean(entry.notes || entry.rating);
-  const deleteTitle = `Delete ${entry.name}?`;
+  const deleteTitle = `Remove ${entry.name} from your products?`;
   const deleteBody = hasExperience
-    ? 'Your notes and rating will be deleted too, and it leaves your shelf. A review you shared stays.'
-    : 'It will also leave your shelf. A review you shared stays.';
+    ? 'Your notes and rating go too, and it leaves your shelf. It stays in Beauty Shelf, and a review you shared stays.'
+    : 'It leaves your shelf too. It stays in Beauty Shelf, and a review you shared stays.';
   const doDelete = () => remove.mutate(entry, { onSuccess: () => goBack() });
   const askDelete = () => {
     if (process.env.EXPO_OS === 'web') return setConfirmInline(true);
     Alert.alert(deleteTitle, deleteBody, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: doDelete },
+      { text: 'Remove', style: 'destructive', onPress: doDelete },
     ]);
   };
 
@@ -294,7 +294,7 @@ function Editor({
     if (process.env.EXPO_OS === 'web') return setMenuInline((v) => !v);
     Alert.alert(entry.name, undefined, [
       { text: archived ? 'Bring it back' : 'Archive', onPress: toggleArchive },
-      { text: 'Delete from library', style: 'destructive', onPress: askDelete },
+      { text: 'Remove from my products', style: 'destructive', onPress: askDelete },
       { text: 'Cancel', style: 'cancel' },
     ]);
   };
@@ -421,14 +421,14 @@ function Editor({
           <View style={styles.confirm} accessibilityRole="alert">
             <AppText variant="label">{deleteTitle}</AppText>
             <AppText variant="body">{deleteBody}</AppText>
-            <Button label="Delete" variant="danger" onPress={doDelete} loading={remove.isPending} />
+            <Button label="Remove" variant="danger" onPress={doDelete} loading={remove.isPending} />
             <Button label="Cancel" variant="plain" onPress={() => setConfirmInline(false)} disabled={remove.isPending} />
           </View>
         ) : null}
         {menuInline ? (
           <View style={styles.confirm}>
             <Button label={archived ? 'Bring it back' : 'Archive'} variant="secondary" onPress={toggleArchive} />
-            <Button label="Delete from library" variant="danger" onPress={() => { setMenuInline(false); askDelete(); }} />
+            <Button label="Remove from my products" variant="danger" onPress={() => { setMenuInline(false); askDelete(); }} />
             <Button label="Cancel" variant="plain" onPress={() => setMenuInline(false)} />
           </View>
         ) : null}
