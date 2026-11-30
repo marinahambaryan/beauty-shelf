@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image } from 'expo-image';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, LayoutAnimation, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useUpdateItem } from '@/data/mutations';
 import type { AttentionCard } from '@/domain/attention';
 import { dismissCard } from '@/lib/dismissed-cards';
 import { toAppError } from '@/lib/errors';
+import { useReduceMotion } from '@/lib/reduce-motion';
 import { colors, fonts, radius, space, text } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
 import { openItem } from './ProductRow';
@@ -31,12 +32,7 @@ export function NeedsCard({ cards }: { cards: readonly AttentionCard[] }) {
   const card = cards[0];
 
   if (!card) {
-    return cleared ? (
-      <View style={styles.caughtUp} accessibilityLiveRegion="polite">
-        <Icon name="check" size={18} strokeWidth={2} />
-        <Text style={styles.caughtUpText}>All caught up</Text>
-      </View>
-    ) : null;
+    return cleared ? <CaughtUp onGone={() => setCleared(false)} /> : null;
   }
 
   const save = (patch: AttentionCard['action']['patch']) =>
@@ -127,6 +123,36 @@ export function NeedsCard({ cards }: { cards: readonly AttentionCard[] }) {
       ) : null}
       {update.isError ? <Notice>{toAppError(update.error).message}</Notice> : null}
     </View>
+  );
+}
+
+/** How long "All caught up" stays before it fades and the shelf moves up into its place (30 Nov). */
+const CAUGHT_UP_MS = 3000;
+
+/** A small "done" moment after the last reminder: it shows for a few seconds, then fades; a tap hides it at once. */
+function CaughtUp({ onGone }: { onGone: () => void }) {
+  const reduce = useReduceMotion();
+  const [opacity] = useState(() => new Animated.Value(1));
+  const hide = () => {
+    if (reduce) return onGone();
+    Animated.timing(opacity, { toValue: 0, duration: 300, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(() => {
+      LayoutAnimation.configureNext({ duration: 220, update: { type: 'easeInEaseOut' }, delete: { type: 'easeInEaseOut', property: 'opacity' } });
+      onGone();
+    });
+  };
+  useEffect(() => {
+    const timer = setTimeout(hide, CAUGHT_UP_MS);
+    return () => clearTimeout(timer);
+    // Runs once, when it appears.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <Animated.View style={{ opacity }}>
+      <Pressable onPress={hide} accessibilityRole="button" accessibilityLabel="All caught up. Hide" accessibilityLiveRegion="polite" style={styles.caughtUp}>
+        <Icon name="check" size={18} strokeWidth={2} />
+        <Text style={styles.caughtUpText}>All caught up</Text>
+      </Pressable>
+    </Animated.View>
   );
 }
 
