@@ -7,10 +7,10 @@ import { Icon } from '@/components/icons';
 import { Bottle } from '@/components/shelf';
 import { Button, Notice, Screen, TextAction, TopBar } from '@/components/ui';
 import type { CatalogSearchResult } from '@/data/catalog';
-import { searchCatalogueFor } from '@/data/find-existing';
+import { searchBrandFor, searchCatalogueFor } from '@/data/find-existing';
 import type { LibraryEntry } from '@/data/library';
 import { useLibrary } from '@/data/queries';
-import { packReadMessage, readPack, type PackRead } from '@/data/read-pack';
+import { packReadMessage, readPack, type PackGuess, type PackRead } from '@/data/read-pack';
 import { findSame } from '@/domain/duplicates';
 import { categoryLabel, ownershipLabel } from '@/domain/library';
 import { toAppError } from '@/lib/errors';
@@ -22,12 +22,24 @@ import { colors, fonts, radius, space, text } from '@/theme/tokens';
 type State =
   | { phase: 'start'; error?: string }
   | { phase: 'reading'; uri: string }
-  | { phase: 'done'; uri: string; read: PackRead | null; results: CatalogSearchResult[]; error: string | null };
+  | {
+      phase: 'done';
+      uri: string;
+      read: PackRead | null;
+      results: CatalogSearchResult[];
+      error: string | null;
+      /** Only the brand was read, so results are that brand's products in its category. */
+      brandOnly: boolean;
+      /** The guess of what it is, when no name is printed: asked about first, then yes or no (D77). */
+      answer: 'yes' | 'no' | null;
+    };
 
 /**
  * Add with a photo (D69, D75; canvas "One way to add"): the camera opens straight away; we read the
  * pack, look for it in your library and the catalogue ("Is it one of these?"), and if it isn't there, the New product form
- * opens filled in with your photo. Opened from the camera in Search and from + on Profile.
+ * opens filled in with your photo. Opened from the camera in Search and from + on Profile. When no name is printed,
+ * the reader's guess of what it looks like is asked about first ("Is it Dior Addict Lipstick?"); without one, or on
+ * No, you see the brand's products in that category (D77).
  */
 export default function SearchByPhotoScreen() {
   const [state, setState] = useState<State>({ phase: 'start' });
@@ -41,8 +53,10 @@ export default function SearchByPhotoScreen() {
       setState({ phase: 'reading', uri: photo.uri });
       const result = await readPack(requireSupabase(), photo.uri);
       const read = result.ok ? result.read : null;
-      const results = read && (read.brand || read.name) ? await searchCatalogueFor(requireSupabase(), read) : [];
-      setState({ phase: 'done', uri: photo.uri, read, results, error: result.ok ? null : packReadMessage(result.reason) });
+      const db = requireSupabase();
+      const brandOnly = Boolean(read?.brand && !read.name);
+      const results = !read ? [] : brandOnly ? await searchBrandFor(db, read.brand!, read.category) : read.name ? await searchCatalogueFor(db, read) : [];
+      setState({ phase: 'done', uri: photo.uri, read, results, error: result.ok ? null : packReadMessage(result.reason), brandOnly, answer: null });
     } catch (e) {
       setState({ phase: 'start', error: toAppError(e).message });
     }
@@ -58,12 +72,26 @@ export default function SearchByPhotoScreen() {
 
   const done = state.phase === 'done' ? state : null;
   const read = done?.read ?? null;
-  const readName = [read?.brand, read?.name].filter(Boolean).join(' ');
+  const guess: PackGuess | null = read?.guess ?? null;
+  // Asking "Is it …?" before anything else, while it's unanswered.
+  const asking = Boolean(done && guess && !done.answer);
+  const confirmed = done?.answer === 'yes' && guess ? guess : null;
+  // What it is, as far as we know: the printed name, or the guess they said yes to.
+  const known = confirmed ? { brand: confirmed.brand, name: confirmed.name } : { brand: read?.brand ?? null, name: read?.name ?? null };
+  const shownName = [known.brand, known.name].filter(Boolean).join(' ');
+
+  const answer = async (yes: boolean) => {
+    if (!done || !guess) return;
+    if (!yes) return setState({ ...done, answer: 'no' });
+    setState({ ...done, answer: 'yes', results: [] });
+    const results = await searchCatalogueFor(requireSupabase(), guess);
+    setState((s) => (s.phase === 'done' && s.uri === done.uri ? { ...s, answer: 'yes', results, brandOnly: false } : s));
+  };
   // Yours already: one you added yourself with the same brand and name, or a catalogue product in your library.
   const mine: LibraryEntry | null = useMemo(() => {
-    if (!read?.brand || !read.name) return null;
-    return findSame(entries, { brand: read.brand, name: read.name });
-  }, [entries, read]);
+    if (!known.brand || !known.name) return null;
+    return findSame(entries, { brand: known.brand, name: known.name });
+  }, [entries, known.brand, known.name]);
   const inLibrary = useMemo(() => {
     const m = new Map<string, LibraryEntry>();
     for (const e of entries) if (e.productId && !m.has(e.productId)) m.set(e.productId, e);
@@ -79,8 +107,8 @@ export default function SearchByPhotoScreen() {
         from: 'photo',
         photo: done.uri,
         checked: '1',
-        ...(read?.brand ? { brand: read.brand } : {}),
-        ...(read?.name ? { name: read.name } : {}),
+        ...(known.brand ? { brand: known.brand } : {}),
+        ...(known.name ? { name: known.name } : {}),
         ...(read?.variant ? { variant: read.variant } : {}),
         ...(read?.category ? { category: read.category } : {}),
       },
@@ -116,10 +144,10 @@ export default function SearchByPhotoScreen() {
                 <ActivityIndicator size="small" color={colors.ink} />
                 <Text style={styles.soft}>Reading the pack…</Text>
               </View>
-            ) : readName ? (
+            ) : shownName ? (
               <>
-                <Text style={styles.kicker}>WE READ</Text>
-                <Text style={styles.readName}>{readName}</Text>
+                <Text style={styles.kicker}>{confirmed ? 'IT’S' : 'WE READ'}</Text>
+                <Text style={styles.readName}>{shownName}</Text>
                 {read?.variant || read?.category ? (
                   <Text style={styles.soft}>{[read.variant, read.category ? categoryLabel[read.category] : null].filter(Boolean).join(' · ')}</Text>
                 ) : null}
@@ -132,13 +160,27 @@ export default function SearchByPhotoScreen() {
         </View>
       )}
 
-      {done && (mine || results.length) ? (
+      {asking && guess ? (
+        <View style={styles.guess}>
+          <Text style={styles.kicker}>IT LOOKS LIKE</Text>
+          <Text style={[styles.title, styles.centerText]} accessibilityRole="header">
+            {`Is it ${guess.brand} ${guess.name}?`}
+          </Text>
+          <Text style={[styles.soft, styles.centerText]}>Our guess from how the pack looks. Its name isn’t printed on it.</Text>
+          <View style={styles.guessButtons}>
+            <Button label="Yes, that’s it" onPress={() => void answer(true)} />
+            <Button label="No, something else" variant="secondary" onPress={() => void answer(false)} />
+          </View>
+        </View>
+      ) : null}
+
+      {done && !asking && (mine || results.length) ? (
         <Text style={[styles.title, styles.question]} accessibilityRole="header">
           Is it one of these?
         </Text>
       ) : null}
 
-      {done && mine ? (
+      {done && !asking && mine ? (
         <View style={styles.section}>
           <Text style={styles.kicker}>ALREADY YOURS</Text>
           <ResultRow
@@ -149,9 +191,13 @@ export default function SearchByPhotoScreen() {
         </View>
       ) : null}
 
-      {done && results.length ? (
+      {done && !asking && results.length ? (
         <View style={styles.section}>
-          <Text style={styles.kicker}>IN THE CATALOGUE</Text>
+          <Text style={styles.kicker}>
+            {done.brandOnly && read?.brand
+              ? `${read.brand} ${read.category ? categoryLabel[read.category].toLowerCase() : ''} in the catalogue`.replace(/\s+/g, ' ').toUpperCase()
+              : 'IN THE CATALOGUE'}
+          </Text>
           {results.map((r) => {
             const have = inLibrary.get(r.productId);
             return (
@@ -166,10 +212,10 @@ export default function SearchByPhotoScreen() {
         </View>
       ) : null}
 
-      {done ? (
+      {done && !asking ? (
         <View style={styles.section}>
           {mine || results.length ? null : (
-            <Text style={styles.title}>{readName ? 'Not in Beauty Shelf yet' : 'Add it as new'}</Text>
+            <Text style={styles.title}>{known.name ? 'Not in Beauty Shelf yet' : 'Add it as new'}</Text>
           )}
           <Button
             label={mine || results.length ? 'None of these · add it as new' : 'Add it as new'}
@@ -177,7 +223,7 @@ export default function SearchByPhotoScreen() {
             onPress={addMine}
           />
           <Text style={[styles.soft, styles.centerText]}>
-            {readName ? 'The form opens filled in from your photo.' : 'Your photo comes with you. Type the brand and name.'}
+            {known.name ? 'The form opens filled in from your photo.' : 'Your photo comes with you. Type the name.'}
           </Text>
           <TextAction label="Paste a link instead" onPress={() => router.replace('/add/link')} />
         </View>
@@ -234,6 +280,8 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center' },
   centerText: { textAlign: 'center' },
   section: { gap: space.sm, paddingTop: space.lg },
+  guess: { gap: space.sm, alignItems: 'center', marginTop: space.lg, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.wash },
+  guessButtons: { alignSelf: 'stretch', gap: space.sm, paddingTop: space.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 72, paddingVertical: space.sm, borderBottomWidth: 1, borderColor: colors.rule },
   thumb: { width: 52, height: 64, borderRadius: radius.md, backgroundColor: colors.tile, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: space.xs },
   rowName: { ...text.strong, color: colors.ink },

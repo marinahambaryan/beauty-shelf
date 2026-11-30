@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **When the name isn't printed**: a photo of a pack with only a logo (a Dior lipstick, say) now asks "Is it Dior Addict Lipstick?" from what the pack looks like. Yes looks for that product, or fills in New product with it; No, or no guess, shows that brand's products in the category. A stronger model takes one more look when the first finds no name. Redeploy `read-pack` (done on hosted). (D77)
 - **Shade and size**: New product has separate Shade and Size fields; mixed text from a shop page or a photo is split into the two. Needs the `shade_and_size` migration (applied to hosted). (D76)
 - **One way to add**: Take a photo · Paste a link · Type it in; the photo screen asks "Is it one of these?" before the New product form. "Search by photo" and "Add it yourself" are no longer separate names. (D75)
 - **Search in a category**: Browse (or a chip) puts the category in the search bar as a tag you can remove; results load 20 at a time as you scroll, with the total in the heading. Needs the `count_catalog` migration (applied to hosted). (D74)

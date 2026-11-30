@@ -4,8 +4,17 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { CATEGORIES, type ProductCategory } from '@/domain/library';
 import type { Supabase } from '@/lib/supabase';
 
+/** Which product it looks like when its name isn't printed: a guess, asked about before it's used (D77). */
+export type PackGuess = { brand: string; name: string };
+
 /** What the read-pack server function read off a product's photo (D65). Any part can be missing. */
-export type PackRead = { brand: string | null; name: string | null; variant: string | null; category: ProductCategory | null };
+export type PackRead = {
+  brand: string | null;
+  name: string | null;
+  variant: string | null;
+  category: ProductCategory | null;
+  guess: PackGuess | null;
+};
 
 /** Why a photo wasn't read, so the form can say so instead of staying silently empty. */
 export type PackReadFailure = 'not_configured' | 'too_many_reads' | 'timeout' | 'failed';
@@ -43,7 +52,9 @@ async function read(db: Supabase, uri: string): Promise<PackResult> {
     }
     if (!data) return { ok: false, reason: 'failed' };
     const category = data.category && (CATEGORIES as readonly string[]).includes(data.category) ? data.category : null;
-    return { ok: true, read: { brand: data.brand ?? null, name: data.name ?? null, variant: data.variant ?? null, category } };
+    const g = data.guess;
+    const guess = !data.name && g && typeof g.brand === 'string' && typeof g.name === 'string' && g.brand.trim() && g.name.trim() ? { brand: g.brand.trim(), name: g.name.trim() } : null;
+    return { ok: true, read: { brand: data.brand ?? null, name: data.name ?? null, variant: data.variant ?? null, category, guess } };
   } catch {
     return { ok: false, reason: 'failed' };
   }

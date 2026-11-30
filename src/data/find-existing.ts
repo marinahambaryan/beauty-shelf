@@ -1,4 +1,5 @@
 import { catalogueQueries, findSame, sameProduct, type BrandAndName } from '@/domain/duplicates';
+import type { ProductCategory } from '@/domain/library';
 import type { Supabase } from '@/lib/supabase';
 import { supabaseCatalog, type CatalogSearchResult } from './catalog';
 import type { LibraryEntry } from './library';
@@ -21,6 +22,20 @@ export async function searchCatalogueFor(db: Supabase, q: { brand: string | null
     // A failed search just means no suggestion.
   }
   return [];
+}
+
+/**
+ * A brand's products in one category, for a photo where only the brand could be read (D77):
+ * "Dior" and makeup rather than everything Dior. Without a category, just the brand.
+ */
+export async function searchBrandFor(db: Supabase, brand: string, category: ProductCategory | null, limit = 10): Promise<CatalogSearchResult[]> {
+  const catalog = supabaseCatalog(db);
+  try {
+    const inCategory = category ? await catalog.search({ query: brand, category, limit }) : [];
+    return inCategory.length ? inCategory : await catalog.search({ query: brand, limit });
+  } catch {
+    return [];
+  }
 }
 
 /**
