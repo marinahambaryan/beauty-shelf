@@ -47,6 +47,7 @@ export const colors = {
 } as const;
 
 export const fonts = {
+  light: 'Geist_300Light',
   regular: 'Geist_400Regular',
   medium: 'Geist_500Medium',
   semibold: 'Geist_600SemiBold',

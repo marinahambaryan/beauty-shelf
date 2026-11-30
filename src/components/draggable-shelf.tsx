@@ -50,6 +50,7 @@ export function DraggableShelf({
   onEditingChange,
   onDragChange,
   dropTarget,
+  holdToDrag = true,
 }: {
   products: readonly ShelfProduct[];
   onMove: (from: number, to: number) => void;
@@ -61,6 +62,11 @@ export function DraggableShelf({
   /** Lets the page stop scrolling while a product is held. */
   onDragChange?: (dragging: boolean) => void;
   dropTarget?: RefObject<ShelfDropTarget | null>;
+  /**
+   * Outside edit mode, a long press picks the product up as edit mode starts. Off while the shelf
+   * shows only some of your products (a kind, D78): the press opens edit mode on the whole shelf.
+   */
+  holdToDrag?: boolean;
 }) {
   const container = useRef<Host>(null);
   const rects = useRef(new Map<string, Rect>());
@@ -127,6 +133,11 @@ export function DraggableShelf({
   const pickUp = (key: string, photoHeight: number) => {
     const from = keys.indexOf(key);
     if (from < 0) return;
+    if (!editing && !holdToDrag) {
+      thump();
+      onEditingChange?.(true);
+      return;
+    }
     if (!editing) {
       thump();
       onEditingChange?.(true);

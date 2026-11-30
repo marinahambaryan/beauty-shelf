@@ -1,10 +1,11 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Alert, Animated, Pressable, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { Alert, Animated, LayoutAnimation, Pressable, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DraggableShelf, type ShelfDropTarget } from '@/components/draggable-shelf';
 import { HaveTray, TRAY_HEIGHT, TrayGhost, type TrayItem } from '@/components/have-tray';
+import { KindFilter } from '@/components/kind-filter';
 import { NeedsCard } from '@/components/needs-you';
 import { NoteSheet } from '@/components/note-sheet';
 import { openItem } from '@/components/ProductRow';
@@ -16,9 +17,11 @@ import type { LibraryEntry } from '@/data/library';
 import { useSaveShelf } from '@/data/mutations';
 import { useLibrary, useRecentEvents, useShelf } from '@/data/queries';
 import { attentionCards } from '@/domain/attention';
+import { CATEGORIES, categoryLabel, type ProductCategory } from '@/domain/library';
 import { moveId } from '@/domain/profile';
 import { useDismissedCards } from '@/lib/dismissed-cards';
 import { toAppError } from '@/lib/errors';
+import { useReduceMotion } from '@/lib/reduce-motion';
 import { useHideTabBar } from '@/lib/tab-bar';
 import { colors, fonts, space, stone, text } from '@/theme/tokens';
 
@@ -53,7 +56,23 @@ export default function HomeScreen() {
   const scroller = useRef<ScrollViewInstance>(null);
   const insets = useSafeAreaInsets();
   // Leaving Home ends edit mode, as leaving the home screen does on a phone.
-  useFocusEffect(useCallback(() => () => setEditing(false), []));
+  // Home always opens on your whole shelf: leaving it also forgets a picked kind (D78).
+  const [kind, setKind] = useState<ProductCategory | null>(null);
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        setEditing(false);
+        setKind(null);
+      },
+      [],
+    ),
+  );
+  // Rearranging always happens on the whole shelf, so starting edit mode shows All.
+  const changeEditing = (on: boolean) => {
+    if (on) setKind(null);
+    setEditing(on);
+  };
+  const reduceMotion = useReduceMotion();
   const saveRoutine = useSaveShelf();
 
   const { arranged, products } = useMemo(() => {
@@ -85,6 +104,22 @@ export default function HomeScreen() {
     });
     return { arranged: list.length > 0, products: list };
   }, [data, shelf.shelf, moved, editing]);
+
+  // The kinds on your shelf, in the app's usual order; picking one shows only those, in your order (D78).
+  const kinds = useMemo(() => CATEGORIES.filter((c) => products.some((p) => p.category === c)), [products]);
+  const shownKind = !editing && kind && kinds.includes(kind) ? kind : null;
+  const shown = useMemo(() => (shownKind ? products.filter((p) => p.category === shownKind) : products), [products, shownKind]);
+  const pickKind = (next: ProductCategory | null) => {
+    if (!reduceMotion) {
+      LayoutAnimation.configureNext({
+        duration: 320,
+        update: { type: 'easeInEaseOut' },
+        create: { type: 'easeInEaseOut', property: 'opacity' },
+        delete: { type: 'easeInEaseOut', property: 'opacity' },
+      });
+    }
+    setKind(next);
+  };
 
 
   // Drag a product on the routine to a new spot: the order saves at once, notes stay put.
@@ -191,7 +226,7 @@ export default function HomeScreen() {
                 <Text style={styles.doneLabel}>Done</Text>
               </Pressable>
             ) : arranged || owned.length ? (
-              <IconButton icon="edit" iconSize={20} onPress={() => setEditing(true)} accessibilityLabel="Edit routine" />
+              <IconButton icon="edit" iconSize={20} onPress={() => changeEditing(true)} accessibilityLabel="Edit routine" />
             ) : null}
           </View>
         </View>
@@ -202,7 +237,11 @@ export default function HomeScreen() {
         contentStyle={[styles.content, trayOpen && { paddingBottom: TRAY_HEIGHT + insets.bottom + space.xl }]}
       >
         {arranged ? (
-          <Text style={styles.subtitle}>{`What you use now · ${products.length} of ${SHELF_CAPACITY}`}</Text>
+          <Text style={styles.subtitle}>
+            {shownKind
+              ? `${categoryLabel[shownKind]} · ${shown.length} of ${products.length}`
+              : `What you use now · ${products.length} of ${SHELF_CAPACITY}`}
+          </Text>
         ) : null}
 
         {library.isPending || shelf.isPending ? (
@@ -261,13 +300,19 @@ export default function HomeScreen() {
                 <NeedsCard cards={cards} />
               </View>
             )}
+            {!editing && kinds.length > 1 ? (
+              <View style={styles.kinds}>
+                <KindFilter kinds={kinds} value={shownKind} onChange={pickKind} />
+              </View>
+            ) : null}
             <View accessibilityLabel="Your routine" style={styles.shelfStart}>
               <DraggableShelf
-                products={products}
+                products={shown}
                 onMove={moveOnRoutine}
                 onRemove={removeFromRoutine}
                 editing={editing}
-                onEditingChange={setEditing}
+                onEditingChange={changeEditing}
+                holdToDrag={!shownKind}
                 onDragChange={setDragging}
                 dropTarget={dropTarget}
               />
@@ -340,6 +385,7 @@ const styles = StyleSheet.create({
   // As on the wireframe: the card 14 pt under the subtitle, the shelf close under the card.
   needs: { marginTop: 14 - space.xl },
   shelfStart: { marginTop: 10 - space.xl },
+  kinds: { marginTop: 8 - space.xl, marginBottom: -space.sm },
   peek: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginTop: space.xs },
   peekItem: { width: 58, alignItems: 'center', gap: 4 },
   peekName: { fontFamily: fonts.regular, fontSize: 10, color: colors.inkSoft, maxWidth: 58 },
