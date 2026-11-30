@@ -22,6 +22,7 @@ import { useLibrary, useShelf } from '@/data/queries';
 import { normalize, type BrandAndName } from '@/domain/duplicates';
 import { extrasPatch, NO_EXTRAS, productLinkSchema, type AddExtras } from '@/domain/add-extras';
 import { daysAgoISO, whenLabel } from '@/domain/dates';
+import { splitVariant } from '@/domain/variant';
 import {
   CATEGORIES,
   categoryLabel,
@@ -101,17 +102,27 @@ export default function AddManuallyScreen() {
   const missing = new Set((params.missing ?? '').split(',').filter(Boolean));
   const startCategory = (CATEGORIES as readonly string[]).includes(params.category ?? '') ? (params.category as ProductCategory) : null;
   // Optional fields stay behind "+" chips until wanted (D55).
-  const [shown, setShown] = useState({ shade: Boolean(params.variant) || variants.length > 1, link: false, note: false });
+  // A shop page or a photo may give one text with both ("Light 30 ml"): shade and size are two fields (D76).
+  const startVariant = splitVariant(params.variant);
+  const [shown, setShown] = useState({
+    shade: Boolean(startVariant.shade) || variants.length > 1,
+    size: Boolean(startVariant.size),
+    link: false,
+    note: false,
+  });
   // The category follows the name until it's picked by hand (or came from the shop).
   const [catTouched, setCatTouched] = useState(Boolean(startCategory));
   const [catOpen, setCatOpen] = useState(false);
+  // Which of the page's shades or sizes was picked (its text, as the shop wrote it).
+  const [pageChoice, setPageChoice] = useState<string | null>(variants.includes(params.variant ?? '') ? (params.variant ?? null) : null);
 
   const { control, handleSubmit, setValue, getValues } = useForm<PersonalProductForm, unknown, PersonalProductInput>({
     resolver: zodResolver(personalProductSchema),
     defaultValues: {
       brand: params.brand ?? '',
       name: params.name ?? '',
-      variantLabel: params.variant ?? '',
+      shade: startVariant.shade ?? '',
+      size: startVariant.size ?? '',
       category: startCategory ?? 'makeup',
       status: 'owned',
       notes: '',
@@ -169,16 +180,21 @@ export default function AddManuallyScreen() {
         if (!result.ok) return setReadError(packReadMessage(result.reason));
         const read = result.read;
         let filled = false;
-        const fill = (field: 'brand' | 'name' | 'variantLabel', value: string | null) => {
+        const fill = (field: 'brand' | 'name' | 'shade' | 'size', value: string | null) => {
           if (!value || (getValues(field) ?? '').trim()) return;
           setValue(field, value, { shouldDirty: true });
           filled = true;
         };
         fill('brand', read.brand);
         fill('name', read.name);
-        if (read.variant && !(getValues('variantLabel') ?? '').trim()) {
-          fill('variantLabel', read.variant);
+        const readVariant = splitVariant(read.variant);
+        if (readVariant.shade && !(getValues('shade') ?? '').trim()) {
+          fill('shade', readVariant.shade);
           setShown((v) => ({ ...v, shade: true }));
+        }
+        if (readVariant.size && !(getValues('size') ?? '').trim()) {
+          fill('size', readVariant.size);
+          setShown((v) => ({ ...v, size: true }));
         }
         // The category read off the pack; else guessed from the name we read.
         const readCategory = read.category ?? (read.name ? guessCategory([read.brand, read.name].filter(Boolean).join(' ')) : null);
@@ -502,41 +518,61 @@ export default function AddManuallyScreen() {
 
       {status === 'wishlist' ? <Text style={styles.small}>It goes in Want. Nothing else to fill in.</Text> : null}
 
-      {/* Shade, link and note only appear when asked for (D55). */}
+      {/* Shade, size, link and note only appear when asked for (D55); shade and size are two fields (D76). */}
       {shown.shade ? (
         <>
           <Controller
             control={control}
-            name="variantLabel"
+            name="shade"
             render={({ field, fieldState }) => (
               <TextField
-                label="Shade or size"
-                value={field.value}
+                label="Shade"
+                placeholder="Ruby Woo, 120, Light"
+                value={field.value ?? ''}
                 onChangeText={field.onChange}
                 onBlur={field.onBlur}
                 error={fieldState.error?.message}
                 maxLength={120}
-                autoFocus={!params.variant && variants.length < 2}
+                autoFocus={!params.variant && variants.length < 2 && !startVariant.size}
               />
             )}
           />
           {variants.length > 1 ? (
-            <Controller
-              control={control}
-              name="variantLabel"
-              render={({ field }) => (
-                <Field label={`On the page · ${variants.length}`}>
-                  <Chips
-                    options={variants.map((v) => ({ value: v, label: v }))}
-                    value={variants.includes(field.value ?? '') ? field.value : null}
-                    onChange={field.onChange}
-                    accessibilityLabel="Shades or sizes on the page"
-                  />
-                </Field>
-              )}
-            />
+            <Field label={`On the page · ${variants.length}`}>
+              <Chips
+                options={variants.map((v) => ({ value: v, label: v }))}
+                value={pageChoice}
+                onChange={(v) => {
+                  // A page's option can be a shade, a size or both ("Light 30 ml"): fill each field.
+                  const picked = splitVariant(v);
+                  setPageChoice(v);
+                  setValue('shade', picked.shade ?? '', { shouldDirty: true });
+                  setValue('size', picked.size ?? '', { shouldDirty: true });
+                  if (picked.size) setShown((x) => ({ ...x, size: true }));
+                }}
+                accessibilityLabel="Shades and sizes on the page"
+              />
+            </Field>
           ) : null}
         </>
+      ) : null}
+      {shown.size ? (
+        <Controller
+          control={control}
+          name="size"
+          render={({ field, fieldState }) => (
+            <TextField
+              label="Size"
+              placeholder="50 ml, 30 g"
+              value={field.value ?? ''}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+              error={fieldState.error?.message}
+              maxLength={60}
+              autoFocus={!startVariant.size && !shown.shade}
+            />
+          )}
+        />
       ) : null}
       {shown.link && !fromLink ? (
         <TextField
@@ -572,9 +608,10 @@ export default function AddManuallyScreen() {
           )}
         />
       ) : null}
-      {!shown.shade || (!shown.link && !fromLink) || !shown.note ? (
+      {!shown.shade || !shown.size || (!shown.link && !fromLink) || !shown.note ? (
         <View style={styles.more}>
-          {shown.shade ? null : <AddChip label="Shade or size" onPress={() => setShown((v) => ({ ...v, shade: true }))} />}
+          {shown.shade ? null : <AddChip label="Shade" onPress={() => setShown((v) => ({ ...v, shade: true }))} />}
+          {shown.size ? null : <AddChip label="Size" onPress={() => setShown((v) => ({ ...v, size: true }))} />}
           {shown.link || fromLink ? null : <AddChip label="Link" onPress={() => setShown((v) => ({ ...v, link: true }))} />}
           {shown.note ? null : <AddChip label="Note" onPress={() => setShown((v) => ({ ...v, note: true }))} />}
         </View>

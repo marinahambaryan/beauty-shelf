@@ -125,7 +125,8 @@ describe('add manually', () => {
   const input = {
     brand: 'Indie',
     name: 'Balm',
-    variantLabel: null,
+    shade: null,
+    size: null,
     category: 'body' as const,
     status: 'owned' as const,
     notes: null,

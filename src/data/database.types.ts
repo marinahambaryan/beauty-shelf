@@ -159,14 +159,14 @@ isOneToOne: false
                   ]
                 },"personal_products": {
                   Row: {
-                    "brand_name": string,"category": Database["public"]['Enums']["product_category"],"created_at": string,"id": string,"image_from_shop": boolean,"image_path": string | null,"linked_variant_id": string | null,"name": string,"source_url": string | null,"updated_at": string,"user_id": string,"variant_label": string | null,"version": number
+                    "brand_name": string,"category": Database["public"]['Enums']["product_category"],"created_at": string,"id": string,"image_from_shop": boolean,"image_path": string | null,"linked_variant_id": string | null,"name": string,"shade_name": string | null,"size_label": string | null,"source_url": string | null,"updated_at": string,"user_id": string,"variant_label": string | null,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "brand_name": string,"category": Database["public"]['Enums']["product_category"],"created_at"?: string,"id"?: string,"image_from_shop"?: boolean,"image_path"?: string | null,"linked_variant_id"?: string | null,"name": string,"source_url"?: string | null,"updated_at"?: string,"user_id"?: string,"variant_label"?: string | null,"version"?: number
+                    "brand_name": string,"category": Database["public"]['Enums']["product_category"],"created_at"?: string,"id"?: string,"image_from_shop"?: boolean,"image_path"?: string | null,"linked_variant_id"?: string | null,"name": string,"shade_name"?: string | null,"size_label"?: string | null,"source_url"?: string | null,"updated_at"?: string,"user_id"?: string,"variant_label"?: string | null,"version"?: number
                   }
                   Update: {
-                    "brand_name"?: string,"category"?: Database["public"]['Enums']["product_category"],"created_at"?: string,"id"?: string,"image_from_shop"?: boolean,"image_path"?: string | null,"linked_variant_id"?: string | null,"name"?: string,"source_url"?: string | null,"updated_at"?: string,"user_id"?: string,"variant_label"?: string | null,"version"?: number
+                    "brand_name"?: string,"category"?: Database["public"]['Enums']["product_category"],"created_at"?: string,"id"?: string,"image_from_shop"?: boolean,"image_path"?: string | null,"linked_variant_id"?: string | null,"name"?: string,"shade_name"?: string | null,"size_label"?: string | null,"source_url"?: string | null,"updated_at"?: string,"user_id"?: string,"variant_label"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {
@@ -399,7 +399,7 @@ isOneToOne: false
         isSetofReturn: false
       } },
 "create_personal_product":
-{ Args: { "p_brand_name": string,"p_category": Database["public"]['Enums']["product_category"],"p_image_path"?: string,"p_name": string,"p_notes"?: string,"p_image_from_shop"?: boolean,"p_source_url"?: string,"p_status": Database["public"]['Enums']["ownership_status"],"p_variant_label"?: string }; Returns: string
+{ Args: { "p_brand_name": string,"p_category": Database["public"]['Enums']["product_category"],"p_image_path"?: string,"p_name": string,"p_notes"?: string,"p_image_from_shop"?: boolean,"p_source_url"?: string,"p_status": Database["public"]['Enums']["ownership_status"],"p_variant_label"?: string,"p_shade_name"?: string,"p_size_label"?: string }; Returns: string
                            },
 "ensure_brand":
 { Args: { "p_name": string }; Returns: string

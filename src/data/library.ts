@@ -1,5 +1,6 @@
 import type { Supabase } from '@/lib/supabase';
 import type { PersonalProductInput } from '@/domain/validation';
+import { variantText } from '@/domain/variant';
 import { catalogImageUrl } from './images';
 import { removePhotos, signPhotos, uploadPhoto } from './photos';
 import { isArchiveReason } from '@/domain/library';
@@ -224,7 +225,8 @@ export async function createPersonalProduct(
     name: string;
     category: ProductCategory;
     status: OwnershipStatus;
-    variantLabel?: string | null;
+    shade?: string | null;
+    size?: string | null;
     notes?: string | null;
     imagePath?: string | null;
     sourceUrl?: string | null;
@@ -236,7 +238,9 @@ export async function createPersonalProduct(
     p_name: input.name,
     p_category: input.category,
     p_status: input.status,
-    p_variant_label: input.variantLabel ?? undefined,
+    p_shade_name: input.shade ?? undefined,
+    p_size_label: input.size ?? undefined,
+    p_variant_label: variantText(input.shade, input.size) ?? undefined,
     p_notes: input.notes ?? undefined,
     p_image_path: input.imagePath ?? undefined,
     p_source_url: input.sourceUrl ?? undefined,

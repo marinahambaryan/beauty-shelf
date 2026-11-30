@@ -55,16 +55,17 @@ describe('library validation', () => {
       personalProductSchema.parse({
         brand: '  Indie ',
         name: ' Balm ',
-        variantLabel: '  ',
+        shade: '  ',
+        size: '',
         category: 'body',
         status: 'owned',
         notes: '',
       }),
-    ).toEqual({ brand: 'Indie', name: 'Balm', variantLabel: null, category: 'body', status: 'owned', notes: null });
+    ).toEqual({ brand: 'Indie', name: 'Balm', shade: null, size: null, category: 'body', status: 'owned', notes: null });
   });
 
   it('asks for a brand and a name', () => {
-    const r = personalProductSchema.safeParse({ brand: ' ', name: '', variantLabel: '', category: 'body', status: 'owned', notes: '' });
+    const r = personalProductSchema.safeParse({ brand: ' ', name: '', shade: '', size: '', category: 'body', status: 'owned', notes: '' });
     expect(r.success).toBe(false);
     expect(r.error?.issues.map((i) => i.message)).toEqual(['Enter the brand.', 'Enter the product name.']);
   });

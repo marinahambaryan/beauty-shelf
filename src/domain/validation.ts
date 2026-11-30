@@ -47,7 +47,9 @@ export const submissionNoteSchema = optionalText(500, 'Keep this under 500 chara
 export const personalProductSchema = z.object({
   brand: z.string().trim().min(1, 'Enter the brand.').max(120, 'Keep the brand under 120 characters.'),
   name: z.string().trim().min(1, 'Enter the product name.').max(200, 'Keep the name under 200 characters.'),
-  variantLabel: optionalText(120, 'Keep the shade or size under 120 characters.'),
+  // Shade and size are two fields (D76): "120" and "30 ml".
+  shade: optionalText(120, 'Keep the shade under 120 characters.'),
+  size: optionalText(60, 'Keep the size under 60 characters.'),
   category: z.enum(['makeup', 'skincare', 'fragrance', 'haircare', 'body', 'tools', 'other'], 'Choose a category.'),
   status: z.enum(['owned', 'wishlist', 'finished']),
   notes: noteSchema,
