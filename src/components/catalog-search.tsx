@@ -17,7 +17,7 @@ import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { colors, fonts, radius, space, text } from '@/theme/tokens';
 import { Icon } from './icons';
 import { Bottle } from './shelf';
-import { AppText, Chips, ErrorState, LoadingState, Notice, Screen, TextAction, TopBar } from './ui';
+import { Chips, ErrorState, LoadingState, Notice, Screen, TextAction, TopBar } from './ui';
 
 /** The categories Search lets you browse, with what each holds. */
 const BROWSE: readonly { category: ProductCategory; hint: string }[] = [
@@ -118,20 +118,18 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
 
   return (
     <View style={styles.root}>
-      {/* The title stays put above the page, while typing and with results too. */}
+      {/* No title on screen: the bar says what the page is. VoiceOver still hears a "Search" heading. */}
       {modal ? null : (
-        <View style={[styles.pageHead, { paddingTop: insets.top + space.xl }]}>
-          <AppText variant="title" accessibilityRole="header">
-            Search
-          </AppText>
-        </View>
+        <Text accessibilityRole="header" style={styles.hiddenHeading}>
+          Search
+        </Text>
       )}
       {!showResults ? (
         <Screen
           bottomInset={modal}
           // The search bar rides above the keyboard on its own, so the page doesn't need to scroll for it.
           revealFields={false}
-          contentStyle={[{ paddingBottom: barBottom + BAR_HEIGHT + space.xxl }, modal ? null : { paddingTop: space.lg }]}
+          contentStyle={[{ paddingBottom: barBottom + BAR_HEIGHT + space.xxl }, modal ? null : { paddingTop: insets.top + space.xxl }]}
         >
           {modal ? <TopBar onBack={() => goBack()} icon="close" backLabel="Close" title="Add product" /> : null}
 
@@ -216,7 +214,7 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
           onEndReachedThreshold={0.6}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          contentContainerStyle={[styles.list, { paddingTop: modal ? insets.top + space.xl : space.lg, paddingBottom: barBottom + BAR_HEIGHT + space.xxl }]}
+          contentContainerStyle={[styles.list, { paddingTop: modal ? insets.top + space.xl : insets.top + space.xxl, paddingBottom: barBottom + BAR_HEIGHT + space.xxl }]}
           ListHeaderComponent={
             <View style={styles.listHead}>
               {modal ? <TopBar onBack={() => goBack()} icon="close" backLabel="Close" title="Add product" /> : null}
@@ -484,7 +482,7 @@ const styles = StyleSheet.create({
   noResultsBody: { ...text.body, color: colors.inkSoft, marginBottom: space.md },
   cantFind: { gap: space.sm, marginTop: space.xl },
   list: { paddingHorizontal: space.xl },
-  pageHead: { paddingHorizontal: space.xl, backgroundColor: colors.ground },
+  hiddenHeading: { position: 'absolute', top: 0, left: 0, width: 1, height: 1, overflow: 'hidden', color: 'transparent' },
   listHead: { gap: space.xl, marginBottom: space.sm },
   more: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, minHeight: 56 },
   scope: {
