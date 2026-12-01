@@ -6,7 +6,6 @@ import { Controller, useForm } from 'react-hook-form';
 import { StyleSheet, Text } from 'react-native';
 
 import { AuthFrame, AuthMasthead, AuthSwitch, canOpenMail, openMail } from '@/components/auth-frame';
-import { SIGN_UP_SPOTS } from '@/components/empty-shelf';
 import { Envelope } from '@/components/envelope';
 import { Button, Notice, PasswordField, TextField } from '@/components/ui';
 import { signUpSchema, type SignUpInput } from '@/domain/validation';
@@ -51,7 +50,6 @@ export default function SignUpScreen() {
   return (
     <AuthFrame footer={<AuthSwitch text="Have an account?" action="Sign in" onPress={() => router.back()} />}>
       <AuthMasthead
-        shelf={SIGN_UP_SPOTS}
         note="make it yours"
         title="Make your shelf"
         body="Keep track of what you have, want and use up."

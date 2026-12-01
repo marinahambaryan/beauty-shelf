@@ -5,7 +5,6 @@ import { Controller, useForm } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 
 import { AuthFrame, AuthMasthead, AuthSwitch } from '@/components/auth-frame';
-import { AUTH_SPOTS } from '@/components/empty-shelf';
 import { Button, Notice, PasswordField, TextAction, TextField } from '@/components/ui';
 import { signInSchema, type SignInInput } from '@/domain/validation';
 import { toAppError } from '@/lib/errors';
@@ -29,7 +28,7 @@ export default function SignInScreen() {
 
   return (
     <AuthFrame footer={<AuthSwitch text="New here?" action="Create an account" onPress={() => router.push('/sign-up')} />}>
-      <AuthMasthead shelf={AUTH_SPOTS} note="your shelf, your notes" title="Welcome back" body="Sign in to see your shelf." />
+      <AuthMasthead note="start here" title="Welcome back" body="Sign in to see your shelf." />
       {formError ? <Notice>{formError}</Notice> : null}
       <Controller
         control={control}
