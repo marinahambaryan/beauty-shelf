@@ -1,17 +1,16 @@
 import { useState } from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
 
-import { AppText, Button, Notice, Section, TextField } from '@/components/ui';
+import { AppText, Button, Notice, Section } from '@/components/ui';
 import { useSendToCatalogue } from '@/data/mutations';
 import { useSubmission } from '@/data/queries';
 import { canSend, catalogueStatusLabel } from '@/domain/submissions';
-import { submissionNoteSchema } from '@/domain/validation';
 import { toAppError } from '@/lib/errors';
 import { colors, radius, space, stone, text } from '@/theme/tokens';
 
 /**
- * Lets a person share a product they added manually. Nothing leaves their library until they
- * do this, so the form says exactly who sees what before they send it (D22).
+ * A product added yourself that isn't in the catalogue yet (added before D81, or adding it failed):
+ * one button puts it there, straight away. It says what others will see before it goes.
  */
 export function SendToCatalogue({
   personalProductId,
@@ -25,9 +24,6 @@ export function SendToCatalogue({
 }) {
   const submission = useSubmission(personalProductId);
   const send = useSendToCatalogue(personalProductId);
-  const [open, setOpen] = useState(false);
-  const [note, setNote] = useState('');
-  const [noteError, setNoteError] = useState<string>();
   // Off until they say yes: their photo becomes the catalogue photo only with consent (D70).
   const [sharePhoto, setSharePhoto] = useState(false);
 
@@ -37,66 +33,35 @@ export function SendToCatalogue({
   // A product from a link already says it's in review in its Photo coming soon card.
   if (quietWhilePending && latest?.status === 'pending') return null;
 
-  const submit = () => {
-    const parsed = submissionNoteSchema.safeParse(note);
-    if (!parsed.success) return setNoteError(parsed.error.issues[0]?.message);
-    setNoteError(undefined);
-    send.mutate({ note: parsed.data, sharePhoto: hasPhoto && sharePhoto }, { onSuccess: () => setOpen(false) });
-  };
-
   return (
     <Section label="Catalogue">
       {latest?.status === 'pending' ? (
-        <AppText variant="bodySoft">Waiting for review. It stays in your library either way.</AppText>
+        <AppText variant="bodySoft">Waiting for review. It stays in your products either way.</AppText>
       ) : null}
       {latest?.status === 'approved' ? (
-        <AppText variant="bodySoft">Added to the catalogue, so others can find it too. Your entry stays as it is.</AppText>
+        <AppText variant="bodySoft">In the catalogue, so others can find it too. Your entry stays as it is.</AppText>
       ) : null}
-      {latest?.status === 'rejected' ? (
-        <AppText variant="bodySoft">
-          {latest.reviewNote ? `Not added to the catalogue: ${latest.reviewNote}` : 'Not added to the catalogue.'}
-        </AppText>
+      {latest?.status === 'rejected' && latest.reviewNote ? (
+        <AppText variant="bodySoft">{`Not added to the catalogue before: ${latest.reviewNote}`}</AppText>
       ) : null}
 
-      {canSend(latest) && !open ? (
-        <>
-          {latest === null ? (
-            <AppText variant="bodySoft">Think others would want this? Suggest it for the catalogue, so they can find it and rate it.</AppText>
-          ) : null}
-          <Button
-            label={latest === null ? 'Suggest for the catalogue' : 'Suggest again'}
-            variant="secondary"
-            onPress={() => setOpen(true)}
-          />
-        </>
-      ) : null}
-
-      {canSend(latest) && open ? (
+      {canSend(latest) ? (
         <View style={{ gap: space.md }}>
           <AppText variant="bodySoft">
-            We’ll review its brand, name, shade or size and your photo, along with your email. Your notes and rating stay
-            private.
+            Only you have it for now. Add it to the catalogue so others can find and rate it. They see its brand, name, shade
+            and size; your notes and rating stay private.
           </AppText>
-          <TextField
-            label="Anything to add?"
-            placeholder="Where you found it"
-            value={note}
-            onChangeText={setNote}
-            error={noteError}
-            multiline
-            maxLength={500}
-          />
           {hasPhoto ? (
             <View style={styles.row}>
               <View style={styles.flex}>
                 <Text style={styles.title}>Use my photo too</Text>
-                <AppText variant="small">If it’s clear, we cut it out and show it with this product for everyone.</AppText>
+                <AppText variant="small">If it’s clear, we may cut it out and show it with this product for everyone.</AppText>
               </View>
               <Switch
                 value={sharePhoto}
                 onValueChange={setSharePhoto}
                 accessibilityLabel="Use my photo too"
-                accessibilityHint="If it’s clear, we cut it out and show it with this product for everyone."
+                accessibilityHint="If it’s clear, we may cut it out and show it with this product for everyone."
                 trackColor={{ false: colors.ledge, true: colors.ink }}
                 thumbColor={colors.ground}
                 ios_backgroundColor={colors.ledge}
@@ -104,8 +69,12 @@ export function SendToCatalogue({
             </View>
           ) : null}
           {send.isError ? <Notice>{toAppError(send.error).message}</Notice> : null}
-          <Button label="Send" onPress={submit} loading={send.isPending} />
-          <Button label="Cancel" variant="plain" onPress={() => setOpen(false)} disabled={send.isPending} />
+          <Button
+            label="Add to the catalogue"
+            variant="secondary"
+            onPress={() => send.mutate({ note: null, sharePhoto: hasPhoto && sharePhoto })}
+            loading={send.isPending}
+          />
         </View>
       ) : null}
     </Section>

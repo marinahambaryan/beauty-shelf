@@ -32,6 +32,7 @@ export type IconName =
   | 'jar'
   | 'repeat'
   | 'link'
+  | 'lock'
   | 'external'
   | 'arrowRight'
   | 'usedUp'
@@ -209,6 +210,11 @@ export function Icon({
         </>
       ) : name === 'usedUp' ? (
         <Path {...stroke} d="M4 7h16M6 7l1 13h10l1-13M9 7V4h6v3" />
+      ) : name === 'lock' ? (
+        <>
+          <Path {...stroke} d="M7 11h10a1.5 1.5 0 0 1 1.5 1.5v6A1.5 1.5 0 0 1 17 20H7a1.5 1.5 0 0 1-1.5-1.5v-6A1.5 1.5 0 0 1 7 11z" />
+          <Path {...stroke} d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3" />
+        </>
       ) : name === 'link' ? (
         <>
           <Path {...stroke} d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />

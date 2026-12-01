@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 
@@ -27,6 +27,7 @@ import {
   CATEGORIES,
   categoryLabel,
   dateLabel,
+  ownershipLabel,
   expiresOn,
   REPURCHASE_INTENTS,
   repurchaseLabel,
@@ -36,7 +37,8 @@ import {
 import { personalProductSchema, type PersonalProductForm, type PersonalProductInput } from '@/domain/validation';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
-import { suggestNew } from '@/data/submissions';
+import { addNewToCatalogue } from '@/data/submissions';
+import { takeOnlineChoice } from '@/data/find-online';
 import { packReadMessage, readPack } from '@/data/read-pack';
 import { photoFromUrl } from '@/lib/photo-picker';
 import { requireSupabase } from '@/lib/supabase';
@@ -82,8 +84,11 @@ export default function AddManuallyScreen() {
   const add = useAddManually();
   const [photo, setPhoto] = useState<string | null>(params.photo ?? null);
   // From a link, the shop's first photo is kept privately as your photo, shown as a Polaroid
-  // until the catalogue has its own (D66). Sharing it with everyone, after review, is on by default (D56).
-  const [suggest, setSuggest] = useState(true);
+  // until the catalogue has its own (D66). Everything added goes into the catalogue straight away (D81).
+  // Shops kept on Find it online, saved under Where to buy (D81).
+  const [shops, setShops] = useState<{ url: string; shop: string }[]>([]);
+  const [fromOnline, setFromOnline] = useState(false);
+  const [loadingOnline, setLoadingOnline] = useState(false);
   const [saving, setSaving] = useState(false);
   // The "Yours" answers and the link live outside the form's schema: they're optional extras (D49).
   // As on the wireframe: opened today, lasting 12 months, until you say otherwise.
@@ -128,7 +133,9 @@ export default function AddManuallyScreen() {
       notes: '',
     },
   });
-  const [category, name, status] = useWatch({ control, name: ['category', 'name', 'status'] });
+  const [category, name, status, brand] = useWatch({ control, name: ['category', 'name', 'status', 'brand'] });
+  // Makeup almost always has a shade: its field is open from the start (D81).
+  const shadeShown = shown.shade || category === 'makeup';
 
   // The shop's photo, loaded once when the form opens from a link (D66). Replace or remove it like any photo.
   const shopImage = fromLink ? (parseList(params.images)[0] ?? null) : null;
@@ -158,6 +165,43 @@ export default function AddManuallyScreen() {
   // Arrived from Add with a photo with nothing matching (D75): say why this form opened.
   const fromPhoto = params.from === 'photo' && Boolean(params.brand || params.name);
 
+  // Back from Find it online (D81): the photo chosen there becomes your private Polaroid, and the shops kept go with it.
+  useFocusEffect(
+    useCallback(() => {
+      const choice = takeOnlineChoice();
+      if (!choice) return;
+      setShops(choice.shops);
+      if (!choice.photo) return;
+      setLoadingOnline(true);
+      const thumb = choice.photoThumb;
+      photoFromUrl(choice.photo)
+        .catch((e: unknown) => (thumb ? photoFromUrl(thumb) : Promise.reject(e)))
+        .then((p) => {
+          setPhoto(p.uri);
+          setFromShop(true);
+          setFromOnline(true);
+          setReadError(null);
+          setFilledFromPhoto(false);
+        })
+        .catch(() => setReadError('We couldn’t load that photo. Try another one.'))
+        .finally(() => setLoadingOnline(false));
+    }, []),
+  );
+  const openFindOnline = () => {
+    const v = getValues();
+    router.push({
+      pathname: '/add/find-online',
+      params: {
+        brand: v.brand ?? '',
+        name: v.name ?? '',
+        shade: v.shade ?? '',
+        size: v.size ?? '',
+        category: v.category,
+        ...(photo && !fromShop ? { mine: photo } : {}),
+      },
+    });
+  };
+
   // Already there? (D69) Checked after reading a photo and before saving. Once you choose to add
   // your own for a brand and name, it isn't asked again.
   const library = useLibrary();
@@ -171,6 +215,7 @@ export default function AddManuallyScreen() {
   const onPhoto = (uri: string | null) => {
     setPhoto(uri);
     setFromShop(false);
+    setFromOnline(false);
     setFilledFromPhoto(false);
     setReadError(null);
     if (!uri) return;
@@ -250,18 +295,17 @@ export default function AddManuallyScreen() {
       },
       {
         onSuccess: async ({ id, partial }) => {
-          if (suggest) {
-            setSaving(true);
-            const share = { sharePhoto: canSharePhoto && sharePhoto };
-            await suggestNew(
-              requireSupabase(),
-              id,
-              fromLink
-                ? { pageImages: parseList(params.images).slice(0, 6), barcode: params.barcode ?? null, ...share }
-                : { pageImages: [], barcode: null, ...share },
-            );
-            setSaving(false);
-          }
+          // Straight into the catalogue (D81). Best effort: it's in their products either way.
+          setSaving(true);
+          const share = { sharePhoto: canSharePhoto && sharePhoto, links: shops };
+          await addNewToCatalogue(
+            requireSupabase(),
+            id,
+            fromLink
+              ? { pageImages: parseList(params.images).slice(0, 6), barcode: params.barcode ?? null, ...share }
+              : { pageImages: [], barcode: null, ...share },
+          );
+          setSaving(false);
           router.replace({ pathname: '/item/[id]', params: { id, added: '1', ...(partial ? { partial: '1' } : {}) } });
         },
       },
@@ -369,9 +413,44 @@ export default function AddManuallyScreen() {
           Filled in from your photo. Check it and change anything that’s off.
         </Text>
       ) : null}
-      {fromShop && photo ? (
-        <Text style={styles.small}>The shop’s photo, only for you. It stands as a Polaroid until the catalogue has its own photo.</Text>
+      {loadingOnline ? (
+        <View style={styles.readRow} accessibilityLiveRegion="polite">
+          <ActivityIndicator size="small" color={colors.ink} />
+          <Text style={styles.small}>Getting the photo…</Text>
+        </View>
       ) : null}
+      {fromShop && photo ? (
+        <Text style={styles.small}>
+          {fromOnline
+            ? 'The photo you found, only on your shelf. Others see a drawing until the catalogue has a photo.'
+            : 'The shop’s photo, only for you. It stands as a Polaroid until the catalogue has its own photo.'}
+        </Text>
+      ) : null}
+
+      {/* Optional (D81): better photos and shops for this product, from the web. */}
+      <Pressable
+        onPress={openFindOnline}
+        disabled={!(brand ?? '').trim() || !(name ?? '').trim()}
+        accessibilityRole="button"
+        accessibilityLabel="Find it online"
+        accessibilityHint={
+          (brand ?? '').trim() && (name ?? '').trim() ? 'Looks for photos of it and shops that sell it' : 'Add the brand and name first'
+        }
+        style={({ pressed }) => [styles.findRow, pressed && styles.pressed, !((brand ?? '').trim() && (name ?? '').trim()) && styles.disabled]}
+      >
+        <Icon name="search" size={22} />
+        <View style={styles.flex}>
+          <Text style={styles.shareTitle}>Find it online</Text>
+          <Text style={styles.small}>
+            {shops.length
+              ? `Where to buy: ${shops.map((s) => s.shop).join(', ')}`
+              : (brand ?? '').trim() && (name ?? '').trim()
+                ? 'A cleaner photo for your shelf, and shops that sell it'
+                : 'Add the brand and name first'}
+          </Text>
+        </View>
+        <Icon name="chevronRight" size={16} />
+      </Pressable>
       {fromLink && !photo ? (
         <Text style={styles.small}>No photo yet. Add your own, or it stands on your shelf as a drawing until it’s in the catalogue.</Text>
       ) : null}
@@ -519,7 +598,7 @@ export default function AddManuallyScreen() {
       {status === 'wishlist' ? <Text style={styles.small}>It goes in Want. Nothing else to fill in.</Text> : null}
 
       {/* Shade, size, link and note only appear when asked for (D55); shade and size are two fields (D76). */}
-      {shown.shade ? (
+      {shadeShown ? (
         <>
           <Controller
             control={control}
@@ -533,7 +612,7 @@ export default function AddManuallyScreen() {
                 onBlur={field.onBlur}
                 error={fieldState.error?.message}
                 maxLength={120}
-                autoFocus={!params.variant && variants.length < 2 && !startVariant.size}
+                autoFocus={shown.shade && !params.variant && variants.length < 2 && !startVariant.size}
               />
             )}
           />
@@ -569,7 +648,7 @@ export default function AddManuallyScreen() {
               onBlur={field.onBlur}
               error={fieldState.error?.message}
               maxLength={60}
-              autoFocus={!startVariant.size && !shown.shade}
+              autoFocus={!startVariant.size && !shadeShown}
             />
           )}
         />
@@ -608,9 +687,9 @@ export default function AddManuallyScreen() {
           )}
         />
       ) : null}
-      {!shown.shade || !shown.size || (!shown.link && !fromLink) || !shown.note ? (
+      {!shadeShown || !shown.size || (!shown.link && !fromLink) || !shown.note ? (
         <View style={styles.more}>
-          {shown.shade ? null : <AddChip label="Shade" onPress={() => setShown((v) => ({ ...v, shade: true }))} />}
+          {shadeShown ? null : <AddChip label="Shade" onPress={() => setShown((v) => ({ ...v, shade: true }))} />}
           {shown.size ? null : <AddChip label="Size" onPress={() => setShown((v) => ({ ...v, size: true }))} />}
           {shown.link || fromLink ? null : <AddChip label="Link" onPress={() => setShown((v) => ({ ...v, link: true }))} />}
           {shown.note ? null : <AddChip label="Note" onPress={() => setShown((v) => ({ ...v, note: true }))} />}
@@ -618,27 +697,11 @@ export default function AddManuallyScreen() {
       ) : null}
 
       {add.isError ? <Notice>{toAppError(add.error).message}</Notice> : null}
-      {/* On by default: a reviewer checks it, then everyone can find it (D56). Status shows on its page. */}
-      <View style={styles.share}>
-        <View style={styles.flex}>
-          <Text style={styles.shareTitle}>Share with everyone</Text>
-          <Text style={styles.small}>We check it first, then others can find and rate it. Your notes and rating stay private.</Text>
-        </View>
-        <Switch
-          value={suggest}
-          onValueChange={setSuggest}
-          accessibilityLabel="Share with everyone"
-          accessibilityHint="A reviewer sees its brand, name, shade or size, category and photo, and your email. Your notes and rating stay private."
-          trackColor={{ false: colors.ledge, true: colors.ink }}
-          thumbColor={colors.ground}
-          ios_backgroundColor={colors.ledge}
-        />
-      </View>
-      {suggest && canSharePhoto ? (
+      {canSharePhoto ? (
         <View style={styles.sharePhoto}>
           <View style={styles.flex}>
             <Text style={styles.shareTitle}>Use my photo too</Text>
-            <Text style={styles.small}>If it’s clear, we cut it out and show it with this product for everyone.</Text>
+            <Text style={styles.small}>If it’s clear, we may cut it out and show it with this product for everyone.</Text>
           </View>
           <Switch
             value={sharePhoto}
@@ -651,7 +714,12 @@ export default function AddManuallyScreen() {
           />
         </View>
       ) : null}
-      <Button label="Add to library" onPress={() => void onSubmit()} loading={add.isPending || saving || checking} />
+      <Button
+        label={`Add to ${ownershipLabel[status ?? 'owned']}`}
+        onPress={() => void onSubmit()}
+        loading={add.isPending || saving || checking || loadingOnline}
+      />
+      <Text style={[styles.small, styles.center]}>It joins the catalogue straight away, so others can find it too. Your notes and rating stay private.</Text>
       <ExistingSheet
         existing={existing}
         onClose={() => setExisting(null)}
@@ -733,8 +801,17 @@ const styles = StyleSheet.create({
     borderColor: colors.ledge,
   },
   addChipLabel: { ...text.strong, color: colors.ink },
-  share: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingTop: space.lg, borderTopWidth: 1, borderColor: colors.rule },
-  sharePhoto: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  sharePhoto: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingTop: space.lg, borderTopWidth: 1, borderColor: colors.rule },
+  findRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    minHeight: 64,
+    padding: space.md + 2,
+    borderRadius: radius.lg,
+    backgroundColor: colors.wash,
+  },
+  center: { textAlign: 'center' },
   shareTitle: { ...text.strong, color: colors.ink },
   disabled: { opacity: 0.4 },
   flex: { flex: 1 },

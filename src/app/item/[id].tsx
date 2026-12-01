@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -124,7 +124,9 @@ export default function ItemScreen() {
       onDirtyChange={setEditorDirty}
       notice={
         notice ??
-        (justAdded ? `Added to ${ownershipLabel[entry.ownershipStatus]}` : null) ??
+        (justAdded
+          ? `Added to ${ownershipLabel[entry.ownershipStatus]}${entry.source === 'personal' && entry.productId ? ' and the catalogue' : ''}`
+          : null) ??
         (params.existing === '1' ? `Already in ${ownershipLabel[entry.ownershipStatus]}.` : null)
       }
       onUndo={justAdded && !notice ? () => undo.mutate(entry, { onSuccess: () => goBack() }) : undefined}
@@ -393,10 +395,29 @@ function Editor({
             ) : null}
             {entry.productId ? <RatingLine productId={entry.productId} separator /> : null}
           </View>
-          {/* Added yourself: where it stands with the catalogue (D56). */}
+          {/* Added yourself: where it stands with the catalogue (D56); added straight in since D81. */}
           {entry.personalProductId && !entry.productId ? <CatalogueStatus personalProductId={entry.personalProductId} /> : null}
-          {/* Added yourself and now in the catalogue: its photo, or your Polaroid if you'd rather (D63). */}
-          {entry.source === 'personal' && entry.productId && entry.imagePath ? (
+          {entry.personalProductId && entry.productId ? (
+            <View style={styles.inCatalogue} accessible accessibilityLabel="In the catalogue">
+              <Icon name="check" size={13} strokeWidth={2.4} />
+              <Text style={styles.inCatalogueLabel}>In the catalogue</Text>
+            </View>
+          ) : null}
+          {/* Only a Polaroid or a drawing so far: look for a cleaner photo online, for your shelf only (D81). */}
+          {(entry.ownPhoto || !entry.imageUrl) && !entry.archivedAt ? (
+            <TextAction
+              label="Find a better photo"
+              onPress={() =>
+                router.push({
+                  pathname: '/add/find-online',
+                  params: { itemId: entry.id, brand: entry.brand, name: entry.name, category: entry.category, shade: entry.variant ?? '' },
+                })
+              }
+            />
+          ) : null}
+          {/* Added yourself and now in the catalogue: its photo, or your Polaroid if you'd rather (D63).
+              Only when the catalogue has a photo of its own to choose instead. */}
+          {entry.source === 'personal' && entry.productId && entry.imagePath && (entry.keepOwnPhoto || !entry.ownPhoto) ? (
             <View style={styles.photoChoice}>
               <Text style={styles.meta}>{entry.keepOwnPhoto ? 'Your Polaroid' : 'Catalogue photo'}</Text>
               <TextAction
@@ -708,6 +729,19 @@ const styles = StyleSheet.create({
   hero: { marginHorizontal: -space.xl, backgroundColor: colors.wash, overflow: 'hidden' },
   whenGap: { gap: space.md },
   photoChoice: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xs },
+  inCatalogue: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs + 2,
+    marginTop: space.sm,
+    paddingHorizontal: space.md - 2,
+    height: 28,
+    borderRadius: radius.full,
+    borderWidth: 1.5,
+    borderColor: colors.ink,
+  },
+  inCatalogueLabel: { ...text.caption, color: colors.ink, fontFamily: fonts.semibold },
   heroArt: { position: 'absolute', left: 48, right: 48, bottom: 20, alignItems: 'center', justifyContent: 'center' },
   heroButton: { position: 'absolute' },
   heroLeft: { left: 12 },

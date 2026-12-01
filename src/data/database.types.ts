@@ -485,6 +485,12 @@ isOneToOne: false
 "submission_has_pending_photo":
 { Args: { "p_name": string }; Returns: boolean
                            },
+"add_to_catalogue":
+{ Args: { "p_barcode"?: string,"p_links"?: Json,"p_page_image_urls"?: string[],"p_personal_product_id": string,"p_share_photo"?: boolean }; Returns: string
+                           },
+"report_product":
+{ Args: { "p_product_id": string,"p_reason": string }; Returns: undefined
+                           },
 "submit_personal_product":
 { Args: { "p_barcode"?: string,"p_note"?: string,"p_page_image_urls"?: string[],"p_personal_product_id": string,"p_share_photo"?: boolean }; Returns: string
                            }

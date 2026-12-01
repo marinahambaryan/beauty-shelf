@@ -1,0 +1,86 @@
+import { FunctionsHttpError } from '@supabase/supabase-js';
+
+import type { Supabase } from '@/lib/supabase';
+
+/** A product photo found online. Only ever kept as the person's own private Polaroid (D81). */
+export type OnlinePhoto = { thumb: string; full: string; page: string; host: string };
+/** A page that sells the product. Kept, if they choose, as a link under Where to buy. */
+export type OnlineShop = { title: string; url: string; host: string };
+
+export type OnlineFound = { photos: OnlinePhoto[]; shops: OnlineShop[] };
+export type OnlineFailure = 'not_configured' | 'too_many_lookups' | 'failed';
+export type OnlineResult = { ok: true; found: OnlineFound } | { ok: false; reason: OnlineFailure };
+
+export type OnlineQuery = { brand: string; name: string; shade?: string | null };
+
+/** Looks the product up on the web (the find-online server function, D81). */
+export async function findOnline(db: Supabase, q: OnlineQuery): Promise<OnlineResult> {
+  try {
+    const { data, error } = await db.functions.invoke<Partial<OnlineFound>>('find-online', {
+      method: 'POST',
+      body: { brand: q.brand, name: q.name, shade: q.shade ?? undefined },
+    });
+    if (error) {
+      const body = error instanceof FunctionsHttpError ? await (error.context as Response).json().catch(() => null) : null;
+      const code = body && typeof body.error === 'string' ? body.error : '';
+      return { ok: false, reason: code === 'not_configured' || code === 'too_many_lookups' ? code : 'failed' };
+    }
+    return { ok: true, found: cleanFound(data) };
+  } catch {
+    return { ok: false, reason: 'failed' };
+  }
+}
+
+const isHttps = (v: unknown): v is string => typeof v === 'string' && v.startsWith('https://') && v.length <= 2000;
+
+/** Keeps only well-formed results: https addresses, a few of each. */
+export function cleanFound(data: Partial<OnlineFound> | null | undefined): OnlineFound {
+  const photos = (Array.isArray(data?.photos) ? data.photos : [])
+    .filter((p) => p && isHttps(p.thumb) && isHttps(p.full))
+    .slice(0, 8)
+    .map((p) => ({ thumb: p.thumb, full: p.full, page: isHttps(p.page) ? p.page : p.full, host: typeof p.host === 'string' ? p.host : '' }));
+  const shops = (Array.isArray(data?.shops) ? data.shops : [])
+    .filter((s) => s && isHttps(s.url) && typeof s.host === 'string' && s.host)
+    .slice(0, 4)
+    .map((s) => ({ url: s.url, host: s.host, title: typeof s.title === 'string' && s.title ? s.title : s.host }));
+  return { photos, shops };
+}
+
+/** A shop's name for Where to buy, from its address: "yesstyle.com" → "Yesstyle". */
+export function shopName(host: string): string {
+  const parts = host.replace(/^www\./, '').split('.');
+  const main = parts.length > 2 && /^(global|shop|store|us|uk|en|m)$/.test(parts[0] ?? '') ? parts[1] : parts[0];
+  const word = (main ?? host).replace(/-/g, ' ');
+  return (word.charAt(0).toUpperCase() + word.slice(1)).slice(0, 80);
+}
+
+export function onlineMessage(reason: OnlineFailure): string {
+  switch (reason) {
+    case 'not_configured':
+      return 'Finding products online isn’t set up yet. Keep your photo for now.';
+    case 'too_many_lookups':
+      return 'You’ve looked up a lot this hour. Try again later.';
+    default:
+      return 'We couldn’t search right now. Check your connection and try again.';
+  }
+}
+
+/** What was chosen on Find it online, handed back to the screen that opened it. */
+export type OnlineChoice = {
+  /** The chosen photo's address, or null for "Keep my photo". */
+  photo: string | null;
+  /** Its small copy from the search, used if the full photo can't be loaded. */
+  photoThumb: string | null;
+  shops: { url: string; shop: string }[];
+};
+
+let pending: OnlineChoice | null = null;
+export const handOnlineChoice = (choice: OnlineChoice) => {
+  pending = choice;
+};
+/** Read once: the screen that opened Find it online takes it when it's shown again. */
+export const takeOnlineChoice = (): OnlineChoice | null => {
+  const c = pending;
+  pending = null;
+  return c;
+};

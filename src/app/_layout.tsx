@@ -106,6 +106,7 @@ function RootNavigator() {
         <Stack.Screen name="add/[productId]" />
         <Stack.Screen name="add/manual" />
         <Stack.Screen name="add/photo" />
+        <Stack.Screen name="add/find-online" />
         <Stack.Screen name="add/link" options={{ presentation: 'modal' }} />
         <Stack.Screen name="item/[id]" />
         <Stack.Screen name="review/[productId]" options={{ presentation: 'modal' }} />
