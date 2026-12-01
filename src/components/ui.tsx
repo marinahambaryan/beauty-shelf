@@ -89,8 +89,10 @@ export function Screen({
     // After the keyboard and the page have moved.
     setTimeout(() => {
       const height = keyboardRef.current;
-      const input = TextInput.State.currentlyFocusedInput();
-      if (!height || !input || !scroller.current) return;
+      // No keyboard (web, a hardware keyboard): nothing to scroll for. TextInput.State isn't on web.
+      if (!height || !scroller.current) return;
+      const input = TextInput.State?.currentlyFocusedInput?.();
+      if (!input) return;
       input.measureInWindow((_x, y, _w, h) => {
         const visibleBottom = Dimensions.get('window').height - height;
         const over = y + h + KEYBOARD_GAP - visibleBottom;

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { categoryLabel, type ProductCategory } from '@/domain/library';
@@ -75,6 +75,10 @@ function Word({ label, picked, onPress }: { label: string; picked: boolean; onPr
       {picked && width ? (
         <View pointerEvents="none" style={[styles.ring, { width: ringW, left: -RING_X }]}>
           <Svg width={ringW} height={RING_H}>
+            {/* On web the animated path passes a native-only prop to the DOM; there it simply appears. */}
+            {Platform.OS === 'web' ? (
+              <Path d={ringPath(ringW, RING_H)} fill="none" stroke={colors.ink} strokeWidth={1.6} strokeLinecap="round" />
+            ) : (
             <AnimatedPath
               d={ringPath(ringW, RING_H)}
               fill="none"
@@ -84,6 +88,7 @@ function Word({ label, picked, onPress }: { label: string; picked: boolean; onPr
               strokeDasharray={[length, length]}
               strokeDashoffset={draw.interpolate({ inputRange: [0, 1], outputRange: [length, 0] })}
             />
+            )}
           </Svg>
         </View>
       ) : null}
