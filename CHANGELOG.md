@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Profile → Settings**: tapping your picture or name at the top of Profile opens Settings (the ☰ menu still has it too).
 - **Sign in without the shelves**: sign in and sign up open with "Beauty Shelf" large on two lines and one handwritten note with an arrow to the form ("start here", "make it yours"); the little shelves are gone. (D80)
 - **A product you don't have yet** looks like your own products' page (photo, shops, title, rating) without the Yours | Reviews tabs: pick a shade or size, read the reviews, then **I have it · I want it** at the bottom ("Used it up already?" for Empties). Adding opens its page with the sticker on and "Added to Want · Undo". (D79) **Remove from my products** replaces "Delete from library", and the confirmation says the product stays in Beauty Shelf.
 - **Show one kind on your shelf**: once your routine holds two kinds or more, a row of small caps (ALL · SKINCARE · MAKEUP…) sits above the shelf; tap one and a pen circle draws round it while only those products stay, in your order. Tap it again, or All, for the whole shelf. Home always opens on All, and edit mode shows the whole shelf. (D78)

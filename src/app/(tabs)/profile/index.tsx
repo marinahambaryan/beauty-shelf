@@ -116,17 +116,24 @@ export default function ProfileScreen() {
     <View style={styles.flex}>
     <Screen contentStyle={styles.content}>
       <View style={styles.header}>
-        <View style={styles.headerLeft}>
+        {/* Tapping your picture or name opens Settings, as on most phones' profile pages. */}
+        <Pressable
+          onPress={() => router.push('/settings')}
+          accessibilityRole="button"
+          accessibilityLabel={`${name}. Settings`}
+          accessibilityHint="Opens your account and the app settings"
+          style={({ pressed }) => [styles.headerLeft, pressed && styles.pressed]}
+        >
           <View style={styles.avatar} accessible={false}>
             <Text style={styles.avatarText}>{name.charAt(0).toUpperCase()}</Text>
           </View>
           <View style={styles.flex}>
-            <Text style={styles.name} numberOfLines={1} accessibilityRole="header">
+            <Text style={styles.name} numberOfLines={1}>
               {name}
             </Text>
             <Text style={styles.meta}>{data.length ? `${data.length} ${data.length === 1 ? 'product' : 'products'}` : 'No products yet'}</Text>
           </View>
-        </View>
+        </Pressable>
         {/* One menu: Diary, Archived, Settings (D61); a dot while the Diary has something new (D60). */}
         <Pressable
           onPress={() => setMenuOpen(true)}
