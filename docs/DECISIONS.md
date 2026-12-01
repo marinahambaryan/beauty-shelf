@@ -447,6 +447,15 @@ Changes D38. Your call: when you add a product from a link, the shop's first pho
 
 Typing YYYY-MM-DD is gone. Opened and Used up (on Add it yourself and on the product page) open a row of stops: Today · 3 days · 1 wk · 2 wk · 1 mo · 2 mo · 3 mo · 6 mo, with the question "About when did you open it?" / "…finish it?". One tap sets the date; a date between stops fills the line up to where it falls. "Exact date" opens a small month calendar in the same place (Monday first, today ringed, no future days, back through earlier months); "Back to 'about when'" closes it. "Not opened yet" clears an opening date. The line's value reads Today, Yesterday or "9 Nov 2026". Chosen on the canvas (Date5About) over quick chips, a calendar alone, a day strip, wheels and the phone's own picker. `components/when-picker.tsx`; date maths in `domain/dates.ts` (tested).
 
+## D68 · Guessing the category: strongest text first, ignore what's left out
+*25 Nov 2026*
+
+`guessCategory()` (`supabase/functions/_shared/product-page.ts`) stays a word list, with no AI model. A dedicated decision model (OpenAI's Decisions API, TypeSafe's Jev) was considered and not used: there are seven coarse categories, only a few products to sort, a person confirms every guess, and the photo path already gets a category from `read-pack` (D65). Changes:
+- The texts it's given are tried one at a time, strongest first (shop category or Shopify type → name → description; for Open Beauty Facts, the most specific category tag first, then the name). The first text that names a category decides, so a word in a description can't outvote the name.
+- "Fragrance-free", "paraben-free", "without perfume" and the like are removed before matching ("Fragrance-free moisturiser" was fragrance).
+- Order: fragrance → tools → eye and brow makeup → body → haircare → other makeup → skincare, so "Curl" mascaras and lash conditioners are makeup, a lash curler is a tool, body powder and shower gel are body. Words may be plural, so the Open Beauty Facts tags are no longer made singular.
+*Reversal:* restore the previous `CATEGORY_WORDS` and the joined-text call from git.
+
 ## D69 · A + on Profile, search by photo, and "Is it this one?" before adding
 *25 Nov 2026*
 

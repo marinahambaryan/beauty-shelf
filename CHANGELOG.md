@@ -13,6 +13,7 @@
 - **Routine = Have**: a product moved to Want or used up leaves your routine shelf. Needs the `routine_is_have` migration (applied to hosted). (D72)
 - **Never had it**: turning Have off asks whether you used it up or never had it, so a mistake doesn't land in Empties; "Not used up?" takes one back out. Needs the `not_used_up` migration (applied to hosted). (D71)
 - **Add from Profile, search by photo, no copies**: a + on Profile opens Take a photo · Paste a link · Add it yourself. The camera in Search now searches by photo: it reads the pack and shows matches in your library and the catalogue, or opens Add it yourself filled in. Adding a product that's already in your library or the catalogue asks first. (D69)
+- **Better category guesses**: the name now counts before the description, "fragrance-free" no longer makes something a fragrance, and curl mascaras, lash conditioners, lash curlers and body powder land in the right category. (D68)
 - **About when?**: dates are picked with a row of stops (Today, 3 days … 6 months) or an exact date on a small calendar, instead of typing YYYY-MM-DD. (D67)
 - **Shop photo as your Polaroid**: adding from a link keeps the shop’s photo privately as your photo, shown as a Polaroid until the catalogue photo is approved. (D66)
 - **Read from your photo**: adding a photo on Add it yourself fills in the brand, name, shade or size and category from the pack, only where they're empty. Needs the ANTHROPIC_API_KEY secret and the `pack_reads` migration (applied to hosted). (D65)

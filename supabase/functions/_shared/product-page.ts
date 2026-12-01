@@ -101,19 +101,46 @@ export function tidyName(name: string | null, brand: string | null, site: string
   return n.trim() || null;
 }
 
+// Checked in this order; the first that matches wins. Specific groups come first so a
+// "Volume & Curl Mascara" is makeup (not haircare) and a "Lash Curler" is a tool.
+// Every word may take a plural ending: "face creams", "lipsticks", "brushes".
+const words = (list: string) => new RegExp(`\\b(?:${list})(?:e?s)?\\b`, 'i');
 const CATEGORY_WORDS: [Category, RegExp][] = [
-  ['fragrance', /\b(eau de (parfum|toilette|cologne)|parfum|perfume|fragrance|cologne|body mist)\b/i],
-  ['haircare', /\b(shampoo|conditioner|hair|scalp|curl)\b/i],
-  ['tools', /\b(brush|sponge|curler|tweezer|sharpener|applicator|razor)\b/i],
-  ['makeup', /\b(lips?|lipstick|gloss|lip (gloss|liner|tint|oil|balm)|mascara|eyeliner|eyeshadow|foundation|concealer|blush|bronzer|highlighter|primer|setting (spray|powder)|powder|brow|palette|cushion|nail polish)\b/i],
-  ['body', /\b(body (lotion|wash|oil|butter|scrub|cream)|hand (cream|balm)|shower|deodorant|bath)\b/i],
-  ['skincare', /\b(serum|toner|cleanser|moisturi[sz]er|cream|essence|sunscreen|spf|mask|exfoliant|peel|retinol|ampoule|face oil|eye cream|lotion|gel)\b/i],
+  ['fragrance', words('eaux? de (?:parfum|toilette|cologne)|parfum|perfume|fragrance|cologne|body mist|hair mist|extrait')],
+  ['tools', words('brush|sponge|curler|tweezer|sharpener|applicator|razor|blender|gua sha|jade roller|face roller|nail file')],
+  // Eye and brow products before haircare: lash and brow serums, "curl" mascaras.
+  ['makeup', words('mascara|lash|eyelash|brow|eyebrow|eyeliner|kohl')],
+  ['body', words('body (?:lotion|wash|oil|butter|scrub|cream|powder|serum|care|milk|balm|sunscreen|spf)|hand (?:cream|balm|wash|lotion)|foot (?:cream|balm)|shower|deodorant|antiperspirant|bath|hair removal')],
+  ['haircare', words('shampoo|conditioner|hair|scalp|curl')],
+  ['makeup', words('lip|lipstick|gloss|lip (?:gloss|liner|tint|oil|balm)|eyeshadow|foundation|concealer|blush|bronzer|highlighter|primer|setting (?:spray|powder)|powder|palette|cushion|nail polish|nail lacquer|make ?up')],
+  ['skincare', words('serum|toner|cleanser|moisturi[sz]er|cream|essence|sunscreen|sun cream|spf|mask|exfoliant|peel|retinol|ampoule|face oil|eye cream|lotion|gel|skin ?care|face care|facial')],
 ];
 
+// "Fragrance-free", "without perfume", "oil-free": what a product leaves out says nothing about what it is.
+const LEFT_OUT = [
+  /\b[a-z]+[\s-]*free\b/gi,
+  /\b(?:no|without|zero)\s+(?:added\s+)?(?:fragrance|perfume|parfum|scent)s?\b/gi,
+  /\bfree\s+(?:from|of)\s+(?:added\s+)?(?:fragrance|perfume|parfum|scent)s?\b/gi,
+];
+const withoutLeftOut = (text: string) => LEFT_OUT.reduce((t, re) => t.replace(re, ' '), text);
+
+function categoryOf(text: string): Category | null {
+  const t = withoutLeftOut(text);
+  for (const [cat, re] of CATEGORY_WORDS) if (re.test(t)) return cat;
+  return null;
+}
+
+/**
+ * Guesses a category from texts given strongest first (e.g. the shop's own category, then
+ * the product name, then its description). The first text that names a category decides,
+ * so one word in a marketing paragraph can't outvote the product's name.
+ */
 export function guessCategory(...texts: (string | null | undefined)[]): Category | null {
-  const text = texts.filter(Boolean).join(' ');
-  if (!text) return null;
-  for (const [cat, re] of CATEGORY_WORDS) if (re.test(text)) return cat;
+  for (const text of texts) {
+    if (!text) continue;
+    const cat = categoryOf(text);
+    if (cat) return cat;
+  }
   return null;
 }
 

@@ -66,14 +66,15 @@ export function toRow(p: ObfProduct): CatalogueRow | null {
   const rawName = (p.product_name_en || p.product_name || '').trim();
   if (!code || !/^[0-9]{8,14}$/.test(code) || !brand || !rawName || !p.image_front_url) return null;
   const name = (tidyName(rawName, brand, '') ?? rawName).slice(0, 200);
-  // "en:face-creams" → "face cream": the category words are singular.
-  const tags = (p.categories_tags ?? []).map((t) => t.replace(/^[a-z]{2}:/, '').replace(/-/g, ' ').replace(/(\w{3,})s\b/g, '$1'));
+  // "en:face-creams" → "face creams". Open Beauty Facts lists tags general → specific, so the
+  // most specific tag is tried first, then the name.
+  const tags = (p.categories_tags ?? []).map((t) => t.replace(/^[a-z]{2}:/, '').replace(/-/g, ' ')).reverse();
   const size = frontSize(p);
   return {
     code,
     brand: brand.slice(0, 120),
     name,
-    category: guessCategory(tags.join(' '), name) ?? 'other',
+    category: guessCategory(...tags, name) ?? 'other',
     size: tidySize(p.quantity),
     imageUrl: p.image_front_url,
     fullImageUrl: fullSize(p.image_front_url),

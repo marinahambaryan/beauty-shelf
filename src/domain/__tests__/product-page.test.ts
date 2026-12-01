@@ -139,6 +139,31 @@ describe('helpers', () => {
     expect(guessCategory('Resurrection Hand Balm')).toBe('body');
     expect(guessCategory('Something')).toBeNull();
   });
+  it('ignores what a product leaves out', () => {
+    expect(guessCategory('Fragrance-Free Moisturiser')).toBe('skincare');
+    expect(guessCategory('Ultra Facial Cream, fragrance free')).toBe('skincare');
+    expect(guessCategory('Daily Lotion without added perfume')).toBe('skincare');
+    expect(guessCategory('Waterproof Mascara Paraben-free')).toBe('makeup');
+    expect(guessCategory('Oil-Free Foundation')).toBe('makeup');
+    expect(guessCategory('Sulfate free shampoo')).toBe('haircare');
+  });
+  it('puts eye and brow products, tools and body products in the right place', () => {
+    expect(guessCategory('Volume & Curl Mascara')).toBe('makeup');
+    expect(guessCategory('Lash Conditioner')).toBe('makeup');
+    expect(guessCategory('Brow Gel')).toBe('makeup');
+    expect(guessCategory('Eyelash Curler')).toBe('tools');
+    expect(guessCategory('Kabuki Brushes')).toBe('tools');
+    expect(guessCategory('Body Powder')).toBe('body');
+    expect(guessCategory('Setting Powder')).toBe('makeup');
+    expect(guessCategory('Hair Mask')).toBe('haircare');
+    expect(guessCategory('Shower Gel')).toBe('body');
+    expect(guessCategory('Body Mist')).toBe('fragrance');
+  });
+  it('lets an earlier text decide before a later one', () => {
+    // Name first, then a description that mentions hair and fragrance.
+    expect(guessCategory('Skin Tint Foundation', 'Lightweight, fragrance-free and kind to hair and skin')).toBe('makeup');
+    expect(guessCategory(null, 'Nameless', 'A rich hand cream')).toBe('body');
+  });
 });
 
 describe('which links may be read', () => {

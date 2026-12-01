@@ -34,6 +34,13 @@ describe('Open Beauty Facts import (D43)', () => {
     expect(row?.fullImageUrl.endsWith('front_fr.12.full.jpg')).toBe(true);
   });
 
+  test('the most specific category tag decides, then the name', () => {
+    expect(toRow(p({ product_name: 'Le Mascara', categories_tags: ['en:hygiene', 'en:make-up', 'en:mascaras'] }))?.category).toBe('makeup');
+    expect(toRow(p({ product_name: 'Elixir', categories_tags: ['en:hair-care', 'en:hair-oils'] }))?.category).toBe('haircare');
+    expect(toRow(p({ product_name: 'Rose Hand Cream', categories_tags: ['en:non-food-products'] }))?.category).toBe('body');
+    expect(toRow(p({ product_name: 'Mystery', categories_tags: [] }))?.category).toBe('other');
+  });
+
   test('no photo, name or barcode: skipped; wide or small photos are flagged', () => {
     expect(toRow(p({ image_front_url: undefined }))).toBeNull();
     expect(toRow(p({ product_name: '' }))).toBeNull();
