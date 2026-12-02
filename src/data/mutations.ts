@@ -36,7 +36,8 @@ import { updateDisplayName } from './profile';
 import { sendToCatalogue } from './submissions';
 
 /** Anything that changes the library refreshes the lists, counts and shelf that show it. */
-function useRefreshLibrary() {
+/** Reloads the library and collections, e.g. after a product added yourself joins the catalogue. */
+export function useRefreshLibrary() {
   const queryClient = useQueryClient();
   return () =>
     Promise.all([

@@ -16,7 +16,7 @@ import { WhenPicker } from '@/components/when-picker';
 import { Bottle } from '@/components/shelf';
 import { AppText, Button, Chips, Notice, Screen, TextAction, TextField, TopBar } from '@/components/ui';
 import { SHELF_CAPACITY } from '@/data/collections';
-import { useAddManually } from '@/data/mutations';
+import { useAddManually, useRefreshLibrary } from '@/data/mutations';
 import { findExisting, type Existing } from '@/data/find-existing';
 import { useLibrary, useShelf } from '@/data/queries';
 import { normalize, type BrandAndName } from '@/domain/duplicates';
@@ -82,6 +82,7 @@ export default function AddManuallyScreen() {
   const params = useLocalSearchParams<Params>();
   const fromLink = params.from === 'link';
   const add = useAddManually();
+  const refreshLibrary = useRefreshLibrary();
   const [photo, setPhoto] = useState<string | null>(params.photo ?? null);
   // From a link, the shop's first photo is kept privately as your photo, shown as a Polaroid
   // until the catalogue has its own (D66). Everything added goes into the catalogue straight away (D81).
@@ -282,6 +283,8 @@ export default function AddManuallyScreen() {
       {
         ...values,
         photoUri: photo,
+        // A shop's or a found photo stays private: it can never become the catalogue photo (D66, D81).
+        imageFromShop: fromShop && Boolean(photo),
         sourceUrl: typedLink.success ? typedLink.data : null,
         patch,
         routine:
@@ -305,6 +308,8 @@ export default function AddManuallyScreen() {
               ? { pageImages: parseList(params.images).slice(0, 6), barcode: params.barcode ?? null, ...share }
               : { pageImages: [], barcode: null, ...share },
           );
+          // Its page should open already linked to the catalogue (chip, shops, reviews).
+          await refreshLibrary().catch(() => undefined);
           setSaving(false);
           router.replace({ pathname: '/item/[id]', params: { id, added: '1', ...(partial ? { partial: '1' } : {}) } });
         },

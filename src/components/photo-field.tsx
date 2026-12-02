@@ -188,7 +188,8 @@ export function PhotoThumb({
 }
 
 const thumb = StyleSheet.create({
-  wrap: { flex: 0 },
+  // flex: 0 collapses it to nothing on web (flex-basis 0); it keeps its width beside the fields.
+  wrap: { flexGrow: 0, flexShrink: 0 },
   tile: {
     borderRadius: radius.xl,
     backgroundColor: colors.tile,
