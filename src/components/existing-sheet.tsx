@@ -36,9 +36,11 @@ export function ExistingSheet({
       {(close) =>
         mine || product ? (
           <View style={styles.body}>
-            <Text style={styles.kicker}>{mine ? 'ALREADY IN YOUR LIBRARY' : 'ALREADY IN THE CATALOGUE'}</Text>
+            <Text style={styles.kicker}>
+              {existing?.loose ? (mine ? 'YOU HAVE ONE LIKE IT' : 'IN THE CATALOGUE') : mine ? 'ALREADY IN YOUR LIBRARY' : 'ALREADY IN THE CATALOGUE'}
+            </Text>
             <Text style={styles.title} accessibilityRole="header">
-              {mine ? `You have this in ${where}` : 'Is it this one?'}
+              {mine ? (existing?.loose ? `Is it this one, in ${where}?` : `You have this in ${where}`) : 'Is it this one?'}
             </Text>
             <View style={styles.card} accessible accessibilityLabel={[mine?.brand ?? product?.brand, mine?.name ?? product?.name, mine?.variant].filter(Boolean).join(', ')}>
               <View style={styles.thumb}>
@@ -62,16 +64,20 @@ export function ExistingSheet({
               </View>
             </View>
             <Text style={styles.note}>
-              {mine
-                ? 'Open it to change where it is, or add a second one, like a spare or another size.'
-                : 'Same brand and name. Adding this one keeps ratings and reviews together.'}
+              {existing?.loose
+                ? mine
+                  ? 'It sounded like this one. If it’s a different product, add yours.'
+                  : 'It sounded like this one. Adding it keeps ratings and reviews together.'
+                : mine
+                  ? 'Open it to change where it is, or add a second one, like a spare or another size.'
+                  : 'Same brand and name. Adding this one keeps ratings and reviews together.'}
             </Text>
             <Button
               label={mine ? 'Open it' : 'Add this one'}
               onPress={() => close(() => (mine ? onOpen(mine.id) : product && onAddCatalogue(product.productId)))}
             />
             <View style={styles.second}>
-              <TextAction label={mine ? 'Add another one' : 'No, add mine'} onPress={() => close(onAddMine)} />
+              <TextAction label={existing?.loose ? 'No, it’s a different one' : mine ? 'Add another one' : 'No, add mine'} onPress={() => close(onAddMine)} />
             </View>
           </View>
         ) : null

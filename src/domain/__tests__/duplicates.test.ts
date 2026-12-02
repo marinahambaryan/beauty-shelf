@@ -1,4 +1,4 @@
-import { catalogueQueries, findSame, normalize, sameBrand, sameName, sameProduct } from '../duplicates';
+import { catalogueQueries, closestFit, findSame, nameFits, normalize, sameBrand, sameName, sameProduct } from '../duplicates';
 
 describe('same product (D69)', () => {
   test('normalize', () => {
@@ -34,10 +34,37 @@ describe('same product (D69)', () => {
     expect(catalogueQueries({ brand: 'Purito Seoul', name: 'Bamboo Panthenol Cream' })).toEqual([
       'purito seoul bamboo panthenol cream',
       'purito seoul bamboo panthenol',
+      'bamboo panthenol cream',
       'purito seoul',
     ]);
     expect(catalogueQueries({ brand: null, name: 'Dokdo Toner' })).toEqual(['dokdo toner']);
     expect(catalogueQueries({ brand: 'Anua', name: null })).toEqual(['anua']);
     expect(catalogueQueries({ brand: null, name: null })).toEqual([]);
+  });
+});
+
+describe('forgiving matches (D81)', () => {
+  test('words in any order', () => {
+    expect(sameName('Dokdo Toner 1025', '1025 Dokdo Toner')).toBe(true);
+    expect(sameProduct({ brand: 'roundlab', name: 'dokdo toner' }, { brand: 'Round Lab', name: '1025 Dokdo Toner' })).toBe(true);
+    expect(sameName('Toner Dokdo', 'Heartleaf Toner')).toBe(false);
+  });
+  test('a brand written shorter or without spaces', () => {
+    expect(sameBrand('Purito', 'Purito Seoul')).toBe(true);
+    expect(sameBrand('roundlab', 'Round Lab')).toBe(true);
+    expect(sameBrand('Dr', 'Dr. Jart+')).toBe(false);
+  });
+  test('a short name fits the closest product of that brand', () => {
+    const items = [
+      { brand: 'Round Lab', name: '1025 Dokdo Cleanser' },
+      { brand: 'Round Lab', name: 'Birch Juice Moisturizing Toner' },
+      { brand: 'Round Lab', name: '1025 Dokdo Toner' },
+      { brand: 'Anua', name: 'Heartleaf Toner' },
+    ];
+    expect(nameFits('toner', '1025 Dokdo Toner')).toBe(true);
+    expect(closestFit(items, { brand: 'roundlab', name: 'toner' })?.name).toBe('1025 Dokdo Toner');
+    expect(closestFit(items, { brand: 'Round Lab', name: 'birch' })?.name).toBe('Birch Juice Moisturizing Toner');
+    expect(closestFit(items, { brand: 'Round Lab', name: 'serum' })).toBeNull();
+    expect(closestFit(items, { brand: 'Purito', name: 'toner' })).toBeNull();
   });
 });

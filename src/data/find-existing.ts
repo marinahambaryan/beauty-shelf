@@ -1,11 +1,14 @@
-import { catalogueQueries, findSame, sameProduct, type BrandAndName } from '@/domain/duplicates';
+import { catalogueQueries, closestFit, findSame, sameBrand, sameProduct, type BrandAndName } from '@/domain/duplicates';
 import type { ProductCategory } from '@/domain/library';
 import type { Supabase } from '@/lib/supabase';
 import { supabaseCatalog, type CatalogSearchResult } from './catalog';
 import type { LibraryEntry } from './library';
 
 /** Something you're adding that's already there: in your library, or in the catalogue (D69). */
-export type Existing = { kind: 'library'; entry: LibraryEntry } | { kind: 'catalogue'; product: CatalogSearchResult };
+export type Existing =
+  /** `loose`: only a close fit (same brand, the name you typed is part of its name), so asked, not assumed. */
+  | { kind: 'library'; entry: LibraryEntry; loose?: boolean }
+  | { kind: 'catalogue'; product: CatalogSearchResult; loose?: boolean };
 
 /**
  * Catalogue products for what a photo or form says, trying the most precise search first
@@ -40,17 +43,44 @@ export async function searchBrandFor(db: Supabase, brand: string, category: Prod
 
 /**
  * The same product already in your library (open it instead of a copy), else in the
- * catalogue (add that one instead). Null when there's no brand and name to go on.
+ * catalogue (add that one instead). Forgiving (D81): words in any order, a brand written
+ * another way ("roundlab"), and a short name ("toner") all find it; a close fit is asked about.
+ * Null when there's no brand and name to go on.
  */
 export async function findExisting(db: Supabase, library: readonly LibraryEntry[], q: BrandAndName): Promise<Existing | null> {
   if (!q.brand.trim() || !q.name.trim()) return null;
   const mine = findSame(library, q);
   if (mine) return { kind: 'library', entry: mine };
-  const hit = (await searchCatalogueFor(db, q, 10)).find((r) => sameProduct(r, q));
-  if (!hit) return null;
-  const owned = findSame(
-    library.filter((e) => e.productId === hit.productId),
-    { brand: hit.brand, name: hit.name },
-  ) ?? library.find((e) => e.productId === hit.productId);
-  return owned ? { kind: 'library', entry: owned } : { kind: 'catalogue', product: hit };
+
+  // The catalogue, most precise search first; each search's results checked for the same product.
+  const catalog = supabaseCatalog(db);
+  let close: CatalogSearchResult | null = null;
+  let hit: CatalogSearchResult | null = null;
+  try {
+    for (const query of catalogueQueries(q)) {
+      const results = (await catalog.search({ query, limit: 30 })).filter((r) => sameBrand(r.brand, q.brand));
+      hit = results.find((r) => sameProduct(r, q)) ?? null;
+      if (hit) break;
+      close ??= closestFit(results, q);
+    }
+  } catch {
+    // A failed search just means no suggestion.
+  }
+  if (hit) {
+    const owned =
+      findSame(
+        library.filter((e) => e.productId === hit.productId),
+        { brand: hit.brand, name: hit.name },
+      ) ?? library.find((e) => e.productId === hit.productId);
+    return owned ? { kind: 'library', entry: owned } : { kind: 'catalogue', product: hit };
+  }
+
+  // Nothing the same: something close you have, else something close in the catalogue.
+  const mineClose = closestFit(library, q);
+  if (mineClose) return { kind: 'library', entry: mineClose, loose: true };
+  if (close) {
+    const owned = library.find((e) => e.productId === close.productId);
+    return owned ? { kind: 'library', entry: owned, loose: true } : { kind: 'catalogue', product: close, loose: true };
+  }
+  return null;
 }
