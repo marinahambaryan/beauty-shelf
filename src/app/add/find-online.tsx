@@ -73,7 +73,7 @@ export default function FindOnlineScreen() {
 
   const summary = [brand, name, shade, params.size].filter(Boolean).join(' · ');
   const chosen = picked && picked !== 'mine' ? picked : null;
-  const shopsToOffer = forItem ? [] : (found?.shops ?? []);
+  const shopsToOffer = forItem ? [] : (found?.shops ?? []).slice(0, 4);
 
   const finish = async () => {
     if (forItem) {
@@ -216,7 +216,7 @@ export default function FindOnlineScreen() {
           <Text style={styles.kicker}>PHOTOS</Text>
           {!found.photos.length ? <AppText variant="bodySoft">No photos found for this one.</AppText> : null}
           <View style={styles.grid} accessibilityRole="radiogroup">
-            {found.photos.map((p) => {
+            {found.photos.slice(0, 8).map((p) => {
               const sel = chosen?.full === p.full;
               return (
                 <Pressable

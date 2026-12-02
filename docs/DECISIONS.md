@@ -525,3 +525,17 @@ No admin approval before a product is in the catalogue. When you add a product y
 New product opens Shade straight away for makeup. "Share with everyone" and "In review" are gone from adding; products added before this, or whose add failed, have "Add to the catalogue" on their page. The `BRAVE_SEARCH_API_KEY` secret is needed in `supabase/functions/.env` locally and in the hosted project's Edge Function secrets.
 
 *2 Dec:* the "already there?" check before adding is forgiving: words in any order ("Dokdo Toner 1025" = "1025 Dokdo Toner"), a brand without spaces or shortened ("roundlab", "Purito" for "Purito Seoul"), and a short name ("toner") all find the product. A short name only gives a close fit, the same brand's product holding every word typed, and the sheet asks "Is it this one?" with "No, it's a different one". The catalogue is also searched by the name alone, then checked against the brand, so a brand typed another way still finds it.
+
+## D82 · "Which one is it?" after Add; Empties · Have · Want above the button; one spelling per brand
+*2 Dec 2026*
+
+People press Add, not Find it online, so the finding happens there. When the name only says what kind of product it is ("toner", "lip tint", "hydrating night cream": nothing left once product types, common describing words and sizes are taken out, `isShortName`), or Beauty Shelf only has a close fit, Add opens one sheet, "Which one is it?":
+- What Beauty Shelf has comes first (yours, or in the catalogue).
+- Then full names that shop pages use for that brand and type, read from the titles of web and image search results (`nameCandidates`). Each comes with a photo and the shops it was found on. A product already found is left out of the search ("-dokdo"), or the bestseller crowds out the brand's others.
+- "Keep what you typed" comes last.
+
+One tap adds it. A name found online comes with its photo, kept as your private Polaroid unless you took your own, and up to three of its shops. A Beauty Shelf product opens its page to pick the shade. A full name with no match is just added. Find it online stays as an optional row for a photo and shops (canvas A1–A3).
+
+Where it goes is a switch just above the button, past to future like the Profile tabs: **Empties · Have · Want**, Have unless changed (canvas A1b). The "I have it ▾" pill at the top is gone.
+
+In the database, a brand typed another way joins the existing brand under its spelling (`match_brand`: same letters and digits, or one is the other's start, 4+ letters), and the person's entry takes that spelling. A product still only joins one with the same name (any case), so a suggestion someone turned down is never merged into. A product kept with a short name is flagged "Short name" on Recently added until an admin renames it. A photo is shared with admins only on a yes; an unanswered question now counts as no.

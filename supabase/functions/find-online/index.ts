@@ -1,5 +1,6 @@
 // Supabase Edge Function: "Find it online" on New product (DECISIONS.md D81).
-// POST { brand, name, shade? } as a signed-in user → { photos, shops }.
+// POST { brand, name, shade?, exclude? } as a signed-in user → { photos, shops }. `exclude`: up to
+// three words to leave out, so a known bestseller doesn't crowd out the brand's other products (D82).
 // Searches the web with the Brave Search API (web + image search); the key is the
 // BRAVE_SEARCH_API_KEY secret and never leaves the server. Signed-in callers only, sharing the
 // 30-an-hour allowance of product-from-link (claim_link_lookup). Nothing is stored here: the app
@@ -9,8 +10,9 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 const BASE = Deno.env.get('BRAVE_SEARCH_BASE') || 'https://api.search.brave.com/res/v1';
 const NOT_SHOPS = /(^|\.)(instagram|facebook|tiktok|youtube|pinterest|reddit|x|twitter|wikipedia|quora)\.(com|org)$/i;
 
-type Shop = { title: string; url: string; host: string };
-type Photo = { thumb: string; full: string; page: string; host: string; width: number | null; height: number | null };
+/** A page selling it: its title carries the product's full name (D82); thumb is the page's own picture. */
+type Shop = { title: string; url: string; host: string; thumb: string | null };
+type Photo = { thumb: string; full: string; page: string; host: string; width: number | null; height: number | null; title: string };
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
@@ -21,7 +23,7 @@ Deno.serve(async (req) => {
   const { data: user, error: userError } = await db.auth.getUser();
   if (userError || !user.user) return json({ error: 'unauthorized' }, 401);
 
-  let body: { brand?: unknown; name?: unknown; shade?: unknown };
+  let body: { brand?: unknown; name?: unknown; shade?: unknown; exclude?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -39,7 +41,11 @@ Deno.serve(async (req) => {
   const { error: limitError } = await db.rpc('claim_link_lookup');
   if (limitError) return json({ error: limitError.message.includes('too_many') ? 'too_many_lookups' : 'failed' }, 429);
 
-  const query = [brand, name, shade].filter(Boolean).join(' ');
+  const exclude = (Array.isArray(body.exclude) ? body.exclude : [])
+    .filter((w): w is string => typeof w === 'string' && /^[a-z0-9]{3,20}$/i.test(w))
+    .slice(0, 3)
+    .map((w) => `-${w.toLowerCase()}`);
+  const query = [brand, name, shade, ...exclude].filter(Boolean).join(' ');
   const [photos, shops] = await Promise.allSettled([searchPhotos(key, query), searchShops(key, query)]);
   if (photos.status === 'rejected' && shops.status === 'rejected') return json({ error: 'search_failed' }, 502);
   return json({
@@ -67,8 +73,8 @@ const hostOf = (url: string) => {
 };
 
 async function searchShops(key: string, query: string): Promise<Shop[]> {
-  type Web = { web?: { results?: { title?: string; url?: string }[] } };
-  const data = await brave<Web>(key, '/web/search', { q: query, count: '15', safesearch: 'strict' });
+  type Web = { web?: { results?: { title?: string; url?: string; thumbnail?: { src?: string } }[] } };
+  const data = await brave<Web>(key, '/web/search', { q: query, count: '20', safesearch: 'strict' });
   const seen = new Set<string>();
   const out: Shop[] = [];
   for (const r of data.web?.results ?? []) {
@@ -76,8 +82,9 @@ async function searchShops(key: string, query: string): Promise<Shop[]> {
     const h = hostOf(r.url);
     if (!h || NOT_SHOPS.test(h) || seen.has(h)) continue;
     seen.add(h);
-    out.push({ title: strip(r.title ?? h).slice(0, 140), url: r.url, host: h });
-    if (out.length === 4) break;
+    const thumb = r.thumbnail?.src?.startsWith('https://') ? r.thumbnail.src : null;
+    out.push({ title: strip(r.title ?? h).slice(0, 140), url: r.url, host: h, thumb });
+    if (out.length === 10) break;
   }
   return out;
 }
@@ -86,12 +93,13 @@ async function searchPhotos(key: string, query: string): Promise<Photo[]> {
   type Images = {
     results?: {
       url?: string;
+      title?: string;
       source?: string;
       thumbnail?: { src?: string };
       properties?: { url?: string; width?: number | null; height?: number | null };
     }[];
   };
-  const data = await brave<Images>(key, '/images/search', { q: query, count: '30', safesearch: 'strict' });
+  const data = await brave<Images>(key, '/images/search', { q: query, count: '50', safesearch: 'strict' });
   const seen = new Set<string>();
   const out: Photo[] = [];
   for (const r of data.results ?? []) {
@@ -102,8 +110,8 @@ async function searchPhotos(key: string, query: string): Promise<Photo[]> {
     if (height !== null && height < 300) continue;
     seen.add(full);
     const page = r.url?.startsWith('https://') ? r.url : full;
-    out.push({ thumb, full, page, host: hostOf(page) || r.source || '', width: r.properties?.width ?? null, height });
-    if (out.length === 8) break;
+    out.push({ thumb, full, page, host: hostOf(page) || r.source || '', width: r.properties?.width ?? null, height, title: strip(r.title ?? '').slice(0, 140) });
+    if (out.length === 24) break;
   }
   return out;
 }

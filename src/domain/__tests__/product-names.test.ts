@@ -1,0 +1,47 @@
+import { distinctiveWords, isShortName, nameCandidates, nameFromTitle } from '../product-names';
+
+describe('short names (D82)', () => {
+  test.each([
+    ['toner', true],
+    ['Hydrating night cream', true],
+    ['lip tint', true],
+    ['Toner 200 ml', true],
+    ['Birch Juice Moisturizing Toner', false],
+    ['1025 Dokdo', false],
+    ['Addict Lipstick', false],
+    ['', false],
+  ])('%s → %s', (name, short) => {
+    expect(isShortName(name)).toBe(short);
+  });
+});
+
+describe('names from shop page titles', () => {
+  test('takes off the brand, the size and the shop', () => {
+    expect(nameFromTitle('ROUND LAB Birch Juice Moisturizing Toner 300ml | YesStyle', 'Round Lab', 'toner')).toBe('Birch Juice Moisturizing Toner');
+    expect(nameFromTitle('1025 Dokdo Toner – Round Lab', 'roundlab', 'toner')).toBe('1025 Dokdo Toner');
+    expect(nameFromTitle('Round Lab Pine Calming Cica Toner (200 ml) - Stylevana', 'Round Lab', 'toner')).toBe('Pine Calming Cica Toner');
+  });
+  test('skips titles that are only the kind of product, or not what was typed', () => {
+    expect(nameFromTitle('Toner | Round Lab Official', 'Round Lab', 'toner')).toBeNull();
+    expect(nameFromTitle('Round Lab 1025 Dokdo Cleanser', 'Round Lab', 'toner')).toBeNull();
+  });
+  test('groups the same product from several shops, most shops first, with a photo', () => {
+    const pages = [
+      { title: 'Round Lab 1025 Dokdo Toner 200ml', url: 'https://a.com/1', host: 'a.com', thumb: null },
+      { title: 'ROUND LAB BIRCH JUICE MOISTURIZING TONER', url: 'https://b.com/1', host: 'b.com', thumb: 'https://t/b' },
+      { title: 'Birch Juice Moisturizing Toner – Round Lab', url: 'https://c.com/1', host: 'c.com', thumb: null },
+      { title: 'Round Lab Birch Juice Moisturizing Toner 300 ml', url: 'https://d.com/1', host: 'd.com', thumb: null },
+    ];
+    const photos = [{ full: 'https://f/a', thumb: 'https://t/a', page: 'https://a.com/1' }];
+    const found = nameCandidates('Round Lab', 'toner', pages, photos);
+    expect(found.map((f) => f.name)).toEqual(['Birch Juice Moisturizing Toner', '1025 Dokdo Toner']);
+    expect(found[0]!.shops.map((s) => s.host)).toEqual(['b.com', 'c.com', 'd.com']);
+    expect(found[0]!.photo).toBe('https://t/b');
+    expect(found[1]!.photo).toBe('https://f/a');
+  });
+});
+
+test('words to leave out of the search', () => {
+  expect(distinctiveWords('1025 Dokdo Toner', 'toner')).toEqual(['dokdo']);
+  expect(distinctiveWords('Birch Juice Moisturizing Toner', 'toner')).toEqual(['birch', 'juice']);
+});

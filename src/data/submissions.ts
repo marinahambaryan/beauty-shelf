@@ -25,6 +25,8 @@ export async function sendToCatalogue(
     sharePhoto?: boolean;
     /** Shops kept on Find it online, for Where to buy (D81). */
     links?: { url: string; shop: string }[];
+    /** Added with only a product type for a name ("toner"): flagged for admins (D82). */
+    shortName?: boolean;
   },
 ): Promise<void> {
   // Straight into the catalogue, no review first (D81); admins check what was added afterwards.
@@ -33,7 +35,8 @@ export async function sendToCatalogue(
     p_links: input.links?.length ? input.links : undefined,
     p_page_image_urls: input.pageImages?.length ? input.pageImages : undefined,
     p_barcode: input.barcode ?? undefined,
-    p_share_photo: input.sharePhoto ?? undefined,
+    p_share_photo: input.sharePhoto ?? false,
+    p_short_name: input.shortName ?? false,
   });
   if (error) throw error;
 }
@@ -46,7 +49,7 @@ export async function sendToCatalogue(
 export async function addNewToCatalogue(
   db: Supabase,
   libraryItemId: string,
-  extra: { pageImages: string[]; barcode: string | null; sharePhoto?: boolean; links?: { url: string; shop: string }[] },
+  extra: { pageImages: string[]; barcode: string | null; sharePhoto?: boolean; links?: { url: string; shop: string }[]; shortName?: boolean },
 ): Promise<boolean> {
   const { data } = await db.from('library_items').select('personal_product_id').eq('id', libraryItemId).maybeSingle();
   if (!data?.personal_product_id) return false;

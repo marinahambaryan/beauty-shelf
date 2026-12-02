@@ -11,7 +11,8 @@ import { ExpiryRow, LastsPicker, monthsLabel, PackPicker, packLabel, startingPac
 import { guessCategory } from '../../../supabase/functions/_shared/product-page';
 import { PhotoThumb } from '@/components/photo-field';
 import { RatingInput } from '@/components/rating';
-import { StatusPicker } from '@/components/status-picker';
+import { StatusChoice } from '@/components/status-choice';
+import { WhichOneSheet, type WhichOne } from '@/components/which-one-sheet';
 import { WhenPicker } from '@/components/when-picker';
 import { Bottle } from '@/components/shelf';
 import { AppText, Button, Chips, Notice, Screen, TextAction, TextField, TopBar } from '@/components/ui';
@@ -38,7 +39,9 @@ import { personalProductSchema, type PersonalProductForm, type PersonalProductIn
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
 import { addNewToCatalogue } from '@/data/submissions';
-import { takeOnlineChoice } from '@/data/find-online';
+import { findNames, shopName, takeOnlineChoice } from '@/data/find-online';
+import { distinctiveWords, isShortName, type NameCandidate } from '@/domain/product-names';
+import { sameName } from '@/domain/duplicates';
 import { packReadMessage, readPack } from '@/data/read-pack';
 import { photoFromUrl } from '@/lib/photo-picker';
 import { requireSupabase } from '@/lib/supabase';
@@ -207,6 +210,8 @@ export default function AddManuallyScreen() {
   // your own for a brand and name, it isn't asked again.
   const library = useLibrary();
   const [existing, setExisting] = useState<Existing | null>(null);
+  // "Which one is it?" after Add (D82): a short name, or only a close fit.
+  const [which, setWhich] = useState<WhichOne | null>(null);
   const [checking, setChecking] = useState(false);
   const keyOf = (q: BrandAndName) => `${normalize(q.brand)}|${normalize(q.name)}`;
   const answered = useRef<string | null>(params.checked ? keyOf({ brand: params.brand ?? '', name: params.name ?? '' }) : null);
@@ -262,8 +267,13 @@ export default function AddManuallyScreen() {
   };
 
   // Built when pressed (not during render), so the duplicate check can read its refs.
-  const onSubmit = (skipCheck = false) =>
-    handleSubmit(async (values) => {
+  type Over = { name?: string; photo?: string | null; fromShop?: boolean; shops?: { url: string; shop: string }[]; shortName?: boolean };
+  const onSubmit = (skipCheck = false, over: Over = {}) =>
+    handleSubmit(async (formValues) => {
+    const values = over.name ? { ...formValues, name: over.name } : formValues;
+    const usePhoto = over.photo !== undefined ? over.photo : photo;
+    const useFromShop = over.fromShop ?? fromShop;
+    const useShops = over.shops ?? shops;
     const { patch, errors } = extrasPatch(values.status, { ...extras, lastsMonths: lasts });
     const typedLink = fromLink ? { success: true as const, data: params.source ?? null } : productLinkSchema.safeParse(link);
     const linkError = typedLink.success ? undefined : typedLink.error.issues[0]?.message;
@@ -274,17 +284,43 @@ export default function AddManuallyScreen() {
     setChecking(true);
     const found = skipCheck ? null : await lookFor({ brand: values.brand, name: values.name }).finally(() => setChecking(false));
     setChecking(false);
-    if (found) {
+    if (found && !found.loose) {
       submitAfter.current = true;
       setExisting(found);
+      return;
+    }
+    // A short name ("toner") or only a close fit: ask which one it is, with full names from shop pages (D82).
+    const short = !skipCheck && isShortName(values.name);
+    if (!skipCheck && (found?.loose || short)) {
+      const closeName = found ? (found.kind === 'library' ? found.entry.name : found.product.name) : null;
+      const closeBrand = found ? (found.kind === 'library' ? found.entry.brand : found.product.brand) : null;
+      const ask: WhichOne = {
+        // Beauty Shelf's spelling when it already has the brand ("Round Lab", not "roundlab").
+        brand: (closeBrand || values.brand).trim(),
+        typed: values.name.trim(),
+        category: values.category,
+        close: found ?? null,
+        names: short ? null : [],
+        where: ownershipLabel[values.status],
+      };
+      setWhich(ask);
+      if (short) {
+        // Leave the product already found out of the search, so the brand's others show up.
+        const exclude = closeName ? distinctiveWords(closeName, ask.typed) : [];
+        void findNames(requireSupabase(), { brand: ask.brand, name: ask.typed, shade: values.shade || null, exclude }).then((names) =>
+          setWhich((w) =>
+            w && w.typed === ask.typed ? { ...w, names: names.filter((n) => !closeName || !sameName(n.name, closeName)) } : w,
+          ),
+        );
+      }
       return;
     }
     add.mutate(
       {
         ...values,
-        photoUri: photo,
+        photoUri: usePhoto,
         // A shop's or a found photo stays private: it can never become the catalogue photo (D66, D81).
-        imageFromShop: fromShop && Boolean(photo),
+        imageFromShop: useFromShop && Boolean(usePhoto),
         sourceUrl: typedLink.success ? typedLink.data : null,
         patch,
         routine:
@@ -300,7 +336,7 @@ export default function AddManuallyScreen() {
         onSuccess: async ({ id, partial }) => {
           // Straight into the catalogue (D81). Best effort: it's in their products either way.
           setSaving(true);
-          const share = { sharePhoto: canSharePhoto && sharePhoto, links: shops };
+          const share = { sharePhoto: Boolean(usePhoto) && !useFromShop && sharePhoto, links: useShops, shortName: over.shortName ?? false };
           await addNewToCatalogue(
             requireSupabase(),
             id,
@@ -316,6 +352,36 @@ export default function AddManuallyScreen() {
       },
     );
   })();
+  // A full name found online (D82): its name, its photo as their private Polaroid (unless they took
+  // their own), the shops it was found on; then it's added.
+  const pickName = async (n: NameCandidate) => {
+    setValue('name', n.name, { shouldDirty: true });
+    let uri = photo;
+    let mine = !fromShop;
+    if (!photo && n.photo) {
+      setLoadingOnline(true);
+      const picked = await photoFromUrl(n.photo)
+        .catch(() => (n.photoThumb ? photoFromUrl(n.photoThumb) : Promise.reject(new Error('no photo'))))
+        .catch(() => null);
+      setLoadingOnline(false);
+      if (picked) {
+        uri = picked.uri;
+        mine = false;
+        setPhoto(picked.uri);
+        setFromShop(true);
+        setFromOnline(true);
+      }
+    }
+    const kept = n.shops.slice(0, 3).map((s) => ({ url: s.url, shop: shopName(s.host) }));
+    setShops(kept);
+    answered.current = keyOf({ brand: getValues('brand') ?? '', name: n.name });
+    void onSubmit(true, { name: n.name, photo: uri, fromShop: !mine && Boolean(uri), shops: kept });
+  };
+  const pickClose = (close: Existing) =>
+    close.kind === 'library'
+      ? router.replace({ pathname: '/item/[id]', params: { id: close.entry.id } })
+      : router.replace({ pathname: '/add/[productId]', params: { productId: close.product.productId } });
+
   // No guess: After opening stays empty until the person sets it from their pack's jar (23 Nov).
   const lasts = extras.lastsMonths;
   const openedOn = extras.opened === 'today' ? todayISO() : extras.opened === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(extras.openedOn) ? extras.openedOn : null;
@@ -346,12 +412,6 @@ export default function AddManuallyScreen() {
           ) : null}
         </>
       ) : null}
-      {/* Where it goes, as a sentence at the top (D54); the Yours card follows it. */}
-      <Controller
-        control={control}
-        name="status"
-        render={({ field }) => <StatusPicker value={field.value} onChange={field.onChange} />}
-      />
 
       {/* A small photo beside Brand and Name, like a contact card (D55). */}
       <View style={styles.product}>
@@ -450,7 +510,7 @@ export default function AddManuallyScreen() {
             {shops.length
               ? `Where to buy: ${shops.map((s) => s.shop).join(', ')}`
               : (brand ?? '').trim() && (name ?? '').trim()
-                ? 'A cleaner photo for your shelf, and shops that sell it'
+                ? 'Optional: a photo and shops'
                 : 'Add the brand and name first'}
           </Text>
         </View>
@@ -497,6 +557,108 @@ export default function AddManuallyScreen() {
         }
       />
 
+
+      {/* Shade, size, link and note only appear when asked for (D55); shade and size are two fields (D76). */}
+      {shadeShown ? (
+        <>
+          <Controller
+            control={control}
+            name="shade"
+            render={({ field, fieldState }) => (
+              <TextField
+                label="Shade"
+                placeholder="Ruby Woo, 120, Light"
+                value={field.value ?? ''}
+                onChangeText={field.onChange}
+                onBlur={field.onBlur}
+                error={fieldState.error?.message}
+                maxLength={120}
+                autoFocus={shown.shade && !params.variant && variants.length < 2 && !startVariant.size}
+              />
+            )}
+          />
+          {variants.length > 1 ? (
+            <Field label={`On the page · ${variants.length}`}>
+              <Chips
+                options={variants.map((v) => ({ value: v, label: v }))}
+                value={pageChoice}
+                onChange={(v) => {
+                  // A page's option can be a shade, a size or both ("Light 30 ml"): fill each field.
+                  const picked = splitVariant(v);
+                  setPageChoice(v);
+                  setValue('shade', picked.shade ?? '', { shouldDirty: true });
+                  setValue('size', picked.size ?? '', { shouldDirty: true });
+                  if (picked.size) setShown((x) => ({ ...x, size: true }));
+                }}
+                accessibilityLabel="Shades and sizes on the page"
+              />
+            </Field>
+          ) : null}
+        </>
+      ) : null}
+      {shown.size ? (
+        <Controller
+          control={control}
+          name="size"
+          render={({ field, fieldState }) => (
+            <TextField
+              label="Size"
+              placeholder="50 ml, 30 g"
+              value={field.value ?? ''}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+              error={fieldState.error?.message}
+              maxLength={60}
+              autoFocus={!startVariant.size && !shadeShown}
+            />
+          )}
+        />
+      ) : null}
+      {shown.link && !fromLink ? (
+        <TextField
+          label="Link"
+          hint="It shows under Where to buy."
+          leading={<Icon name="link" size={16} color={colors.inkMuted} />}
+          value={link}
+          onChangeText={setLink}
+          error={extraErrors.link}
+          keyboardType="url"
+          autoCapitalize="none"
+          autoCorrect={false}
+          maxLength={2000}
+          autoFocus
+        />
+      ) : null}
+      {shown.note ? (
+        <Controller
+          control={control}
+          name="notes"
+          render={({ field, fieldState }) => (
+            <TextField
+              label="Note"
+              placeholder="Where you got it, what you think so far"
+              value={field.value}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+              error={fieldState.error?.message}
+              multiline
+              maxLength={5000}
+              autoFocus
+            />
+          )}
+        />
+      ) : null}
+      {!shadeShown || !shown.size || (!shown.link && !fromLink) || !shown.note ? (
+        <View style={styles.more}>
+          {shadeShown ? null : <AddChip label="Shade" onPress={() => setShown((v) => ({ ...v, shade: true }))} />}
+          {shown.size ? null : <AddChip label="Size" onPress={() => setShown((v) => ({ ...v, size: true }))} />}
+          {shown.link || fromLink ? null : <AddChip label="Link" onPress={() => setShown((v) => ({ ...v, link: true }))} />}
+          {shown.note ? null : <AddChip label="Note" onPress={() => setShown((v) => ({ ...v, note: true }))} />}
+        </View>
+      ) : null}
+
+      {/* Where it goes, just above the button: Empties · Have · Want, Have unless changed (D82). */}
+      <Controller control={control} name="status" render={({ field }) => <StatusChoice value={field.value} onChange={field.onChange} />} />
       {/* Yours: each question is one line with its answer; tap a line to change it (D55). */}
       {status === 'owned' ? (
         <View>
@@ -600,107 +762,6 @@ export default function AddManuallyScreen() {
         </View>
       ) : null}
 
-      {status === 'wishlist' ? <Text style={styles.small}>It goes in Want. Nothing else to fill in.</Text> : null}
-
-      {/* Shade, size, link and note only appear when asked for (D55); shade and size are two fields (D76). */}
-      {shadeShown ? (
-        <>
-          <Controller
-            control={control}
-            name="shade"
-            render={({ field, fieldState }) => (
-              <TextField
-                label="Shade"
-                placeholder="Ruby Woo, 120, Light"
-                value={field.value ?? ''}
-                onChangeText={field.onChange}
-                onBlur={field.onBlur}
-                error={fieldState.error?.message}
-                maxLength={120}
-                autoFocus={shown.shade && !params.variant && variants.length < 2 && !startVariant.size}
-              />
-            )}
-          />
-          {variants.length > 1 ? (
-            <Field label={`On the page · ${variants.length}`}>
-              <Chips
-                options={variants.map((v) => ({ value: v, label: v }))}
-                value={pageChoice}
-                onChange={(v) => {
-                  // A page's option can be a shade, a size or both ("Light 30 ml"): fill each field.
-                  const picked = splitVariant(v);
-                  setPageChoice(v);
-                  setValue('shade', picked.shade ?? '', { shouldDirty: true });
-                  setValue('size', picked.size ?? '', { shouldDirty: true });
-                  if (picked.size) setShown((x) => ({ ...x, size: true }));
-                }}
-                accessibilityLabel="Shades and sizes on the page"
-              />
-            </Field>
-          ) : null}
-        </>
-      ) : null}
-      {shown.size ? (
-        <Controller
-          control={control}
-          name="size"
-          render={({ field, fieldState }) => (
-            <TextField
-              label="Size"
-              placeholder="50 ml, 30 g"
-              value={field.value ?? ''}
-              onChangeText={field.onChange}
-              onBlur={field.onBlur}
-              error={fieldState.error?.message}
-              maxLength={60}
-              autoFocus={!startVariant.size && !shadeShown}
-            />
-          )}
-        />
-      ) : null}
-      {shown.link && !fromLink ? (
-        <TextField
-          label="Link"
-          hint="It shows under Where to buy."
-          leading={<Icon name="link" size={16} color={colors.inkMuted} />}
-          value={link}
-          onChangeText={setLink}
-          error={extraErrors.link}
-          keyboardType="url"
-          autoCapitalize="none"
-          autoCorrect={false}
-          maxLength={2000}
-          autoFocus
-        />
-      ) : null}
-      {shown.note ? (
-        <Controller
-          control={control}
-          name="notes"
-          render={({ field, fieldState }) => (
-            <TextField
-              label="Note"
-              placeholder="Where you got it, what you think so far"
-              value={field.value}
-              onChangeText={field.onChange}
-              onBlur={field.onBlur}
-              error={fieldState.error?.message}
-              multiline
-              maxLength={5000}
-              autoFocus
-            />
-          )}
-        />
-      ) : null}
-      {!shadeShown || !shown.size || (!shown.link && !fromLink) || !shown.note ? (
-        <View style={styles.more}>
-          {shadeShown ? null : <AddChip label="Shade" onPress={() => setShown((v) => ({ ...v, shade: true }))} />}
-          {shown.size ? null : <AddChip label="Size" onPress={() => setShown((v) => ({ ...v, size: true }))} />}
-          {shown.link || fromLink ? null : <AddChip label="Link" onPress={() => setShown((v) => ({ ...v, link: true }))} />}
-          {shown.note ? null : <AddChip label="Note" onPress={() => setShown((v) => ({ ...v, note: true }))} />}
-        </View>
-      ) : null}
-
       {add.isError ? <Notice>{toAppError(add.error).message}</Notice> : null}
       {canSharePhoto ? (
         <View style={styles.sharePhoto}>
@@ -725,6 +786,17 @@ export default function AddManuallyScreen() {
         loading={add.isPending || saving || checking || loadingOnline}
       />
       <Text style={[styles.small, styles.center]}>It joins the catalogue straight away, so others can find it too. Your notes and rating stay private.</Text>
+      <WhichOneSheet
+        which={which}
+        onClose={() => setWhich(null)}
+        onPickClose={pickClose}
+        onPickName={(n) => void pickName(n)}
+        onKeep={() => {
+          const typed = getValues('name') ?? '';
+          answered.current = keyOf(formQuery());
+          void onSubmit(true, { shortName: isShortName(typed) });
+        }}
+      />
       <ExistingSheet
         existing={existing}
         onClose={() => setExisting(null)}
@@ -814,7 +886,8 @@ const styles = StyleSheet.create({
     minHeight: 64,
     padding: space.md + 2,
     borderRadius: radius.lg,
-    backgroundColor: colors.wash,
+    borderWidth: 1,
+    borderColor: colors.rule,
   },
   center: { textAlign: 'center' },
   shareTitle: { ...text.strong, color: colors.ink },

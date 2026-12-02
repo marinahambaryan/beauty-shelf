@@ -1,24 +1,25 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
+import { nameCandidates, type NameCandidate } from '@/domain/product-names';
 import type { Supabase } from '@/lib/supabase';
 
 /** A product photo found online. Only ever kept as the person's own private Polaroid (D81). */
-export type OnlinePhoto = { thumb: string; full: string; page: string; host: string };
+export type OnlinePhoto = { thumb: string; full: string; page: string; host: string; title: string };
 /** A page that sells the product. Kept, if they choose, as a link under Where to buy. */
-export type OnlineShop = { title: string; url: string; host: string };
+export type OnlineShop = { title: string; url: string; host: string; thumb: string | null };
 
 export type OnlineFound = { photos: OnlinePhoto[]; shops: OnlineShop[] };
 export type OnlineFailure = 'not_configured' | 'too_many_lookups' | 'failed';
 export type OnlineResult = { ok: true; found: OnlineFound } | { ok: false; reason: OnlineFailure };
 
-export type OnlineQuery = { brand: string; name: string; shade?: string | null };
+export type OnlineQuery = { brand: string; name: string; shade?: string | null; exclude?: string[] };
 
 /** Looks the product up on the web (the find-online server function, D81). */
 export async function findOnline(db: Supabase, q: OnlineQuery): Promise<OnlineResult> {
   try {
     const { data, error } = await db.functions.invoke<Partial<OnlineFound>>('find-online', {
       method: 'POST',
-      body: { brand: q.brand, name: q.name, shade: q.shade ?? undefined },
+      body: { brand: q.brand, name: q.name, shade: q.shade ?? undefined, exclude: q.exclude?.length ? q.exclude : undefined },
     });
     if (error) {
       const body = error instanceof FunctionsHttpError ? await (error.context as Response).json().catch(() => null) : null;
@@ -37,13 +38,32 @@ const isHttps = (v: unknown): v is string => typeof v === 'string' && v.startsWi
 export function cleanFound(data: Partial<OnlineFound> | null | undefined): OnlineFound {
   const photos = (Array.isArray(data?.photos) ? data.photos : [])
     .filter((p) => p && isHttps(p.thumb) && isHttps(p.full))
-    .slice(0, 8)
-    .map((p) => ({ thumb: p.thumb, full: p.full, page: isHttps(p.page) ? p.page : p.full, host: typeof p.host === 'string' ? p.host : '' }));
+    .slice(0, 24)
+    .map((p) => ({
+      thumb: p.thumb,
+      full: p.full,
+      page: isHttps(p.page) ? p.page : p.full,
+      host: typeof p.host === 'string' ? p.host : '',
+      title: typeof p.title === 'string' ? p.title : '',
+    }));
   const shops = (Array.isArray(data?.shops) ? data.shops : [])
     .filter((s) => s && isHttps(s.url) && typeof s.host === 'string' && s.host)
-    .slice(0, 4)
-    .map((s) => ({ url: s.url, host: s.host, title: typeof s.title === 'string' && s.title ? s.title : s.host }));
+    .slice(0, 10)
+    .map((s) => ({ url: s.url, host: s.host, title: typeof s.title === 'string' && s.title ? s.title : s.host, thumb: isHttps(s.thumb) ? s.thumb : null }));
   return { photos, shops };
+}
+
+/**
+ * Full names for a short one ("Round Lab" + "toner" → "Birch Juice Moisturizing Toner"…), from
+ * the titles of shop pages that sell it (D82). Empty when the search fails: the person can
+ * still keep what they typed.
+ */
+export async function findNames(db: Supabase, q: OnlineQuery): Promise<NameCandidate[]> {
+  const result = await findOnline(db, q);
+  if (!result.ok) return [];
+  // Shop pages first, then the titles of photos (they name more of the brand's products).
+  const photoPages = result.found.photos.map((p) => ({ title: p.title, url: p.page, host: p.host, thumb: p.thumb }));
+  return nameCandidates(q.brand, q.name, [...result.found.shops, ...photoPages], result.found.photos);
 }
 
 /** A shop's name for Where to buy, from its address: "yesstyle.com" → "Yesstyle". */
