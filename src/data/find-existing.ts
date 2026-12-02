@@ -1,4 +1,5 @@
-import { catalogueQueries, closestFit, findSame, sameBrand, sameProduct, type BrandAndName } from '@/domain/duplicates';
+import { catalogueQueries, closestFit, findSame, nameFits, sameBrand, sameProduct, type BrandAndName } from '@/domain/duplicates';
+import { isShortName } from '@/domain/product-names';
 import type { ProductCategory } from '@/domain/library';
 import type { Supabase } from '@/lib/supabase';
 import { supabaseCatalog, type CatalogSearchResult } from './catalog';
@@ -83,4 +84,38 @@ export async function findExisting(db: Supabase, library: readonly LibraryEntry[
     return owned ? { kind: 'library', entry: owned, loose: true } : { kind: 'catalogue', product: close, loose: true };
   }
   return null;
+}
+
+/**
+ * Everything of that brand whose name holds the words typed, for a short name ("Round Lab" +
+ * "toner"): the ones you have first, then the catalogue's, fewest extra words first, and any
+ * that were themselves added with a short name last (D82). Never treated as the same product:
+ * "toner" only says what kind it is.
+ */
+export async function findAllFits(db: Supabase, library: readonly LibraryEntry[], q: BrandAndName, max = 5): Promise<Existing[]> {
+  const fits = (b: BrandAndName) => sameBrand(b.brand, q.brand) && nameFits(q.name, b.name);
+  const words = (n: string) => n.trim().split(/\s+/).length + (isShortName(n) ? 100 : 0);
+  const mine = library.filter((e) => !e.archivedAt && fits(e)).sort((a, b) => words(a.name) - words(b.name));
+  const seen = new Set(mine.map((e) => e.productId).filter(Boolean));
+  const out: Existing[] = [];
+  for (const e of mine) {
+    if (out.some((x) => x.kind === 'library' && (x.entry.productId ? x.entry.productId === e.productId : x.entry.id === e.id))) continue;
+    out.push({ kind: 'library', entry: e, loose: true });
+  }
+  const catalog = supabaseCatalog(db);
+  try {
+    for (const query of catalogueQueries(q)) {
+      const results = (await catalog.search({ query, limit: 30 })).filter((r) => fits(r) && !seen.has(r.productId));
+      results.sort((a, b) => words(a.name) - words(b.name));
+      for (const r of results) {
+        if (seen.has(r.productId)) continue;
+        seen.add(r.productId);
+        out.push({ kind: 'catalogue', product: r, loose: true });
+      }
+      if (results.length) break;
+    }
+  } catch {
+    // A failed search: only what you have.
+  }
+  return out.slice(0, max);
 }

@@ -1,4 +1,4 @@
-import { cleanFound, shopName, type OnlineFound } from '../find-online';
+import { cleanFound, shopName, slugTitle, type OnlineFound } from '../find-online';
 
 describe('cleanFound (D81)', () => {
   it('keeps only https photos and shops, a few of each', () => {
@@ -31,4 +31,10 @@ describe('shopName', () => {
     expect(shopName('global.oliveyoung.com')).toBe('Oliveyoung');
     expect(shopName('sephora.co.uk')).toBe('Sephora');
   });
+});
+
+test('a page address as words', () => {
+  expect(slugTitle('https://roundlab.com/products/birch-moisturizing-toner?variant=1')).toBe('birch moisturizing toner');
+  expect(slugTitle('https://www.amazon.com/ROUND-LAB-Moisturizing-Hyaluronic-Alcohol-Free/dp/B093WJRD1C')).toBe('ROUND LAB Moisturizing Hyaluronic Alcohol Free');
+  expect(slugTitle('not a url')).toBe('');
 });

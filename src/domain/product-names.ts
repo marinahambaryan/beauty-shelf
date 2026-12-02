@@ -20,6 +20,8 @@ const DESCRIBING = [
   'night', 'day', 'matte', 'liquid', 'cream', 'light', 'rich', 'deep', 'mild', 'fresh', 'clear', 'pore', 'barrier',
   'repair', 'anti', 'aging', 'ageing', 'facial', 'skin', 'care', 'the', 'a', 'and', 'for', 'with', 'my', 'new', 'mini',
   'travel', 'size', 'set', 'refill', 'original', 'classic', 'super', 'ultra', 'extra', 'intense', 'plus',
+  // Shop category pages: "Face Toners, Washes & Makeup Removers | Skin Care | Beauty".
+  'makeup', 'beauty', 'skincare', 'remover', 'removers', 'collection', 'category', 'products', 'all', 'shop', 'kit', 'bundle',
 ];
 const COMMON = new Set([...TYPES, ...DESCRIBING]);
 const SIZE = /^(\d+([.,]\d+)?(ml|l|g|kg|mg|oz|floz|pcs?|ea)?|ml|l|g|kg|mg|oz|fl|floz|pcs?|ea)$/;

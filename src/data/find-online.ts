@@ -62,8 +62,20 @@ export async function findNames(db: Supabase, q: OnlineQuery): Promise<NameCandi
   const result = await findOnline(db, q);
   if (!result.ok) return [];
   // Shop pages first, then the titles of photos (they name more of the brand's products).
-  const photoPages = result.found.photos.map((p) => ({ title: p.title, url: p.page, host: p.host, thumb: p.thumb }));
+  // A photo without a title is named by its page's address (".../products/birch-moisturizing-toner").
+  const photoPages = result.found.photos.map((p) => ({ title: p.title || slugTitle(p.page), url: p.page, host: p.host, thumb: p.thumb }));
   return nameCandidates(q.brand, q.name, [...result.found.shops, ...photoPages], result.found.photos);
+}
+
+/** The product part of a page address as words: ".../products/birch-moisturizing-toner?x" → "birch moisturizing toner". */
+export function slugTitle(url: string): string {
+  try {
+    const parts = new URL(url).pathname.split('/').filter((p) => /[a-z]/i.test(p) && /[-_]/.test(p));
+    const best = parts.sort((a, b) => b.length - a.length)[0] ?? '';
+    return decodeURIComponent(best).replace(/\.[a-z]+$/i, '').replace(/[-_]+/g, ' ').trim();
+  } catch {
+    return '';
+  }
 }
 
 /** A shop's name for Where to buy, from its address: "yesstyle.com" → "Yesstyle". */

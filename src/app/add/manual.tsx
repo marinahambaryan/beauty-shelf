@@ -18,7 +18,7 @@ import { Bottle } from '@/components/shelf';
 import { AppText, Button, Chips, Notice, Screen, TextAction, TextField, TopBar } from '@/components/ui';
 import { SHELF_CAPACITY } from '@/data/collections';
 import { useAddManually, useRefreshLibrary } from '@/data/mutations';
-import { findExisting, type Existing } from '@/data/find-existing';
+import { findAllFits, findExisting, type Existing } from '@/data/find-existing';
 import { useLibrary, useShelf } from '@/data/queries';
 import { normalize, type BrandAndName } from '@/domain/duplicates';
 import { extrasPatch, NO_EXTRAS, productLinkSchema, type AddExtras } from '@/domain/add-extras';
@@ -270,7 +270,10 @@ export default function AddManuallyScreen() {
   type Over = { name?: string; photo?: string | null; fromShop?: boolean; shops?: { url: string; shop: string }[]; shortName?: boolean };
   const onSubmit = (skipCheck = false, over: Over = {}) =>
     handleSubmit(async (formValues) => {
-    const values = over.name ? { ...formValues, name: over.name } : formValues;
+    // "toner" is saved as "Toner": only all-lower-case text gets a capital, anything else stays as typed.
+    const cap = (t: string) => (t && t === t.toLowerCase() ? t.charAt(0).toUpperCase() + t.slice(1) : t);
+    const named = over.name ? { ...formValues, name: over.name } : formValues;
+    const values = { ...named, brand: cap(named.brand.trim()), name: cap(named.name.trim()) };
     const usePhoto = over.photo !== undefined ? over.photo : photo;
     const useFromShop = over.fromShop ?? fromShop;
     const useShops = over.shops ?? shops;
@@ -284,32 +287,44 @@ export default function AddManuallyScreen() {
     setChecking(true);
     const found = skipCheck ? null : await lookFor({ brand: values.brand, name: values.name }).finally(() => setChecking(false));
     setChecking(false);
-    if (found && !found.loose) {
+    // A short name ("toner") only says what kind it is: never the same product as anything (D82).
+    const short = !skipCheck && isShortName(values.name);
+    if (found && !found.loose && !short) {
       submitAfter.current = true;
       setExisting(found);
       return;
     }
-    // A short name ("toner") or only a close fit: ask which one it is, with full names from shop pages (D82).
-    const short = !skipCheck && isShortName(values.name);
+    // A short name or only a close fit: ask which one it is, with everything of that brand that
+    // fits and, for a short name, full names from shop pages.
     if (!skipCheck && (found?.loose || short)) {
-      const closeName = found ? (found.kind === 'library' ? found.entry.name : found.product.name) : null;
-      const closeBrand = found ? (found.kind === 'library' ? found.entry.brand : found.product.brand) : null;
+      setChecking(true);
+      const closes = short
+        ? await findAllFits(requireSupabase(), library.data ?? [], { brand: values.brand, name: values.name }).finally(() => setChecking(false))
+        : found
+          ? [found]
+          : [];
+      setChecking(false);
+      const nameOf = (c: Existing) => (c.kind === 'library' ? c.entry.name : c.product.name);
+      const brandOf = (c: Existing) => (c.kind === 'library' ? c.entry.brand : c.product.brand);
       const ask: WhichOne = {
         // Beauty Shelf's spelling when it already has the brand ("Round Lab", not "roundlab").
-        brand: (closeBrand || values.brand).trim(),
+        brand: ((closes[0] && brandOf(closes[0])) || values.brand).trim(),
         typed: values.name.trim(),
         category: values.category,
-        close: found ?? null,
+        closes,
         names: short ? null : [],
         where: ownershipLabel[values.status],
       };
       setWhich(ask);
       if (short) {
-        // Leave the product already found out of the search, so the brand's others show up.
-        const exclude = closeName ? distinctiveWords(closeName, ask.typed) : [];
+        // Leave what Beauty Shelf already has out of the search, so the brand's others show up,
+        // and never offer as "found online" a product that's already here.
+        const known = closes.map(nameOf);
+        // Only the best-known one's word: more and too little is left to find.
+        const exclude = known.length ? distinctiveWords(known[0]!, ask.typed).slice(0, 1) : [];
         void findNames(requireSupabase(), { brand: ask.brand, name: ask.typed, shade: values.shade || null, exclude }).then((names) =>
           setWhich((w) =>
-            w && w.typed === ask.typed ? { ...w, names: names.filter((n) => !closeName || !sameName(n.name, closeName)) } : w,
+            w && w.typed === ask.typed ? { ...w, names: names.filter((n) => !known.some((k) => sameName(n.name, k))) } : w,
           ),
         );
       }
@@ -732,7 +747,7 @@ export default function AddManuallyScreen() {
             open={openRow === 'used'}
             onPress={() => toggle('used')}
           >
-            <WhenPicker question="About when did you finish it?" value={usedOn} onChange={(iso) => put({ usedUp: 'date', finishedOn: iso })} />
+            <WhenPicker question="About when did you use it up?" value={usedOn} onChange={(iso) => put({ usedUp: 'date', finishedOn: iso })} />
           </ExpiryRow>
           <ExpiryRow
             label="Buy again"

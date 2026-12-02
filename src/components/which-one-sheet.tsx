@@ -14,8 +14,8 @@ export type WhichOne = {
   /** What they typed for the name. */
   typed: string;
   category: ProductCategory;
-  /** A close fit in their products or the catalogue (same brand, the name holds the words typed). */
-  close: Existing | null;
+  /** What Beauty Shelf has that fits: same brand, the name holds the words typed (yours first). */
+  closes: Existing[];
   /** Full names found online for a short name; null while still looking, [] when none. */
   names: NameCandidate[] | null;
   /** Where it will go: "Have". */
@@ -51,7 +51,13 @@ export function WhichOneSheet({
             </Text>
             <Text style={styles.small}>{`Tap yours and it’s added to ${which.where}.`}</Text>
             <View style={styles.list}>
-              {which.close ? <CloseRow existing={which.close} onPress={() => close(() => onPickClose(which.close!))} /> : null}
+              {which.closes.map((c) => (
+                <CloseRow
+                  key={c.kind === 'library' ? c.entry.id : c.product.productId}
+                  existing={c}
+                  onPress={() => close(() => onPickClose(c))}
+                />
+              ))}
               {which.names === null ? (
                 <View style={styles.looking} accessibilityLiveRegion="polite">
                   <ActivityIndicator color={colors.ink} />

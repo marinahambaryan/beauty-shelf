@@ -9,6 +9,7 @@ describe('short names (D82)', () => {
     ['Birch Juice Moisturizing Toner', false],
     ['1025 Dokdo', false],
     ['Addict Lipstick', false],
+    ['Face Toners Washes Makeup Removers Skin Care Beauty', true],
     ['', false],
   ])('%s → %s', (name, short) => {
     expect(isShortName(name)).toBe(short);

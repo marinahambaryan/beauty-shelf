@@ -8,7 +8,10 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const BASE = Deno.env.get('BRAVE_SEARCH_BASE') || 'https://api.search.brave.com/res/v1';
-const NOT_SHOPS = /(^|\.)(instagram|facebook|tiktok|youtube|pinterest|reddit|x|twitter|wikipedia|quora)\.(com|org)$/i;
+// Social sites, and ingredient and review databases: they show a product but don't sell it.
+const NOT_SHOPS = /(^|\.)(instagram|facebook|tiktok|youtube|pinterest|reddit|x|twitter|wikipedia|quora|skinsort|incidecoder|cosdna|skincarisma|makeupalley|beautypedia|influenster|medium|substack|blogspot|wordpress)\.(com|org|net)$/i;
+/** Letters and digits only: "Round Lab" → "roundlab". */
+const keyOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
 
 /** A page selling it: its title carries the product's full name (D82); thumb is the page's own picture. */
 type Shop = { title: string; url: string; host: string; thumb: string | null };
@@ -46,7 +49,14 @@ Deno.serve(async (req) => {
     .slice(0, 3)
     .map((w) => `-${w.toLowerCase()}`);
   const query = [brand, name, shade, ...exclude].filter(Boolean).join(' ');
-  const [photos, shops] = await Promise.allSettled([searchPhotos(key, query), searchShops(key, query)]);
+  // Only results that name the brand, in their title or address: a made-up or little-known
+  // product otherwise brings photos of anything with a similar name.
+  const brandKey = keyOf(brand);
+  const aboutIt = (title: string, url: string) => !brandKey || keyOf(title).includes(brandKey) || keyOf(url).includes(brandKey);
+  const [photos, shops] = await Promise.allSettled([
+    searchPhotos(key, query).then((list) => list.filter((p) => aboutIt(p.title, p.page))),
+    searchShops(key, query).then((list) => list.filter((s) => aboutIt(s.title, s.url))),
+  ]);
   if (photos.status === 'rejected' && shops.status === 'rejected') return json({ error: 'search_failed' }, 502);
   return json({
     query,
