@@ -1,4 +1,4 @@
-import { FunctionsHttpError } from '@supabase/supabase-js';
+import { FunctionsFetchError, FunctionsHttpError, FunctionsRelayError } from '@supabase/supabase-js';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
 import { CATEGORIES, type ProductCategory } from '@/domain/library';
@@ -17,7 +17,8 @@ export type PackRead = {
 };
 
 /** Why a photo wasn't read, so the form can say so instead of staying silently empty. */
-export type PackReadFailure = 'not_configured' | 'too_many_reads' | 'timeout' | 'failed';
+/** `unavailable`: the reader couldn't be reached at all (server down, offline): not the photo's fault. */
+export type PackReadFailure = 'not_configured' | 'too_many_reads' | 'timeout' | 'unavailable' | 'failed';
 
 export type PackResult = { ok: true; read: PackRead } | { ok: false; reason: PackReadFailure };
 
@@ -46,6 +47,10 @@ async function read(db: Supabase, uri: string): Promise<PackResult> {
     if (!saved.base64) return { ok: false, reason: 'failed' };
     const { data, error } = await db.functions.invoke<PackRead>('read-pack', { method: 'POST', body: { image: saved.base64 } });
     if (error) {
+      if (error instanceof FunctionsFetchError || error instanceof FunctionsRelayError) return { ok: false, reason: 'unavailable' };
+      if (error instanceof FunctionsHttpError && [502, 503, 504].includes((error.context as Response).status)) {
+        return { ok: false, reason: 'unavailable' };
+      }
       const body = error instanceof FunctionsHttpError ? await (error.context as Response).json().catch(() => null) : null;
       const code = body && typeof body.error === 'string' ? body.error : '';
       return { ok: false, reason: code === 'not_configured' || code === 'too_many_reads' ? code : 'failed' };
@@ -67,6 +72,8 @@ export function packReadMessage(reason: PackReadFailure): string {
       return 'Reading photos isn’t set up yet. Type the brand and name.';
     case 'timeout':
       return 'Reading the photo took too long. Check your connection, or type the brand and name.';
+    case 'unavailable':
+      return 'Reading photos isn’t available right now. Type the brand and name.';
     case 'too_many_reads':
       return 'You’ve read a lot of photos today. Type the brand and name, or try again tomorrow.';
     default:
