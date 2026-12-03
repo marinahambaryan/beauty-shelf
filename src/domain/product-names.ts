@@ -40,6 +40,8 @@ export type PagePhoto = { full: string; thumb: string; page: string };
 /** A full name for what was typed, with the shops that use it and a photo of it. */
 export type NameCandidate = {
   name: string;
+  /** The brand as the shop pages write it ("Round Lab" for a typed "roundlab"), if they do. */
+  brand: string | null;
   shops: { url: string; host: string }[];
   /** The best photo for it: one from the same page, else the page's own picture. */
   photo: string | null;
@@ -74,6 +76,25 @@ function withoutBrand(text: string, brand: string): string {
   return text;
 }
 
+/**
+ * The brand as a shop page's title writes it, if it's there in any spacing or case:
+ * "ROUND LAB 1025 Dokdo Toner" with "roundlab" → "Round Lab".
+ */
+export function brandAsWritten(title: string, brand: string): string | null {
+  const key = normalize(brand).replace(/ /g, '');
+  if (!key) return null;
+  const words = title.split(/\s+/).filter(Boolean);
+  for (let i = 0; i < words.length; i++) {
+    for (let n = 1; n <= 4 && i + n <= words.length; n++) {
+      const part = words.slice(i, i + n);
+      if (normalize(part.join(' ')).replace(/ /g, '') !== key) continue;
+      const text = part.join(' ').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}+&.']+$/gu, '');
+      return text === text.toUpperCase() || text === text.toLowerCase() ? titleCase(text) : text;
+    }
+  }
+  return null;
+}
+
 /** The product name inside a shop page's title, or null when the title doesn't name one. */
 export function nameFromTitle(title: string, brand: string, typed: string): string | null {
   const parts = title.split(SEPARATORS).map((p) => p.trim()).filter(Boolean);
@@ -99,8 +120,11 @@ export function nameCandidates(brand: string, typed: string, pages: readonly Nam
     const name = nameFromTitle(page.title, brand, typed);
     if (!name) continue;
     const photo = photos.find((p) => p.page === page.url) ?? null;
+    const written = brandAsWritten(page.title, brand);
     const group = groups.find((g) => sameName(g.name, name));
     if (group) {
+      // Mixed case ("Round Lab") beats shouting ("ROUND LAB" → "Round Lab" anyway): first one found.
+      group.brand ??= written;
       if (!group.shops.some((s) => s.host === page.host)) group.shops.push({ url: page.url, host: page.host });
       if (!group.photo && (photo || page.thumb)) {
         group.photo = photo?.full ?? page.thumb;
@@ -110,6 +134,7 @@ export function nameCandidates(brand: string, typed: string, pages: readonly Nam
     }
     groups.push({
       name,
+      brand: written,
       shops: [{ url: page.url, host: page.host }],
       photo: photo?.full ?? page.thumb,
       photoThumb: photo?.thumb ?? page.thumb,

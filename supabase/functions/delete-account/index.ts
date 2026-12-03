@@ -6,8 +6,17 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const BUCKET = 'product-photos';
 
+// The web build calls this from a browser, which asks first (OPTIONS) and needs these headers;
+// the phone app doesn't. Signed-in callers send a token, not cookies, so any origin is fine.
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
 Deno.serve(async (req) => {
-  if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: CORS });
 
   const authHeader = req.headers.get('Authorization') ?? '';
   const url = Deno.env.get('SUPABASE_URL')!;
@@ -36,5 +45,5 @@ Deno.serve(async (req) => {
 });
 
 function json(body: unknown, status: number) {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 }

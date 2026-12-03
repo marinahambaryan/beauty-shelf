@@ -1,4 +1,4 @@
-import { distinctiveWords, isShortName, nameCandidates, nameFromTitle } from '../product-names';
+import { brandAsWritten, distinctiveWords, isShortName, nameCandidates, nameFromTitle } from '../product-names';
 
 describe('short names (D82)', () => {
   test.each([
@@ -45,4 +45,11 @@ describe('names from shop page titles', () => {
 test('words to leave out of the search', () => {
   expect(distinctiveWords('1025 Dokdo Toner', 'toner')).toEqual(['dokdo']);
   expect(distinctiveWords('Birch Juice Moisturizing Toner', 'toner')).toEqual(['birch', 'juice']);
+});
+
+test('the brand as shop pages write it', () => {
+  expect(brandAsWritten('ROUND LAB 1025 Dokdo Toner 200ml', 'roundlab')).toBe('Round Lab');
+  expect(brandAsWritten('1025 Dokdo Toner – Round Lab', 'roundlab')).toBe('Round Lab');
+  expect(brandAsWritten('Dr.Jart+ Cicapair Cream', 'drjart')).toBe('Dr.Jart+');
+  expect(brandAsWritten('Some other title', 'roundlab')).toBeNull();
 });

@@ -17,7 +17,16 @@ const keyOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
 type Shop = { title: string; url: string; host: string; thumb: string | null };
 type Photo = { thumb: string; full: string; page: string; host: string; width: number | null; height: number | null; title: string };
 
+// The web build calls this from a browser, which asks first (OPTIONS) and needs these headers;
+// the phone app doesn't. Signed-in callers send a token, not cookies, so any origin is fine.
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
     global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
@@ -130,5 +139,5 @@ const strip = (s: string) =>
   s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
 
 function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 }

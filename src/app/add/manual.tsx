@@ -389,6 +389,9 @@ export default function AddManuallyScreen() {
   // their own), the shops it was found on; then it's added.
   const pickName = async (n: NameCandidate) => {
     setValue('name', n.name, { shouldDirty: true });
+    // The brand as shops write it ("Round Lab"), unless Beauty Shelf already knows the brand: then
+    // its spelling wins anyway when it joins the catalogue.
+    if (n.brand) setValue('brand', n.brand, { shouldDirty: true });
     let uri = photo;
     let mine = !fromShop;
     if (!photo && n.photo) {
@@ -407,8 +410,8 @@ export default function AddManuallyScreen() {
     }
     const kept = n.shops.slice(0, 3).map((s) => ({ url: s.url, shop: shopName(s.host) }));
     setShops(kept);
-    answered.current = keyOf({ brand: getValues('brand') ?? '', name: n.name });
-    void onSubmit(true, { name: n.name, photo: uri, fromShop: !mine && Boolean(uri), shops: kept });
+    answered.current = keyOf({ brand: n.brand ?? getValues('brand') ?? '', name: n.name });
+    void onSubmit(true, { name: n.name, ...(n.brand ? { brand: n.brand } : {}), photo: uri, fromShop: !mine && Boolean(uri), shops: kept });
   };
   // A Beauty Shelf product picked in "Which one is it?" (D83): added with what the form already
   // says (where it goes, dates, rating, note, photo, routine shelf); nothing is asked twice.

@@ -28,7 +28,16 @@ class LinkError extends Error {
   }
 }
 
+// The web build calls this from a browser, which asks first (OPTIONS) and needs these headers;
+// the phone app doesn't. Signed-in callers send a token, not cookies, so any origin is fine.
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
   const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -187,5 +196,5 @@ async function findInCatalogue(db: any, p: LinkProduct): Promise<LinkLookup['mat
 }
 
 function json(body: unknown, status: number) {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 }
