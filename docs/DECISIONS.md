@@ -550,3 +550,8 @@ Picking a Beauty Shelf product in "Which one is it?" (or "Add this one") adds it
 Shades and sizes: a product without any is just added. A shade or size typed on the form is matched to the product's; if Beauty Shelf doesn't list it yet, it's added as a new shade or size of that product, with no question. Otherwise one "Which shade?" (or size) asks, saying how many Beauty Shelf knows "so far", with "Mine isn't listed" to type one and "I'm not sure" to add it without. A single listed shade still asks, as theirs may not be listed.
 
 Once a product you added yourself is in the catalogue, your entry shows the catalogue's brand, name and shade, so an admin's rename or merge reaches everyone who has it. The "Catalogue" section at the bottom of its page goes; the "In the catalogue" chip says it. When a short name finds nothing here or online, it's just added (no sheet with only "Keep it"). "About 1 month ago" is now said properly by VoiceOver.
+
+## D84 · Two of the same
+*3 Dec 2026*
+
+When two of your active entries are the same catalogue shade or size (usually after an admin merged a product you added into one you already had), Home shows a "Two of the same" card first: "1025 Dokdo Toner, twice · In Have, and in Want as 'toner'". **Make it one** keeps the entry further along (Have, then Empties, then Want) and brings across what only the other had: its note (joined, never dropped), rating, opened and pack dates, used-up date and buy-again answer when it's in Empties, and its photo if the kept one has none. A Want entry becomes "on your list to buy again" (D42). The other entry is deleted. **Keep both** hides the card, for a spare or wanting another. Different shades of the same product are not "the same".

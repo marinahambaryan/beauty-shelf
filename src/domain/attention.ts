@@ -23,12 +23,16 @@ export type AttentionEntry = {
   /** For the picture on the card: the product's photo, else its drawing by category. */
   imageUrl?: string | null;
   category?: ProductCategory;
+  /** The catalogue shade or size it is: two active entries with the same one are the same product (D84). */
+  catalogueVariantId?: string | null;
+  /** The name as it was typed, for "in Want as “toner”". */
+  typedName?: string | null;
 };
 
 export type AttentionCard = {
   /** Stable for one situation: a dismissed card returns only when its situation changes. */
   id: string;
-  kind: 'expires' | 'buyAgain' | 'openIt' | 'lent' | 'catalogued';
+  kind: 'expires' | 'buyAgain' | 'openIt' | 'lent' | 'catalogued' | 'twice';
   itemId: string;
   itemVersion: number;
   /** The few words on the tag that hangs on the product: "3 wks", "opened?". */
@@ -45,7 +49,7 @@ export type AttentionCard = {
   imageUrl: string | null;
   category: ProductCategory;
   /** What the main button does: save a patch, or (open) go to the product. */
-  action: { label: string; patch: ItemPatch; open?: boolean };
+  action: { label: string; patch: ItemPatch; open?: boolean; combine?: { dropId: string } };
   /** A second answer that also saves (lent: "They can keep it"); otherwise Later only hides the card. */
   second?: { label: string; patch: ItemPatch };
   laterLabel: string;
@@ -111,6 +115,7 @@ export function attentionCards(
   const openIt: AttentionCard[] = [];
   const lent: AttentionCard[] = [];
   const catalogued: AttentionCard[] = [];
+  const twice: AttentionCard[] = [];
 
   const justBought = new Set(
     recentEvents
@@ -235,6 +240,40 @@ export function attentionCards(
     }
   }
 
+  // The same product twice (D84), usually after an admin merged one you added into another.
+  // The entry further along is kept: Have, then Empties, then Want.
+  const rank: Record<OwnershipStatus, number> = { owned: 0, finished: 1, wishlist: 2 };
+  const where: Record<OwnershipStatus, string> = { owned: 'Have', finished: 'Empties', wishlist: 'Want' };
+  const byVariant = new Map<string, AttentionEntry[]>();
+  for (const e of entries) {
+    if (e.archivedAt || !e.catalogueVariantId) continue;
+    byVariant.set(e.catalogueVariantId, [...(byVariant.get(e.catalogueVariantId) ?? []), e]);
+  }
+  for (const [variant, list] of byVariant) {
+    if (list.length < 2) continue;
+    const [keep, drop] = [...list].sort((a, b) => rank[a.ownershipStatus] - rank[b.ownershipStatus]);
+    if (!keep || !drop) continue;
+    const as = (e: AttentionEntry) => (e.typedName && e.typedName !== e.name ? ` as “${e.typedName}”` : '');
+    const places =
+      keep.ownershipStatus === drop.ownershipStatus
+        ? `Both in ${where[keep.ownershipStatus]}${as(drop)}`
+        : `In ${where[keep.ownershipStatus]}${as(keep)}, and in ${where[drop.ownershipStatus]}${as(drop)}`;
+    twice.push({
+      id: `twice:${variant}:${[keep.id, drop.id].sort().join(':')}`,
+      kind: 'twice',
+      itemId: keep.id,
+      itemVersion: keep.version,
+      short: '×2',
+      kicker: 'TWO OF THE SAME',
+      headline: 'Two of the same',
+      ...about(keep),
+      title: `${keep.name}, twice`,
+      body: `${places}. Make them one, or keep both if you have a spare or want another.`,
+      action: { label: 'Make it one', patch: {}, combine: { dropId: drop.id } },
+      laterLabel: 'Keep both',
+    });
+  }
+
   expiring.sort((a, b) => a.days - b.days);
-  return [...expiring.map((x) => x.card), ...catalogued, ...lent, ...buyAgain, ...openIt].filter((c) => !dismissed.has(c.id)).slice(0, MAX_CARDS);
+  return [...twice, ...expiring.map((x) => x.card), ...catalogued, ...lent, ...buyAgain, ...openIt].filter((c) => !dismissed.has(c.id)).slice(0, MAX_CARDS);
 }

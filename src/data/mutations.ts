@@ -8,6 +8,7 @@ import {
   addManually,
   applyToNewItem,
   addVariantToLibrary,
+  combineEntries,
   deleteLibraryItem,
   setLibraryOrder,
   setPhoto,
@@ -100,6 +101,15 @@ export function useAddCatalogueFromForm() {
       return { ...r, partial };
     },
     onSuccess: () => refresh(),
+  });
+}
+
+/** "Make it one" on the Two of the same card (D84). */
+export function useCombineEntries() {
+  const refresh = useRefreshLibrary();
+  return useMutation({
+    mutationFn: ({ keepId, dropId }: { keepId: string; dropId: string }) => combineEntries(requireSupabase(), keepId, dropId),
+    onSettled: () => refresh(),
   });
 }
 

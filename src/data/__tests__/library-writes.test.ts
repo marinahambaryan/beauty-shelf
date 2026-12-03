@@ -65,6 +65,8 @@ const entry = (over: Partial<LibraryEntry> = {}): LibraryEntry => ({
   variantId: 'v1',
   productId: 'p1',
   personalProductId: null,
+  catalogueVariantId: 'v1',
+  typedName: null,
   brand: 'Kiehl’s',
   name: 'Ultra Facial Cream',
   variant: null,

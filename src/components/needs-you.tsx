@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Image } from 'expo-image';
 import { ActivityIndicator, Animated, Easing, LayoutAnimation, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { useUpdateItem } from '@/data/mutations';
+import { useCombineEntries, useUpdateItem } from '@/data/mutations';
 import type { AttentionCard } from '@/domain/attention';
 import { dismissCard } from '@/lib/dismissed-cards';
 import { toAppError } from '@/lib/errors';
@@ -16,7 +16,7 @@ import { Notice } from './ui';
 /** The product's tile on the card. */
 const PICTURE = { w: 56, h: 72 };
 
-const ICON: Record<AttentionCard['kind'], IconName> = { expires: 'clock', openIt: 'jar', buyAgain: 'repeat', lent: 'arrowRight', catalogued: 'star' };
+const ICON: Record<AttentionCard['kind'], IconName> = { expires: 'clock', openIt: 'jar', buyAgain: 'repeat', lent: 'arrowRight', catalogued: 'star', twice: 'repeat' };
 
 /**
  * "Needs you", one at a time (option E): a black card above the shelf with the most
@@ -27,6 +27,7 @@ const ICON: Record<AttentionCard['kind'], IconName> = { expires: 'clock', openIt
  */
 export function NeedsCard({ cards }: { cards: readonly AttentionCard[] }) {
   const update = useUpdateItem();
+  const combine = useCombineEntries();
   // Whether something was cleared on this visit, so "All caught up" only follows real work.
   const [cleared, setCleared] = useState(false);
   const card = cards[0];
@@ -44,13 +45,17 @@ export function NeedsCard({ cards }: { cards: readonly AttentionCard[] }) {
       openItem(card.itemId);
       return;
     }
+    if (card.action.combine) {
+      combine.mutate({ keepId: card.itemId, dropId: card.action.combine.dropId }, { onSuccess: () => setCleared(true) });
+      return;
+    }
     save(card.action.patch);
   };
   const later = () => {
     dismissCard(card.id);
     setCleared(true);
   };
-  const busy = update.isPending && update.variables?.id === card.itemId;
+  const busy = (update.isPending && update.variables?.id === card.itemId) || (combine.isPending && combine.variables?.keepId === card.itemId);
 
   return (
     <View style={styles.wrap}>

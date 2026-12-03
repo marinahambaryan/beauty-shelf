@@ -21,6 +21,10 @@ export type LibraryEntry = {
   productId: string | null;
   /** The private product behind an entry that was added manually. */
   personalProductId: string | null;
+  /** The catalogue shade or size it is, either way: its own, or the one an entry you added is linked to (D84). */
+  catalogueVariantId: string | null;
+  /** What they typed for a product they added, once the catalogue's name is shown instead (D83). */
+  typedName: string | null;
   brand: string;
   name: string;
   variant: string | null;
@@ -117,6 +121,8 @@ export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
         ...base,
         source: 'catalog' as const,
         variantId: row.catalog_variant_id,
+        catalogueVariantId: row.catalog_variant_id,
+        typedName: null,
         productId: v.product_id,
         personalProductId: null,
         brand: v.products.brands?.name ?? '',
@@ -138,6 +144,8 @@ export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
       ...base,
       source: 'personal' as const,
       variantId: null,
+      catalogueVariantId: p?.linked_variant_id ?? null,
+      typedName: linked && p?.name && p.name !== linked.products?.name ? p.name : null,
       productId: linked?.product_id ?? null,
       personalProductId: row.personal_product_id,
       // Once it's in the catalogue, the catalogue's name (D83): an admin's fix or merge reaches
@@ -335,3 +343,45 @@ export async function setLibraryOrder(db: Supabase, status: OwnershipStatus, ids
 
 /** Your library now: everything that isn't archived (Empties · Have · Want, the routine, reminders). */
 export const isActive = (e: Pick<LibraryEntry, 'archivedAt'>) => !e.archivedAt;
+
+/**
+ * "Make it one" (D84): two entries that turned out to be the same product become one. The one
+ * kept gets what only the other had (note, rating, dates, photo, on your list); the other is
+ * deleted. Nothing typed is lost: notes are joined.
+ */
+export async function combineEntries(db: Supabase, keepId: string, dropId: string): Promise<void> {
+  const { data, error } = await db
+    .from('library_items')
+    .select('id, version, ownership_status, notes, rating, opened_on, finished_at, lasts_months, pack_expires_on, repurchase_intent, on_list, photo_path, personal_products(image_path)')
+    .in('id', [keepId, dropId]);
+  if (error) throw error;
+  const keep = data?.find((r) => r.id === keepId);
+  const drop = data?.find((r) => r.id === dropId);
+  if (!keep || !drop) throw Object.assign(new Error('not found'), { code: 'P0002' });
+
+  const patch: ItemPatch & { photo_path?: string | null } = {};
+  const notes = [keep.notes, drop.notes].map((n) => n?.trim()).filter((n): n is string => Boolean(n));
+  if (notes.length === 2 && notes[0] !== notes[1]) patch.notes = `${notes[0]}\n\n${notes[1]}`.slice(0, 5000);
+  else if (!keep.notes?.trim() && notes[0]) patch.notes = notes[0];
+  if (keep.rating == null && drop.rating != null) patch.rating = drop.rating;
+  if (keep.ownership_status !== 'wishlist') {
+    if (!keep.opened_on && drop.opened_on) patch.opened_on = drop.opened_on;
+    if (keep.lasts_months == null && drop.lasts_months != null) patch.lasts_months = drop.lasts_months;
+    if (!keep.pack_expires_on && drop.pack_expires_on) patch.pack_expires_on = drop.pack_expires_on;
+  }
+  if (keep.ownership_status === 'finished') {
+    if (!keep.finished_at && drop.finished_at) patch.finished_at = drop.finished_at;
+    if (!keep.repurchase_intent && drop.repurchase_intent) patch.repurchase_intent = drop.repurchase_intent;
+  }
+  // Wanting it while having it is "on your list to buy again" (D42).
+  if (!keep.on_list && (drop.on_list || (drop.ownership_status === 'wishlist' && keep.ownership_status !== 'wishlist'))) patch.on_list = true;
+  // Their photo moves across if the one kept has none.
+  const keepPhoto = keep.photo_path ?? keep.personal_products?.image_path ?? null;
+  const dropPhoto = drop.photo_path ?? drop.personal_products?.image_path ?? null;
+  const moved = !keepPhoto && dropPhoto ? dropPhoto : null;
+  if (moved) patch.photo_path = moved;
+
+  if (Object.keys(patch).length) await updateLibraryItem(db, { id: keep.id, version: keep.version, patch });
+  await deleteLibraryItem(db, drop.id);
+  await removePhotos(db, [drop.photo_path, drop.personal_products?.image_path].filter((x) => x && x !== moved));
+}

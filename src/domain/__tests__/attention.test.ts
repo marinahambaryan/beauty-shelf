@@ -175,3 +175,35 @@ describe('shortName', () => {
     expect(shortName(name)).toBe(short);
   });
 });
+
+describe('two of the same (D84)', () => {
+  const base = { version: 1, usageStatus: null, repurchaseIntent: null, finishedAt: null, openedOn: null, lastsMonths: null };
+  test('the same shade twice: keep the one in Have', () => {
+    const cards = attentionCards(
+      [
+        { ...base, id: 'w', name: '1025 Dokdo Toner', typedName: 'toner', ownershipStatus: 'wishlist', catalogueVariantId: 'v1' },
+        { ...base, id: 'h', name: '1025 Dokdo Toner', ownershipStatus: 'owned', catalogueVariantId: 'v1' },
+        { ...base, id: 'o', name: 'Other', ownershipStatus: 'owned', catalogueVariantId: 'v2' },
+      ],
+      [],
+      new Set(),
+    );
+    const twice = cards.find((c) => c.kind === 'twice');
+    expect(twice?.itemId).toBe('h');
+    expect(twice?.action.combine).toEqual({ dropId: 'w' });
+    expect(twice?.body).toContain('in Want as “toner”');
+    expect(twice?.laterLabel).toBe('Keep both');
+  });
+  test('archived or different shades are not two of the same', () => {
+    const cards = attentionCards(
+      [
+        { ...base, id: 'a', name: 'X', ownershipStatus: 'owned', catalogueVariantId: 'v1' },
+        { ...base, id: 'b', name: 'X', ownershipStatus: 'owned', catalogueVariantId: 'v1', archivedAt: '2026-11-01' },
+        { ...base, id: 'c', name: 'X', ownershipStatus: 'owned', catalogueVariantId: 'v3' },
+      ],
+      [],
+      new Set(),
+    );
+    expect(cards.some((c) => c.kind === 'twice')).toBe(false);
+  });
+});

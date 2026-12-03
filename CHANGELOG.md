@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Two of the same**: if you end up with the same product twice (after an admin merge, say), a Home card offers **Make it one** (keeps the Have one, with both notes, dates and rating; a Want becomes "on your list") or **Keep both**. (D84)
 - **Nothing asked twice**: picking a product Beauty Shelf already has adds it straight away to Empties, Have or Want with the date, note and photo from the form. Products with shades ask "Which shade?" (with "Mine isn't listed"); a shade Beauty Shelf doesn't know yet is added to the product. Your own products show the catalogue's name once they're in it. (D83)
 - **Which one is it?**: type "roundlab" + "toner" and press Add: one sheet shows the Round Lab toner you have, then the brand's toners found online (Birch Juice Moisturizing Toner, Pine Calming Cica Toner…) with a photo and shops, then Keep "toner". One tap adds it. **Empties · Have · Want** sits above the button (Have by default). Brands typed another way join the existing brand. Short names kept as typed are flagged for admins. Needs the `catalogue_names` migration (applied to hosted) and the updated `find-online` (deployed). (D82)
 - **Finds it however you type it**: before adding, "roundlab" + "toner", or the name's words in another order, still finds the product you have or the one in the catalogue, and asks "Is it this one?". (D81)
