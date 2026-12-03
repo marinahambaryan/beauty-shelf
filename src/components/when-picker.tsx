@@ -6,6 +6,11 @@ import { todayISO } from '@/domain/library';
 import { colors, fonts, radius, space, stone, text } from '@/theme/tokens';
 import { Icon } from './icons';
 
+
+/** "1 wk" → "1 week", "3 mo" → "3 months", for VoiceOver. */
+const spoken = (label: string) =>
+  label.replace(/^(\d+) (wk|mo)$/, (_m, n: string, unit: string) => `${n} ${unit === 'wk' ? 'week' : 'month'}${n === '1' ? '' : 's'}`);
+
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /**
@@ -33,7 +38,7 @@ export function WhenPicker({ value, onChange, question }: { value: string | null
               }}
               accessibilityRole="radio"
               accessibilityState={{ checked: on }}
-              accessibilityLabel={s.days === 0 ? 'Today' : `About ${s.label.replace('wk', 'weeks').replace('mo', 'months')} ago`}
+              accessibilityLabel={s.days === 0 ? 'Today' : `About ${spoken(s.label)} ago`}
               hitSlop={{ top: 8, bottom: 8 }}
               style={styles.stop}
             >

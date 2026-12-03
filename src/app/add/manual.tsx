@@ -17,7 +17,9 @@ import { WhenPicker } from '@/components/when-picker';
 import { Bottle } from '@/components/shelf';
 import { AppText, Button, Chips, Notice, Screen, TextAction, TextField, TopBar } from '@/components/ui';
 import { SHELF_CAPACITY } from '@/data/collections';
-import { useAddManually, useRefreshLibrary } from '@/data/mutations';
+import { useAddCatalogueFromForm, useAddManually, useRefreshLibrary } from '@/data/mutations';
+import { supabaseCatalog, type CatalogProduct, type CatalogVariant } from '@/data/catalog';
+import { ShadeSheet } from '@/components/shade-sheet';
 import { findAllFits, findExisting, type Existing } from '@/data/find-existing';
 import { useLibrary, useShelf } from '@/data/queries';
 import { normalize, type BrandAndName } from '@/domain/duplicates';
@@ -41,7 +43,7 @@ import { goBack } from '@/lib/navigation';
 import { addNewToCatalogue } from '@/data/submissions';
 import { findNames, shopName, takeOnlineChoice } from '@/data/find-online';
 import { distinctiveWords, isShortName, type NameCandidate } from '@/domain/product-names';
-import { sameName } from '@/domain/duplicates';
+import { normalize as norm, sameName } from '@/domain/duplicates';
 import { packReadMessage, readPack } from '@/data/read-pack';
 import { photoFromUrl } from '@/lib/photo-picker';
 import { requireSupabase } from '@/lib/supabase';
@@ -267,12 +269,18 @@ export default function AddManuallyScreen() {
   };
 
   // Built when pressed (not during render), so the duplicate check can read its refs.
-  type Over = { name?: string; photo?: string | null; fromShop?: boolean; shops?: { url: string; shop: string }[]; shortName?: boolean };
+  type Over = { brand?: string; shade?: string | null; size?: string | null; name?: string; photo?: string | null; fromShop?: boolean; shops?: { url: string; shop: string }[]; shortName?: boolean };
   const onSubmit = (skipCheck = false, over: Over = {}) =>
     handleSubmit(async (formValues) => {
     // "toner" is saved as "Toner": only all-lower-case text gets a capital, anything else stays as typed.
     const cap = (t: string) => (t && t === t.toLowerCase() ? t.charAt(0).toUpperCase() + t.slice(1) : t);
-    const named = over.name ? { ...formValues, name: over.name } : formValues;
+    const named = {
+      ...formValues,
+      ...(over.name ? { name: over.name } : {}),
+      ...(over.brand ? { brand: over.brand } : {}),
+      ...(over.shade !== undefined ? { shade: over.shade ?? '' } : {}),
+      ...(over.size !== undefined ? { size: over.size ?? '' } : {}),
+    };
     const values = { ...named, brand: cap(named.brand.trim()), name: cap(named.name.trim()) };
     const usePhoto = over.photo !== undefined ? over.photo : photo;
     const useFromShop = over.fromShop ?? fromShop;
@@ -313,7 +321,12 @@ export default function AddManuallyScreen() {
         category: values.category,
         closes,
         names: short ? null : [],
-        where: ownershipLabel[values.status],
+        where:
+          values.status === 'finished'
+            ? `Empties, used up ${lowerStart(whenLabel(
+                extras.usedUp === 'today' ? todayISO() : extras.usedUp === 'week' ? daysAgoISO(7) : /^\d{4}-\d{2}-\d{2}$/.test(extras.finishedOn) ? extras.finishedOn : todayISO(),
+              ))}`
+            : ownershipLabel[values.status],
       };
       setWhich(ask);
       if (short) {
@@ -322,11 +335,16 @@ export default function AddManuallyScreen() {
         const known = closes.map(nameOf);
         // Only the best-known one's word: more and too little is left to find.
         const exclude = known.length ? distinctiveWords(known[0]!, ask.typed).slice(0, 1) : [];
-        void findNames(requireSupabase(), { brand: ask.brand, name: ask.typed, shade: values.shade || null, exclude }).then((names) =>
-          setWhich((w) =>
-            w && w.typed === ask.typed ? { ...w, names: names.filter((n) => !known.some((k) => sameName(n.name, k))) } : w,
-          ),
-        );
+        void findNames(requireSupabase(), { brand: ask.brand, name: ask.typed, shade: values.shade || null, exclude }).then((found) => {
+          const names = found.filter((n) => !known.some((k) => sameName(n.name, k)));
+          // Nothing here and nothing online: "Keep what you typed" would be the only choice, so it's added.
+          if (!closes.length && !names.length) {
+            setWhich(null);
+            void onSubmit(true, { shortName: true });
+            return;
+          }
+          setWhich((w) => (w && w.typed === ask.typed ? { ...w, names } : w));
+        });
       }
       return;
     }
@@ -392,10 +410,67 @@ export default function AddManuallyScreen() {
     answered.current = keyOf({ brand: getValues('brand') ?? '', name: n.name });
     void onSubmit(true, { name: n.name, photo: uri, fromShop: !mine && Boolean(uri), shops: kept });
   };
+  // A Beauty Shelf product picked in "Which one is it?" (D83): added with what the form already
+  // says (where it goes, dates, rating, note, photo, routine shelf); nothing is asked twice.
+  const addFromForm = useAddCatalogueFromForm();
+  const [shadeFor, setShadeFor] = useState<CatalogProduct | null>(null);
+  const addVariantFromForm = (variant: CatalogVariant) => {
+    const v = getValues();
+    const { patch } = extrasPatch(v.status, { ...extras, lastsMonths: extras.lastsMonths });
+    addFromForm.mutate(
+      {
+        variantId: variant.id,
+        status: v.status,
+        notes: v.notes?.trim() || null,
+        patch,
+        photoUri: photo,
+        routine:
+          v.status === 'owned' && toShelf && !shelfFull
+            ? {
+                shelf: routine ? { id: routine.id, version: routine.version } : null,
+                placements: (routine?.items ?? []).flatMap((i) => (i.libraryItemId ? [{ libraryItemId: i.libraryItemId, note: i.note }] : [])),
+                name: routine?.name ?? 'My shelf',
+              }
+            : undefined,
+      },
+      {
+        onSuccess: (r) =>
+          router.replace({
+            pathname: '/item/[id]',
+            params: { id: r.libraryItemId, [r.created ? 'added' : 'existing']: '1', ...(r.partial ? { partial: '1' } : {}) },
+          }),
+      },
+    );
+  };
+  const pickCatalogue = async (productId: string) => {
+    setChecking(true);
+    const product = await supabaseCatalog(requireSupabase())
+      .getProduct(productId)
+      .catch(() => null)
+      .finally(() => setChecking(false));
+    if (!product) return router.replace({ pathname: '/add/[productId]', params: { productId } });
+    const real = product.variants.filter((x) => !x.isDefault);
+    const plain = product.variants.find((x) => x.isDefault);
+    // No shades or sizes: nothing to ask. (One listed shade still asks: theirs may not be listed.)
+    if (!real.length && plain) return addVariantFromForm(plain);
+    // The shade or size typed on the form, if it's one of them.
+    const typed = [getValues('shade'), getValues('size')].map((t) => norm(t ?? '')).filter(Boolean);
+    const match = typed.length
+      ? real.find((x) => typed.every((t) => [x.shadeName, x.sizeLabel, x.label].some((y) => y && norm(y) === t)) || norm(x.label ?? '') === typed.join(' '))
+      : undefined;
+    if (match) return addVariantFromForm(match);
+    // A shade or size Beauty Shelf doesn't list yet: added as a new one of this product, no question.
+    if (typed.length) return addAsNewShade(product, getValues('shade') ?? null, getValues('size') ?? null);
+    setShadeFor(product);
+  };
+  // Saved like a product typed in, under the catalogue product's exact name: joining the catalogue
+  // puts it on that product with this shade or size (add_to_catalogue), or none.
+  const addAsNewShade = (product: CatalogProduct, shade: string | null, size: string | null) => {
+    answered.current = keyOf({ brand: product.brand, name: product.name });
+    void onSubmit(true, { brand: product.brand, name: product.name, shade, size });
+  };
   const pickClose = (close: Existing) =>
-    close.kind === 'library'
-      ? router.replace({ pathname: '/item/[id]', params: { id: close.entry.id } })
-      : router.replace({ pathname: '/add/[productId]', params: { productId: close.product.productId } });
+    close.kind === 'library' ? router.replace({ pathname: '/item/[id]', params: { id: close.entry.id } }) : void pickCatalogue(close.product.productId);
 
   // No guess: After opening stays empty until the person sets it from their pack's jar (23 Nov).
   const lasts = extras.lastsMonths;
@@ -798,9 +873,22 @@ export default function AddManuallyScreen() {
       <Button
         label={`Add to ${ownershipLabel[status ?? 'owned']}`}
         onPress={() => void onSubmit()}
-        loading={add.isPending || saving || checking || loadingOnline}
+        loading={add.isPending || addFromForm.isPending || saving || checking || loadingOnline}
       />
       <Text style={[styles.small, styles.center]}>It joins the catalogue straight away, so others can find it too. Your notes and rating stay private.</Text>
+      <ShadeSheet
+        product={shadeFor}
+        where={ownershipLabel[status ?? 'owned']}
+        onClose={() => setShadeFor(null)}
+        onPick={addVariantFromForm}
+        onOther={(text) => {
+          if (!shadeFor) return;
+          // A product that only comes in sizes gets the text as a size.
+          const sizes = shadeFor.variants.filter((x) => !x.isDefault).every((x) => !x.shadeName && x.sizeLabel);
+          addAsNewShade(shadeFor, sizes ? null : text, sizes ? text : null);
+        }}
+      />
+      {addFromForm.isError ? <Notice>{toAppError(addFromForm.error).message}</Notice> : null}
       <WhichOneSheet
         which={which}
         onClose={() => setWhich(null)}
@@ -816,7 +904,7 @@ export default function AddManuallyScreen() {
         existing={existing}
         onClose={() => setExisting(null)}
         onOpen={(id) => router.replace({ pathname: '/item/[id]', params: { id } })}
-        onAddCatalogue={(productId) => router.replace({ pathname: '/add/[productId]', params: { productId } })}
+        onAddCatalogue={(productId) => void pickCatalogue(productId)}
         onAddMine={() => {
           answered.current = keyOf(formQuery());
           if (submitAfter.current) void onSubmit(true);
@@ -825,6 +913,9 @@ export default function AddManuallyScreen() {
     </Screen>
   );
 }
+
+/** "Today" → "today", "About 1 month ago" → "about…"; a date ("3 Nov 2026") stays as it is. */
+const lowerStart = (t: string) => (/^(Today|Yesterday|About)\b/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
 
 type Row = 'opened' | 'lasts' | 'pack' | 'used' | 'again' | 'rating';
 

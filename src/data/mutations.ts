@@ -29,7 +29,7 @@ import {
   type NewItem,
   type ShelfPlacement,
 } from './collections';
-import { removePhotos } from './photos';
+import { removePhotos, uploadPhoto } from './photos';
 import { keys } from './queries';
 import { deleteReview, saveReview, type MyReview } from './reviews';
 import { updateDisplayName } from './profile';
@@ -51,6 +51,54 @@ export function useAddVariant() {
   return useMutation({
     mutationFn: (input: { variantId: string; status: OwnershipStatus; notes: string | null }) =>
       addVariantToLibrary(requireSupabase(), input),
+    onSuccess: () => refresh(),
+  });
+}
+
+/**
+ * A catalogue product picked in "Which one is it?" (D83), added with what the New product form
+ * already said: where it goes, the "Yours" answers (dates, rating…), their own photo and the
+ * routine shelf. Nothing is asked twice. Already in their products: nothing changes.
+ */
+export function useAddCatalogueFromForm() {
+  const userId = useUserId();
+  const refresh = useRefreshLibrary();
+  return useMutation({
+    mutationFn: async (input: {
+      variantId: string;
+      status: OwnershipStatus;
+      notes: string | null;
+      patch?: ItemPatch;
+      photoUri?: string | null;
+      routine?: { shelf: { id: string; version: number } | null; placements: ShelfPlacement[]; name: string };
+    }): Promise<{ libraryItemId: string; created: boolean; partial: boolean }> => {
+      const db = requireSupabase();
+      const r = await addVariantToLibrary(db, { variantId: input.variantId, status: input.status, notes: input.notes });
+      let partial = false;
+      if (!r.created) return { ...r, partial };
+      try {
+        if (input.patch) await applyToNewItem(db, r.libraryItemId, input.patch);
+      } catch {
+        partial = true;
+      }
+      if (input.photoUri) {
+        let path: string | null = null;
+        try {
+          path = await uploadPhoto(db, userId, input.photoUri);
+          const { data } = await db.from('library_items').select('version').eq('id', r.libraryItemId).single();
+          if (data) await updateLibraryItem(db, { id: r.libraryItemId, version: data.version, patch: { photo_path: path } });
+        } catch {
+          partial = true;
+          await removePhotos(db, [path]);
+        }
+      }
+      try {
+        if (input.routine) await saveShelfLayout(db, input.routine.shelf, [...input.routine.placements, { libraryItemId: r.libraryItemId, note: null }], input.routine.name);
+      } catch {
+        partial = true;
+      }
+      return { ...r, partial };
+    },
     onSuccess: () => refresh(),
   });
 }

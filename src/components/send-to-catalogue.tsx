@@ -32,14 +32,13 @@ export function SendToCatalogue({
   const latest = submission.data;
   // A product from a link already says it's in review in its Photo coming soon card.
   if (quietWhilePending && latest?.status === 'pending') return null;
+  // In the catalogue: the chip by the title says so, and the entry follows the catalogue's name (D83).
+  if (latest?.status === 'approved') return null;
 
   return (
     <Section label="Catalogue">
       {latest?.status === 'pending' ? (
         <AppText variant="bodySoft">Waiting for review. It stays in your products either way.</AppText>
-      ) : null}
-      {latest?.status === 'approved' ? (
-        <AppText variant="bodySoft">In the catalogue, so others can find it too. Your entry stays as it is.</AppText>
       ) : null}
       {latest?.status === 'rejected' && latest.reviewNote ? (
         <AppText variant="bodySoft">{`Not added to the catalogue before: ${latest.reviewNote}`}</AppText>
