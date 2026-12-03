@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
+import { BackendTag } from '@/components/backend-tag';
 import { AppText, Button, Notice, Row, Screen, Section, TextField, TopBar } from '@/components/ui';
 import { deleteAccount, updateDisplayName } from '@/data/profile';
 import { keys, useProfile } from '@/data/queries';
@@ -120,6 +121,7 @@ export default function SettingsScreen() {
           </View>
         ) : null}
       </Section>
+      <BackendTag />
     </Screen>
   );
 }

@@ -5,6 +5,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 
 import { AuthFrame, AuthMasthead, AuthSwitch } from '@/components/auth-frame';
+import { BackendTag } from '@/components/backend-tag';
 import { Button, Notice, PasswordField, TextAction, TextField } from '@/components/ui';
 import { signInSchema, type SignInInput } from '@/domain/validation';
 import { toAppError } from '@/lib/errors';
@@ -72,6 +73,7 @@ export default function SignInScreen() {
         />
       </View>
       <Button label="Sign in" onPress={onSubmit} loading={formState.isSubmitting} />
+      <BackendTag />
     </AuthFrame>
   );
 }
