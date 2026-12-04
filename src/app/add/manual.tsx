@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -41,7 +42,7 @@ import { personalProductSchema, type PersonalProductForm, type PersonalProductIn
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
 import { addNewToCatalogue } from '@/data/submissions';
-import { findNames, shopName, takeOnlineChoice } from '@/data/find-online';
+import { findNames, findOnline, shopName, takeOnlineChoice, type OnlinePhoto } from '@/data/find-online';
 import { distinctiveWords, isShortName, type NameCandidate } from '@/domain/product-names';
 import { normalize as norm, sameName } from '@/domain/duplicates';
 import { packReadMessage, readPack } from '@/data/read-pack';
@@ -94,6 +95,9 @@ export default function AddManuallyScreen() {
   // Shops kept on Find it online, saved under Where to buy (D81).
   const [shops, setShops] = useState<{ url: string; shop: string }[]>([]);
   const [fromOnline, setFromOnline] = useState(false);
+  // Photos found online by themselves, and the one picked from them (D86).
+  const [found, setFound] = useState<{ key: string; photos: OnlinePhoto[] } | null>(null);
+  const [pickedOnline, setPickedOnline] = useState<string | null>(null);
   const [loadingOnline, setLoadingOnline] = useState(false);
   const [saving, setSaving] = useState(false);
   // The "Yours" answers and the link live outside the form's schema: they're optional extras (D49).
@@ -181,6 +185,7 @@ export default function AddManuallyScreen() {
       setShops(choice.shops);
       if (!choice.photo) return;
       setPolaroid(Boolean(choice.polaroid));
+      setPickedOnline(choice.photo);
       setLoadingOnline(true);
       const thumb = choice.photoThumb;
       photoFromUrl(choice.photo)
@@ -196,6 +201,47 @@ export default function AddManuallyScreen() {
         .finally(() => setLoadingOnline(false));
     }, []),
   );
+  // Found online, by itself (D86): a few photos once brand and name are in, a second after typing
+  // stops. Not for a short name ("toner": any toner would show), nor once they have their own photo.
+  const foundBrand = (brand ?? '').trim();
+  const foundName = (name ?? '').trim();
+  const foundKey = `${foundBrand.toLowerCase()}|${foundName.toLowerCase()}`;
+  const ownPhoto = Boolean(photo) && !pickedOnline;
+  const searchable = foundBrand.length >= 2 && foundName.length >= 2 && !isShortName(foundName) && !ownPhoto;
+  useEffect(() => {
+    if (!searchable || found?.key === foundKey) return;
+    const timer = setTimeout(() => {
+      void findOnline(requireSupabase(), { brand: foundBrand, name: foundName }).then((r) =>
+        setFound({ key: foundKey, photos: r.ok ? r.found.photos.slice(0, 3) : [] }),
+      );
+    }, 1000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- searched again only when the key changes
+  }, [searchable, foundKey]);
+  const showFound = searchable && found?.key === foundKey && found.photos.length > 0;
+  const pickFound = (p: OnlinePhoto) => {
+    if (pickedOnline === p.full) {
+      setPhoto(null);
+      setFromShop(false);
+      setFromOnline(false);
+      setPickedOnline(null);
+      return;
+    }
+    setLoadingOnline(true);
+    photoFromUrl(p.full)
+      .catch(() => photoFromUrl(p.thumb))
+      .then((x) => {
+        setPhoto(x.uri);
+        setFromShop(true);
+        setFromOnline(true);
+        setPolaroid(false);
+        setPickedOnline(p.full);
+        setReadError(null);
+        setFilledFromPhoto(false);
+      })
+      .catch(() => setReadError('We couldn’t load that photo. Try another one.'))
+      .finally(() => setLoadingOnline(false));
+  };
   const openFindOnline = () => {
     const v = getValues();
     router.push({
@@ -227,6 +273,7 @@ export default function AddManuallyScreen() {
     setPhoto(uri);
     setFromShop(false);
     setPolaroid(false);
+    setPickedOnline(null);
     setFromOnline(false);
     setFilledFromPhoto(false);
     setReadError(null);
@@ -518,6 +565,7 @@ export default function AddManuallyScreen() {
           onChange={onPhoto}
           busy={add.isPending && Boolean(photo)}
           placeholder={<Bottle uri={null} category={category} name={name || 'Product'} scale={0.9} />}
+          onFindOnline={(brand ?? '').trim() && (name ?? '').trim() ? openFindOnline : undefined}
         />
         <View style={styles.names}>
           <Controller
@@ -590,30 +638,57 @@ export default function AddManuallyScreen() {
         </Text>
       ) : null}
 
-      {/* Optional (D81): better photos and shops for this product, from the web. */}
-      <Pressable
-        onPress={openFindOnline}
-        disabled={!(brand ?? '').trim() || !(name ?? '').trim()}
-        accessibilityRole="button"
-        accessibilityLabel="Find it online"
-        accessibilityHint={
-          (brand ?? '').trim() && (name ?? '').trim() ? 'Looks for photos of it and shops that sell it' : 'Add the brand and name first'
-        }
-        style={({ pressed }) => [styles.findRow, pressed && styles.pressed, !((brand ?? '').trim() && (name ?? '').trim()) && styles.disabled]}
-      >
-        <Icon name="search" size={22} />
-        <View style={styles.flex}>
-          <Text style={styles.shareTitle}>Find it online</Text>
+      {/* Found online, by itself (D86): once brand and name are in and there's no photo of their
+          own, a few photos found online show here. Tap one to use it; More for the rest and shops. */}
+      {showFound && found ? (
+        <View style={styles.found}>
+          <View style={styles.foundHead}>
+            <Icon name="search" size={15} color={colors.inkSoft} />
+            <Text style={styles.kicker}>FOUND ONLINE</Text>
+          </View>
+          <View style={styles.foundRow} accessibilityRole="radiogroup">
+            {found.photos.map((p) => {
+              const on = pickedOnline === p.full;
+              return (
+                <Pressable
+                  key={p.full}
+                  onPress={() => pickFound(p)}
+                  disabled={loadingOnline}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={`Photo from ${p.host}`}
+                  style={({ pressed }) => [styles.foundCell, pressed && styles.pressed]}
+                >
+                  <View style={[styles.foundTile, on && styles.foundTileOn]}>
+                    <Image source={{ uri: p.thumb }} style={styles.foundImage} contentFit="contain" transition={120} />
+                  </View>
+                  <Text style={styles.foundHost} numberOfLines={1}>
+                    {p.host.replace(/^www\./, '')}
+                  </Text>
+                </Pressable>
+              );
+            })}
+            <Pressable
+              onPress={openFindOnline}
+              accessibilityRole="button"
+              accessibilityLabel="More photos, and shops that sell it"
+              style={({ pressed }) => [styles.foundCell, pressed && styles.pressed]}
+            >
+              <View style={[styles.foundTile, styles.foundMore]}>
+                <View style={styles.foundMoreLine}>
+                  <Text style={styles.shareTitle}>More</Text>
+                  <Icon name="chevronRight" size={14} />
+                </View>
+                <Text style={styles.foundHost}>and shops</Text>
+              </View>
+            </Pressable>
+          </View>
           <Text style={styles.small}>
-            {shops.length
-              ? `Where to buy: ${shops.map((s) => s.shop).join(', ')}`
-              : (brand ?? '').trim() && (name ?? '').trim()
-                ? 'Optional: a photo and shops'
-                : 'Add the brand and name first'}
+            {pickedOnline ? 'Using this photo. Tap it again to remove it.' : 'Tap one to use it. Only on your shelf; you can still take your own.'}
           </Text>
         </View>
-        <Icon name="chevronRight" size={16} />
-      </Pressable>
+      ) : null}
+      {shops.length ? <Text style={styles.small}>{`Where to buy: ${shops.map((x) => x.shop).join(', ')}`}</Text> : null}
       {fromLink && !photo ? (
         <Text style={styles.small}>No photo yet. Add your own, or it stands on your shelf as a drawing until it’s in the catalogue.</Text>
       ) : null}
@@ -993,6 +1068,27 @@ const styles = StyleSheet.create({
   },
   addChipLabel: { ...text.strong, color: colors.ink },
   sharePhoto: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingTop: space.lg, borderTopWidth: 1, borderColor: colors.rule },
+  found: { gap: space.sm, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.wash },
+  foundHead: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
+  kicker: { ...text.kicker, color: colors.inkSoft },
+  foundRow: { flexDirection: 'row', gap: space.sm },
+  foundCell: { width: 76, gap: 4, alignItems: 'center' },
+  foundTile: {
+    width: 76,
+    height: 92,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.ground,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  foundTileOn: { borderWidth: 2.5, borderColor: colors.ink },
+  foundImage: { width: '90%', height: '90%' },
+  foundHost: { ...text.caption, color: colors.inkSoft, maxWidth: 76 },
+  foundMore: { backgroundColor: colors.wash, gap: 2 },
+  foundMoreLine: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   findRow: {
     flexDirection: 'row',
     alignItems: 'center',

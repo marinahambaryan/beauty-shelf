@@ -128,6 +128,7 @@ export function PhotoThumb({
   placeholder,
   width = 104,
   height = 136,
+  onFindOnline,
 }: {
   uri: string | null;
   onChange: (uri: string | null) => void;
@@ -135,6 +136,8 @@ export function PhotoThumb({
   placeholder?: ReactNode;
   width?: number;
   height?: number;
+  /** Offers "Find online" in the menu too (D86). */
+  onFindOnline?: () => void;
 }) {
   const [pickError, setPickError] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -158,6 +161,7 @@ export function PhotoThumb({
     Alert.alert(uri ? 'Your photo' : 'Add a photo', undefined, [
       { text: uri ? 'Choose another' : 'Choose photo', onPress: () => void choose('library') },
       { text: 'Take photo', onPress: () => void choose('camera') },
+      ...(onFindOnline ? [{ text: 'Find online', onPress: onFindOnline }] : []),
       ...(uri ? [{ text: 'Remove', style: 'destructive' as const, onPress: () => onChange(null) }] : []),
       { text: 'Cancel', style: 'cancel' as const },
     ]);

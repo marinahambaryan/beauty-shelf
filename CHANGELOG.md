@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Photos found online, right on the form**: type the brand and name on New product and a few photos of it found online appear under them; tap one to use it, or More for others and shops. The photo square's menu also has Find online. (D86)
 - **Shop photos stand cut out**: a photo from a shop link or found online is taken off its background and stands on your shelf like a catalogue bottle; Find it online shows it before you choose. Two picture cards, Cut out and Polaroid, let you pick how it stands, there and on the product page. Busy backgrounds, white-on-white, sets and very wide products stay Polaroids. New `cut-out` function and `show_polaroid` migration (both on hosted). (D85)
 - **Two of the same**: if you end up with the same product twice (after an admin merge, say), a Home card offers **Make it one** (keeps the Have one, with both notes, dates and rating; a Want becomes "on your list") or **Keep both**. (D84)
 - **Nothing asked twice**: picking a product Beauty Shelf already has adds it straight away to Empties, Have or Want with the date, note and photo from the form. Products with shades ask "Which shade?" (with "Mine isn't listed"); a shade Beauty Shelf doesn't know yet is added to the product. Your own products show the catalogue's name once they're in it. (D83)
