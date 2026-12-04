@@ -205,13 +205,13 @@ export default function AddManuallyScreen() {
   );
   // Found online, by itself (D86): a few photos once brand and name are in, a second after typing
   // stops. Shown with their own photo too (often a quick snap of the pack, D65): a cleaner one may
-  // suit the shelf better. Not for a short name ("toner": any toner would show), nor when the
-  // shop's photo came with a link.
+  // suit the shelf better. Short names ("Lips") too: the photos help tell which one it is, and
+  // Add still asks "Which one is it?" (D82). Not when the shop's photo came with a link.
   const foundBrand = (brand ?? '').trim();
   const foundName = (name ?? '').trim();
   const foundKey = `${foundBrand.toLowerCase()}|${foundName.toLowerCase()}`;
   const shopPhoto = fromShop && Boolean(photo) && !pickedOnline;
-  const searchable = foundBrand.length >= 2 && foundName.length >= 2 && !isShortName(foundName) && !shopPhoto;
+  const searchable = foundBrand.length >= 2 && foundName.length >= 2 && !shopPhoto;
   useEffect(() => {
     if (!searchable || found?.key === foundKey) return;
     const timer = setTimeout(() => {
