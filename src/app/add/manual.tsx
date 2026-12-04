@@ -98,6 +98,8 @@ export default function AddManuallyScreen() {
   // Photos found online by themselves, and the one picked from them (D86).
   const [found, setFound] = useState<{ key: string; photos: OnlinePhoto[] } | null>(null);
   const [pickedOnline, setPickedOnline] = useState<string | null>(null);
+  // Their own photo set aside while a found one is used, so tapping it again brings theirs back.
+  const [mineBefore, setMineBefore] = useState<string | null>(null);
   const [loadingOnline, setLoadingOnline] = useState(false);
   const [saving, setSaving] = useState(false);
   // The "Yours" answers and the link live outside the form's schema: they're optional extras (D49).
@@ -202,12 +204,14 @@ export default function AddManuallyScreen() {
     }, []),
   );
   // Found online, by itself (D86): a few photos once brand and name are in, a second after typing
-  // stops. Not for a short name ("toner": any toner would show), nor once they have their own photo.
+  // stops. Shown with their own photo too (often a quick snap of the pack, D65): a cleaner one may
+  // suit the shelf better. Not for a short name ("toner": any toner would show), nor when the
+  // shop's photo came with a link.
   const foundBrand = (brand ?? '').trim();
   const foundName = (name ?? '').trim();
   const foundKey = `${foundBrand.toLowerCase()}|${foundName.toLowerCase()}`;
-  const ownPhoto = Boolean(photo) && !pickedOnline;
-  const searchable = foundBrand.length >= 2 && foundName.length >= 2 && !isShortName(foundName) && !ownPhoto;
+  const shopPhoto = fromShop && Boolean(photo) && !pickedOnline;
+  const searchable = foundBrand.length >= 2 && foundName.length >= 2 && !isShortName(foundName) && !shopPhoto;
   useEffect(() => {
     if (!searchable || found?.key === foundKey) return;
     const timer = setTimeout(() => {
@@ -221,12 +225,14 @@ export default function AddManuallyScreen() {
   const showFound = searchable && found?.key === foundKey && found.photos.length > 0;
   const pickFound = (p: OnlinePhoto) => {
     if (pickedOnline === p.full) {
-      setPhoto(null);
+      setPhoto(mineBefore);
       setFromShop(false);
       setFromOnline(false);
       setPickedOnline(null);
+      setMineBefore(null);
       return;
     }
+    if (!pickedOnline) setMineBefore(photo && !fromShop ? photo : null);
     setLoadingOnline(true);
     photoFromUrl(p.full)
       .catch(() => photoFromUrl(p.thumb))
@@ -274,6 +280,7 @@ export default function AddManuallyScreen() {
     setFromShop(false);
     setPolaroid(false);
     setPickedOnline(null);
+    setMineBefore(null);
     setFromOnline(false);
     setFilledFromPhoto(false);
     setReadError(null);
@@ -684,7 +691,13 @@ export default function AddManuallyScreen() {
             </Pressable>
           </View>
           <Text style={styles.small}>
-            {pickedOnline ? 'Using this photo. Tap it again to remove it.' : 'Tap one to use it. Only on your shelf; you can still take your own.'}
+            {pickedOnline
+              ? mineBefore
+                ? 'Using this photo. Tap it again to go back to yours.'
+                : 'Using this photo. Tap it again to remove it.'
+              : photo
+                ? 'A cleaner photo for your shelf? Tap one to use it instead of yours.'
+                : 'Tap one to use it. Only on your shelf; you can still take your own.'}
           </Text>
         </View>
       ) : null}
