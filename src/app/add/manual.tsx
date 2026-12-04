@@ -42,7 +42,7 @@ import { personalProductSchema, type PersonalProductForm, type PersonalProductIn
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
 import { addNewToCatalogue } from '@/data/submissions';
-import { findNames, findOnline, shopName, takeOnlineChoice, type OnlinePhoto } from '@/data/find-online';
+import { findNames, findOnline, onlineMessage, shopName, takeOnlineChoice, type OnlineFailure, type OnlinePhoto } from '@/data/find-online';
 import { distinctiveWords, isShortName, type NameCandidate } from '@/domain/product-names';
 import { normalize as norm, sameName } from '@/domain/duplicates';
 import { packReadMessage, readPack } from '@/data/read-pack';
@@ -96,7 +96,8 @@ export default function AddManuallyScreen() {
   const [shops, setShops] = useState<{ url: string; shop: string }[]>([]);
   const [fromOnline, setFromOnline] = useState(false);
   // Photos found online by themselves, and the one picked from them (D86).
-  const [found, setFound] = useState<{ key: string; photos: OnlinePhoto[] } | null>(null);
+  const [found, setFound] = useState<{ key: string; photos: OnlinePhoto[]; failed: OnlineFailure | null } | null>(null);
+  const [foundAttempt, setFoundAttempt] = useState(0);
   const [pickedOnline, setPickedOnline] = useState<string | null>(null);
   // Their own photo set aside while a found one is used, so tapping it again brings theirs back.
   const [mineBefore, setMineBefore] = useState<string | null>(null);
@@ -216,13 +217,22 @@ export default function AddManuallyScreen() {
     if (!searchable || found?.key === foundKey) return;
     const timer = setTimeout(() => {
       void findOnline(requireSupabase(), { brand: foundBrand, name: foundName }).then((r) =>
-        setFound({ key: foundKey, photos: r.ok ? r.found.photos.slice(0, 3) : [] }),
+        setFound({ key: foundKey, photos: r.ok ? r.found.photos.slice(0, 3) : [], failed: r.ok ? null : r.reason }),
       );
     }, 1000);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- searched again only when the key changes
-  }, [searchable, foundKey]);
-  const showFound = searchable && found?.key === foundKey && found.photos.length > 0;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- searched again only when the key changes, or on Look again
+  }, [searchable, foundKey, foundAttempt]);
+  const foundNow = found?.key === foundKey ? found : null;
+  // With a photo they took themselves, the section always shows, whatever the search found (D86):
+  // a snap of the pack is when a cleaner photo helps most. Otherwise only when there are photos.
+  const tookPhoto = (Boolean(photo) && !fromShop) || Boolean(pickedOnline && mineBefore);
+  const showFound = searchable && Boolean(foundNow?.photos.length);
+  const showFoundBox = showFound || (tookPhoto && !shopPhoto && !reading);
+  const lookAgain = () => {
+    setFound(null);
+    setFoundAttempt((a) => a + 1);
+  };
   const pickFound = (p: OnlinePhoto) => {
     if (pickedOnline === p.full) {
       setPhoto(mineBefore);
@@ -647,14 +657,31 @@ export default function AddManuallyScreen() {
 
       {/* Found online, by itself (D86): once brand and name are in and there's no photo of their
           own, a few photos found online show here. Tap one to use it; More for the rest and shops. */}
-      {showFound && found ? (
+      {showFoundBox ? (
         <View style={styles.found}>
           <View style={styles.foundHead}>
             <Icon name="search" size={15} color={colors.inkSoft} />
             <Text style={styles.kicker}>FOUND ONLINE</Text>
           </View>
-          <View style={styles.foundRow} accessibilityRole="radiogroup">
-            {found.photos.map((p) => {
+          {!searchable ? (
+            <Text style={styles.small}>Add the brand and name to look for a cleaner photo online.</Text>
+          ) : !foundNow ? (
+            <View style={styles.readRow} accessibilityLiveRegion="polite">
+              <ActivityIndicator size="small" color={colors.ink} />
+              <Text style={styles.small}>Looking online…</Text>
+            </View>
+          ) : !foundNow.photos.length ? (
+            <View style={styles.foundEmpty}>
+              <Text style={[styles.small, styles.flex]}>
+                {foundNow.failed ? onlineMessage(foundNow.failed) : 'No photos found for this name. Check the brand and name, or look again.'}
+              </Text>
+              <TextAction label="Look again" onPress={lookAgain} />
+            </View>
+          ) : null}
+          {showFound && foundNow ? (
+            <>
+              <View style={styles.foundRow} accessibilityRole="radiogroup">
+                {foundNow.photos.map((p) => {
               const on = pickedOnline === p.full;
               return (
                 <Pressable
@@ -699,6 +726,8 @@ export default function AddManuallyScreen() {
                 ? 'A cleaner photo for your shelf? Tap one to use it instead of yours.'
                 : 'Tap one to use it. Only on your shelf; you can still take your own.'}
           </Text>
+            </>
+          ) : null}
         </View>
       ) : null}
       {shops.length ? <Text style={styles.small}>{`Where to buy: ${shops.map((x) => x.shop).join(', ')}`}</Text> : null}
@@ -1085,6 +1114,7 @@ const styles = StyleSheet.create({
   foundHead: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
   kicker: { ...text.kicker, color: colors.inkSoft },
   foundRow: { flexDirection: 'row', gap: space.sm },
+  foundEmpty: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   foundCell: { width: 76, gap: 4, alignItems: 'center' },
   foundTile: {
     width: 76,
