@@ -1,0 +1,106 @@
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+
+import type { Supabase } from '@/lib/supabase';
+import { PHOTO_BUCKET } from './photos';
+
+/**
+ * Cut-outs (D85): a shop's or a found photo, taken off its plain background so it stands on the
+ * glass like a catalogue bottle. It's saved in the person's private folder next to the photo it
+ * came from ("….jpg" → "….cut.png"), so it needs no column of its own: the library signs both
+ * and shows the cut-out when there is one, unless they chose the Polaroid. Your own camera
+ * photos aren't cut out. Anything doubtful (a busy background, a white product on white, a set)
+ * comes back with a reason and stays a Polaroid.
+ */
+export const cutoutPathOf = (photoPath: string): string | null =>
+  photoPath.endsWith('.jpg') ? photoPath.replace(/\.jpg$/, '.cut.png') : null;
+
+/** The longest edge sent: plenty for a shelf bottle, and quick to cut. */
+const SEND_EDGE = 900;
+const CUT_TIMEOUT_MS = 20_000;
+
+export type CutResult = { ok: true; uri: string; base64: string } | { ok: false };
+
+/**
+ * Asks the cut-out function for a transparent version of the photo at `uri` (a local file or
+ * a web address). Never throws: anything that goes wrong just means no cut-out.
+ */
+export async function makeCutout(db: Supabase, uri: string): Promise<CutResult> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<CutResult>((resolve) => {
+    timer = setTimeout(() => resolve({ ok: false }), CUT_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([cut(db, uri), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function cut(db: Supabase, uri: string): Promise<CutResult> {
+  try {
+    const first = await ImageManipulator.manipulate(uri).renderAsync();
+    const big = Math.max(first.width, first.height) > SEND_EDGE;
+    const image = big
+      ? await ImageManipulator.manipulate(uri)
+          .resize(first.width >= first.height ? { width: SEND_EDGE } : { height: SEND_EDGE })
+          .renderAsync()
+      : first;
+    const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.9, base64: true });
+    if (!saved.base64) return { ok: false };
+    const { data, error } = await db.functions.invoke<{ image?: string; reason?: string }>('cut-out', {
+      method: 'POST',
+      body: { image: saved.base64 },
+    });
+    if (error || !data?.image) return { ok: false };
+    return { ok: true, base64: data.image, uri: `data:image/png;base64,${data.image}` };
+  } catch {
+    return { ok: false };
+  }
+}
+
+const listeners = new Set<() => void>();
+/** Called whenever a cut-out is saved, so the library can show it. Returns an unsubscribe. */
+export function onCutoutSaved(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/**
+ * Makes and saves the cut-out of a photo just uploaded to `photoPath`, in the background: the
+ * product is already added and shows as a Polaroid meanwhile. Best effort.
+ */
+export function cutOutLater(db: Supabase, photoPath: string, uri: string) {
+  const path = cutoutPathOf(photoPath);
+  if (!path) return;
+  void (async () => {
+    const result = await makeCutout(db, uri);
+    if (!result.ok) return;
+    const { error } = await db.storage
+      .from(PHOTO_BUCKET)
+      .upload(path, base64ToBytes(result.base64), { contentType: 'image/png', upsert: true });
+    if (!error) listeners.forEach((l) => l());
+  })().catch(() => undefined);
+}
+
+const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const LOOKUP = new Uint8Array(128);
+for (let i = 0; i < ALPHABET.length; i++) LOOKUP[ALPHABET.charCodeAt(i)] = i;
+
+/** Base64 to bytes without atob, which not every runtime the app runs in has. */
+export function base64ToBytes(base64: string): Uint8Array {
+  const clean = base64.replace(/[^A-Za-z0-9+/]/g, '');
+  const bytes = new Uint8Array(Math.floor((clean.length * 3) / 4));
+  let o = 0;
+  for (let i = 0; i < clean.length; i += 4) {
+    const a = LOOKUP[clean.charCodeAt(i)] ?? 0;
+    const b = LOOKUP[clean.charCodeAt(i + 1)] ?? 0;
+    const c = LOOKUP[clean.charCodeAt(i + 2)] ?? 0;
+    const d = LOOKUP[clean.charCodeAt(i + 3)] ?? 0;
+    bytes[o++] = (a << 2) | (b >> 4);
+    if (i + 2 < clean.length) bytes[o++] = ((b & 15) << 4) | (c >> 2);
+    if (i + 3 < clean.length) bytes[o++] = ((c & 3) << 6) | d;
+  }
+  return bytes.subarray(0, o);
+}

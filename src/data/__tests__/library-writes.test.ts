@@ -9,6 +9,8 @@ import { MAX_PHOTO_BYTES, newPhotoPath } from '../photos';
  * A small stand-in for the Supabase client: records every call and answers from a script.
  * Enough to check the order of writes and the clean-up paths without a server.
  */
+const removedCuts: string[] = [];
+
 function fakeDb(script: {
   update?: { data: unknown; error: unknown };
   exists?: boolean;
@@ -47,7 +49,10 @@ function fakeDb(script: {
           return { error: script.uploadError ?? null };
         },
         remove: async (paths: string[]) => {
-          calls.push(`remove ${paths.length}`);
+          // A photo's cut-out (D85) is always removed with it; counted apart.
+          const cuts = paths.filter((p) => p.endsWith('.cut.png'));
+          calls.push(`remove ${paths.length - cuts.length}`);
+          removedCuts.push(...cuts);
           return { error: null };
         },
       }),
@@ -86,6 +91,9 @@ const entry = (over: Partial<LibraryEntry> = {}): LibraryEntry => ({
   packExpiresOn: null,
   ownPhoto: false,
   keepOwnPhoto: false,
+  ownCutout: false,
+  hasCutout: false,
+  showPolaroid: false,
   archivedAt: null,
   archiveReason: null,
   archiveNote: null,
@@ -177,6 +185,7 @@ describe('setPhoto', () => {
     const { db, calls } = fakeDb({});
     await setPhoto(db, 'user-1', entry({ source: 'personal', personalProductId: 'pp1', imagePath: 'user-1/a.jpg' }), null);
     expect(calls).toEqual(['update personal_products {"image_path":null}', 'remove 1']);
+    expect(removedCuts.at(-1)).toBe('user-1/a.cut.png');
   });
 
   it('keeps the old photo if the save is stale', async () => {

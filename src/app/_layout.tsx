@@ -7,6 +7,8 @@ import { useEffect, useRef, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppText, Screen } from '@/components/ui';
+import { onCutoutSaved } from '@/data/cutout';
+import { keys } from '@/data/queries';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { reportFailure, retryRead } from '@/lib/connectivity';
 import { env } from '@/lib/env';
@@ -45,6 +47,8 @@ export default function RootLayout() {
         },
       }),
   );
+  // A cut-out finished in the background (D85): show it.
+  useEffect(() => onCutoutSaved(() => void queryClient.invalidateQueries({ queryKey: keys.library })), [queryClient]);
   // If the font fails to load, carry on with the system face rather than a blank app.
   const [fontsLoaded, fontError] = useFonts(fontAssets);
   const fontsReady = fontsLoaded || Boolean(fontError);

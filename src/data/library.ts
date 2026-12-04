@@ -2,6 +2,7 @@ import type { Supabase } from '@/lib/supabase';
 import type { PersonalProductInput } from '@/domain/validation';
 import { variantText } from '@/domain/variant';
 import { catalogImageUrl } from './images';
+import { cutOutLater, cutoutPathOf } from './cutout';
 import { removePhotos, signPhotos, uploadPhoto } from './photos';
 import { isArchiveReason } from '@/domain/library';
 import type {
@@ -33,6 +34,12 @@ export type LibraryEntry = {
   imageUrl: string | null;
   /** The photo shown is the person's own: it stands as a Polaroid (D63). */
   ownPhoto: boolean;
+  /** The photo shown is the person's own, cut out of a shop's photo: it stands as a bottle (D85). */
+  ownCutout: boolean;
+  /** The own photo shown has a cut-out, whichever of the two they chose to show (D85). */
+  hasCutout: boolean;
+  /** Show the own photo as a Polaroid even when it has a cut-out (D85). */
+  showPolaroid: boolean;
   /** Added yourself and now in the catalogue: keep your Polaroid instead of the catalogue photo. */
   keepOwnPhoto: boolean;
   /** The person's own photo of this entry, in the private product-photos bucket. */
@@ -74,7 +81,7 @@ export type LibraryEntry = {
 
 const LIBRARY_SELECT = `
   id, catalog_variant_id, personal_product_id, photo_path, ownership_status, usage_status, rating, notes, repurchase_intent,
-  finished_at, opened_on, lasts_months, pack_expires_on, keep_own_photo, position, created_at, updated_at, version,
+  finished_at, opened_on, lasts_months, pack_expires_on, keep_own_photo, show_polaroid, position, created_at, updated_at, version,
   archived_at, archive_reason, archive_note, lent_to, remind_on, on_list, times_used_up,
   product_variants(label, image_url, product_id, products(name, category, image_url, image_credit, source_url, brands(name))),
   personal_products(brand_name, name, category, variant_label, image_path, source_url, linked_variant_id,
@@ -102,7 +109,10 @@ export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
       lastsMonths: row.lasts_months,
       packExpiresOn: row.pack_expires_on,
       keepOwnPhoto: row.keep_own_photo,
+      showPolaroid: row.show_polaroid,
       ownPhoto: false,
+      ownCutout: false,
+      hasCutout: false,
       archivedAt: row.archived_at,
       archiveReason: isArchiveReason(row.archive_reason) ? row.archive_reason : null,
       archiveNote: row.archive_note,
@@ -171,14 +181,23 @@ export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
  * Which own photo is shown is `shownOwnPhotoPath` (D63).
  */
 async function withPhotos(db: Supabase, entries: LibraryEntry[]): Promise<LibraryEntry[]> {
-  const paths = [...new Set(entries.map(shownOwnPhotoPath).filter((p): p is string => Boolean(p)))];
+  const shown = entries.map(shownOwnPhotoPath).filter((p): p is string => Boolean(p));
+  // Each photo's cut-out is signed too (D85): one that doesn't exist simply gets no URL.
+  const paths = [...new Set(shown.flatMap((p) => [p, cutoutPathOf(p)].filter((x): x is string => Boolean(x))))];
   if (!paths.length) return entries;
   const urls = await signPhotos(db, paths).catch(() => new Map<string, string>());
-  return entries.map((e) => {
-    const path = shownOwnPhotoPath(e);
-    const url = path ? urls.get(path) : undefined;
-    return url ? { ...e, imageUrl: url, ownPhoto: true } : e;
-  });
+  return entries.map((e) => photoToShow(e, urls));
+}
+
+/** Which of an entry's own photo and its cut-out to show, given the signed URLs (D63, D85). */
+export function photoToShow(e: LibraryEntry, urls: Map<string, string>): LibraryEntry {
+  const path = shownOwnPhotoPath(e);
+  if (!path) return e;
+  const url = urls.get(path);
+  const cut = cutoutPathOf(path);
+  const cutUrl = cut ? urls.get(cut) : undefined;
+  if (cutUrl && (!e.showPolaroid || !url)) return { ...e, imageUrl: cutUrl, ownPhoto: false, ownCutout: true, hasCutout: true };
+  return url ? { ...e, imageUrl: url, ownPhoto: true, hasCutout: Boolean(cutUrl) } : e;
 }
 
 /** The person's own photo wins over the one given when added manually. */
@@ -295,12 +314,16 @@ export async function addManually(
   input: PersonalProductInput & { photoUri: string | null; sourceUrl?: string | null; imageFromShop?: boolean },
 ): Promise<string> {
   const imagePath = input.photoUri ? await uploadPhoto(db, userId, input.photoUri) : null;
+  let id: string;
   try {
-    return await createPersonalProduct(db, { ...input, imagePath });
+    id = await createPersonalProduct(db, { ...input, imagePath });
   } catch (error) {
     await removePhotos(db, [imagePath]);
     throw error;
   }
+  // A shop's or a found photo is taken off its background, in the background (D85).
+  if (input.imageFromShop && imagePath && input.photoUri) cutOutLater(db, imagePath, input.photoUri);
+  return id;
 }
 
 /**
@@ -318,7 +341,13 @@ export async function applyToNewItem(db: Supabase, id: string, patch: ItemPatch)
  * Sets (uri) or removes (null) the person's own photo of an entry. The new file is uploaded
  * before the row changes, and the old one is removed only once nothing points at it.
  */
-export async function setPhoto(db: Supabase, userId: string, entry: LibraryEntry, uri: string | null) {
+export async function setPhoto(
+  db: Supabase,
+  userId: string,
+  entry: LibraryEntry,
+  uri: string | null,
+  options: { fromShop?: boolean } = {},
+) {
   const next = uri ? await uploadPhoto(db, userId, uri) : null;
   try {
     if (entry.personalProductId) {
@@ -333,6 +362,7 @@ export async function setPhoto(db: Supabase, userId: string, entry: LibraryEntry
     throw error;
   }
   await removePhotos(db, [entry.personalProductId ? entry.imagePath : entry.photoPath]);
+  if (options.fromShop && next && uri) cutOutLater(db, next, uri);
 }
 
 /** Saves your own order for one Profile tab, first to last (D27). Not an edit: versions stay. */

@@ -427,6 +427,7 @@ export default function AddManuallyScreen() {
         notes: v.notes?.trim() || null,
         patch,
         photoUri: photo,
+        photoFromShop: fromShop,
         routine:
           v.status === 'owned' && toShelf && !shelfFull
             ? {

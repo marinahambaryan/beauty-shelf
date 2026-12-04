@@ -7,6 +7,7 @@ import { Icon } from '@/components/icons';
 import { Bottle, GlassShelf, Polaroid } from '@/components/shelf';
 import { AppText, Button, Notice, Screen, TopBar } from '@/components/ui';
 import { findOnline, handOnlineChoice, onlineMessage, shopName, type OnlineFound, type OnlinePhoto } from '@/data/find-online';
+import { makeCutout } from '@/data/cutout';
 import { useSetPhoto } from '@/data/mutations';
 import { useLibrary } from '@/data/queries';
 import { CATEGORIES, type ProductCategory } from '@/domain/library';
@@ -29,6 +30,17 @@ type Params = {
 };
 
 type Step = 'pick' | 'preview' | 'shops';
+
+/** Cut-outs already made on this screen, by photo address, so going back and forth doesn't redo them. */
+const cutouts = new Map<string, Promise<string | null>>();
+const cutoutOf = (url: string) => {
+  let made = cutouts.get(url);
+  if (!made) {
+    made = makeCutout(requireSupabase(), url).then((r) => (r.ok ? r.uri : null));
+    cutouts.set(url, made);
+  }
+  return made;
+};
 
 /**
  * Find it online (D81): photos of this product from the web, and shops that sell it. A photo
@@ -54,6 +66,8 @@ export default function FindOnlineScreen() {
   const [kept, setKept] = useState<Set<string>>(new Set());
   const [loadingPhoto, setLoadingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  // The chosen photo off its background (D85): undefined while it's being made, null if it stays a Polaroid.
+  const [cut, setCut] = useState<{ url: string; uri: string | null } | null>(null);
 
   useEffect(() => {
     if (!brand || !name) return;
@@ -71,6 +85,18 @@ export default function FindOnlineScreen() {
     };
   }, [brand, name, shade, attempt, params.mine]);
 
+  const previewUrl = step === 'preview' && picked && picked !== 'mine' ? picked.full : null;
+  useEffect(() => {
+    if (!previewUrl) return;
+    let live = true;
+    void cutoutOf(previewUrl).then((uri) => {
+      if (live) setCut({ url: previewUrl, uri });
+    });
+    return () => {
+      live = false;
+    };
+  }, [previewUrl]);
+
   const summary = [brand, name, shade, params.size].filter(Boolean).join(' · ');
   const chosen = picked && picked !== 'mine' ? picked : null;
   const shopsToOffer = forItem ? [] : (found?.shops ?? []).slice(0, 4);
@@ -82,7 +108,7 @@ export default function FindOnlineScreen() {
       setPhotoError(null);
       try {
         const local = await photoFromUrl(chosen.full).catch(() => photoFromUrl(chosen.thumb));
-        await setPhoto.mutateAsync({ entry, uri: local.uri });
+        await setPhoto.mutateAsync({ entry, uri: local.uri, fromShop: true });
         goBack('/');
       } catch (e) {
         setPhotoError(toAppError(e).message);
@@ -109,6 +135,7 @@ export default function FindOnlineScreen() {
   if (step === 'preview' && chosen) {
     // Neighbours from your own shelf, dimmed, so the photo is seen where it will stand.
     const neighbours = (library.data ?? []).filter((e) => e.ownershipStatus === 'owned' && e.imageUrl && e.id !== params.itemId).slice(0, 3);
+    const cutUri = cut?.url === chosen.full ? cut.uri : undefined;
     return (
       <Screen bottomInset>
         <TopBar onBack={back} title="On your shelf" titleAlign="left" />
@@ -119,7 +146,11 @@ export default function FindOnlineScreen() {
                 <Bottle uri={e.imageUrl} own={e.ownPhoto} category={e.category} name={e.name} photoHeight={104} />
               </View>
             ))}
-            <Polaroid uri={chosen.full} name={name} height={132} />
+            {cutUri ? (
+              <Bottle uri={cutUri} category={category} name={name} photoHeight={132} />
+            ) : (
+              <Polaroid uri={chosen.full} name={name} height={132} />
+            )}
             {neighbours.slice(1, 3).map((e) => (
               <View key={e.id} style={styles.dim}>
                 <Bottle uri={e.imageUrl} own={e.ownPhoto} category={e.category} name={e.name} photoHeight={104} />
@@ -127,6 +158,13 @@ export default function FindOnlineScreen() {
             ))}
           </GlassShelf>
         </View>
+        <Text style={styles.small} accessibilityLiveRegion="polite">
+          {cutUri === undefined
+            ? 'Taking it off its background…'
+            : cutUri
+              ? 'Taken off its background. If it looks off, show it as a Polaroid from its page.'
+              : 'This one stays a Polaroid.'}
+        </Text>
         <View style={styles.privacy}>
           <Icon name="lock" size={18} />
           <Text style={styles.privacyText}>

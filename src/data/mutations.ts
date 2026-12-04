@@ -30,6 +30,7 @@ import {
   type NewItem,
   type ShelfPlacement,
 } from './collections';
+import { cutOutLater } from './cutout';
 import { removePhotos, uploadPhoto } from './photos';
 import { keys } from './queries';
 import { deleteReview, saveReview, type MyReview } from './reviews';
@@ -71,6 +72,8 @@ export function useAddCatalogueFromForm() {
       notes: string | null;
       patch?: ItemPatch;
       photoUri?: string | null;
+      /** The photo is a shop's or one found online: cut it out too (D85). */
+      photoFromShop?: boolean;
       routine?: { shelf: { id: string; version: number } | null; placements: ShelfPlacement[]; name: string };
     }): Promise<{ libraryItemId: string; created: boolean; partial: boolean }> => {
       const db = requireSupabase();
@@ -88,6 +91,7 @@ export function useAddCatalogueFromForm() {
           path = await uploadPhoto(db, userId, input.photoUri);
           const { data } = await db.from('library_items').select('version').eq('id', r.libraryItemId).single();
           if (data) await updateLibraryItem(db, { id: r.libraryItemId, version: data.version, patch: { photo_path: path } });
+          if (input.photoFromShop) cutOutLater(db, path, input.photoUri);
         } catch {
           partial = true;
           await removePhotos(db, [path]);
@@ -163,8 +167,8 @@ export function useSetPhoto() {
   const userId = useUserId();
   const refresh = useRefreshLibrary();
   return useMutation({
-    mutationFn: ({ entry, uri }: { entry: LibraryEntry; uri: string | null }) =>
-      setPhoto(requireSupabase(), userId, entry, uri),
+    mutationFn: ({ entry, uri, fromShop }: { entry: LibraryEntry; uri: string | null; fromShop?: boolean }) =>
+      setPhoto(requireSupabase(), userId, entry, uri, { fromShop }),
     onSettled: () => refresh(),
   });
 }

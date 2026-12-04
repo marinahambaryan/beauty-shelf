@@ -360,7 +360,7 @@ function Editor({
           </View>
           <Stickers entry={entry} onPress={() => setPlacesOpen(true)} />
           {/* Your own photo needs no credit; a catalogue photo does (D43), now as an ⓘ on the photo. */}
-          <CreditBadge credit={entry.ownPhoto ? null : entry.imageCredit} sourceUrl={entry.catalogSourceUrl} />
+          <CreditBadge credit={entry.ownPhoto || entry.ownCutout ? null : entry.imageCredit} sourceUrl={entry.catalogSourceUrl} />
           {entry.productId ? (
             <ShopStack productId={entry.productId} productName={entry.name} top={insets.top + 60} />
           ) : entry.sourceUrl ? (
@@ -404,7 +404,7 @@ function Editor({
             </View>
           ) : null}
           {/* Only a Polaroid or a drawing so far: look for a cleaner photo online, for your shelf only (D81). */}
-          {(entry.ownPhoto || !entry.imageUrl) && !entry.archivedAt ? (
+          {(entry.ownPhoto || entry.ownCutout || !entry.imageUrl) && !entry.archivedAt ? (
             <TextAction
               label="Find a better photo"
               onPress={() =>
@@ -415,13 +415,24 @@ function Editor({
               }
             />
           ) : null}
+          {/* A shop's photo, cut out (D85): stand it as a bottle, or as a Polaroid if the cut-out looks off. */}
+          {entry.hasCutout && (entry.ownPhoto || entry.ownCutout) ? (
+            <View style={styles.photoChoice}>
+              <Text style={styles.meta}>{entry.ownCutout ? 'Cut out from its photo' : 'Shown as a Polaroid'}</Text>
+              <TextAction
+                label={entry.ownCutout ? 'Show as a Polaroid' : 'Show cut out'}
+                onPress={() => update.mutate({ id: entry.id, version: entry.version, patch: { show_polaroid: entry.ownCutout } })}
+                disabled={update.isPending}
+              />
+            </View>
+          ) : null}
           {/* Added yourself and now in the catalogue: its photo, or your Polaroid if you'd rather (D63).
               Only when the catalogue has a photo of its own to choose instead. */}
-          {entry.source === 'personal' && entry.productId && entry.imagePath && (entry.keepOwnPhoto || !entry.ownPhoto) ? (
+          {entry.source === 'personal' && entry.productId && entry.imagePath && (entry.keepOwnPhoto || !(entry.ownPhoto || entry.ownCutout)) ? (
             <View style={styles.photoChoice}>
-              <Text style={styles.meta}>{entry.keepOwnPhoto ? 'Your Polaroid' : 'Catalogue photo'}</Text>
+              <Text style={styles.meta}>{entry.keepOwnPhoto ? (entry.hasCutout ? 'Your photo' : 'Your Polaroid') : 'Catalogue photo'}</Text>
               <TextAction
-                label={entry.keepOwnPhoto ? 'Use the catalogue photo' : 'Use my Polaroid'}
+                label={entry.keepOwnPhoto ? 'Use the catalogue photo' : entry.hasCutout ? 'Use my photo' : 'Use my Polaroid'}
                 onPress={() => update.mutate({ id: entry.id, version: entry.version, patch: { keep_own_photo: !entry.keepOwnPhoto } })}
                 disabled={update.isPending}
               />

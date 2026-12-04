@@ -44,7 +44,8 @@ export async function uploadPhoto(db: Supabase, userId: string, uri: string): Pr
  * account deletion removes the whole folder, so a failed clean-up never blocks the user.
  */
 export async function removePhotos(db: Supabase, paths: (string | null | undefined)[]) {
-  const list = paths.filter((p): p is string => Boolean(p));
+  // A photo's cut-out (D85, data/cutout.ts) goes with it; removing one that isn't there is fine.
+  const list = paths.filter((p): p is string => Boolean(p)).flatMap((p) => (p.endsWith('.jpg') ? [p, p.replace(/\.jpg$/, '.cut.png')] : [p]));
   if (!list.length) return;
   await db.storage.from(PHOTO_BUCKET).remove(list).catch(() => undefined);
 }
