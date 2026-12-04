@@ -146,6 +146,8 @@ export default function AddManuallyScreen() {
   // The shop's photo, loaded once when the form opens from a link (D66). Replace or remove it like any photo.
   const shopImage = fromLink ? (parseList(params.images)[0] ?? null) : null;
   const [fromShop, setFromShop] = useState(false);
+  // Chosen on Find it online's "How should it stand?" (D85): the found photo as a Polaroid, not cut out.
+  const [polaroid, setPolaroid] = useState(false);
   // Off until they say yes: their own photo becomes the catalogue photo only with consent (D70).
   const [sharePhoto, setSharePhoto] = useState(false);
   const canSharePhoto = Boolean(photo && !fromShop);
@@ -178,6 +180,7 @@ export default function AddManuallyScreen() {
       if (!choice) return;
       setShops(choice.shops);
       if (!choice.photo) return;
+      setPolaroid(Boolean(choice.polaroid));
       setLoadingOnline(true);
       const thumb = choice.photoThumb;
       photoFromUrl(choice.photo)
@@ -223,6 +226,7 @@ export default function AddManuallyScreen() {
   const onPhoto = (uri: string | null) => {
     setPhoto(uri);
     setFromShop(false);
+    setPolaroid(false);
     setFromOnline(false);
     setFilledFromPhoto(false);
     setReadError(null);
@@ -355,7 +359,7 @@ export default function AddManuallyScreen() {
         // A shop's or a found photo stays private: it can never become the catalogue photo (D66, D81).
         imageFromShop: useFromShop && Boolean(usePhoto),
         sourceUrl: typedLink.success ? typedLink.data : null,
-        patch,
+        patch: polaroid && useFromShop && usePhoto === photo ? { ...patch, show_polaroid: true } : patch,
         routine:
           values.status === 'owned' && toShelf && !shelfFull
             ? {
@@ -425,7 +429,7 @@ export default function AddManuallyScreen() {
         variantId: variant.id,
         status: v.status,
         notes: v.notes?.trim() || null,
-        patch,
+        patch: polaroid && fromShop && photo ? { ...patch, show_polaroid: true } : patch,
         photoUri: photo,
         photoFromShop: fromShop,
         routine:

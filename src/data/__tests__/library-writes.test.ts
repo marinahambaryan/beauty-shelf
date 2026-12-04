@@ -94,6 +94,8 @@ const entry = (over: Partial<LibraryEntry> = {}): LibraryEntry => ({
   ownCutout: false,
   hasCutout: false,
   showPolaroid: false,
+  ownPhotoUrl: null,
+  cutoutUrl: null,
   archivedAt: null,
   archiveReason: null,
   archiveNote: null,

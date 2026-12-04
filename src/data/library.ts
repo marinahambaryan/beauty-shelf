@@ -40,6 +40,9 @@ export type LibraryEntry = {
   hasCutout: boolean;
   /** Show the own photo as a Polaroid even when it has a cut-out (D85). */
   showPolaroid: boolean;
+  /** Signed URLs of the own photo and its cut-out, when there's a cut-out to choose between (D85). */
+  ownPhotoUrl: string | null;
+  cutoutUrl: string | null;
   /** Added yourself and now in the catalogue: keep your Polaroid instead of the catalogue photo. */
   keepOwnPhoto: boolean;
   /** The person's own photo of this entry, in the private product-photos bucket. */
@@ -113,6 +116,8 @@ export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
       ownPhoto: false,
       ownCutout: false,
       hasCutout: false,
+      ownPhotoUrl: null,
+      cutoutUrl: null,
       archivedAt: row.archived_at,
       archiveReason: isArchiveReason(row.archive_reason) ? row.archive_reason : null,
       archiveNote: row.archive_note,
@@ -196,8 +201,9 @@ export function photoToShow(e: LibraryEntry, urls: Map<string, string>): Library
   const url = urls.get(path);
   const cut = cutoutPathOf(path);
   const cutUrl = cut ? urls.get(cut) : undefined;
-  if (cutUrl && (!e.showPolaroid || !url)) return { ...e, imageUrl: cutUrl, ownPhoto: false, ownCutout: true, hasCutout: true };
-  return url ? { ...e, imageUrl: url, ownPhoto: true, hasCutout: Boolean(cutUrl) } : e;
+  const both = { ownPhotoUrl: url ?? null, cutoutUrl: cutUrl ?? null };
+  if (cutUrl && (!e.showPolaroid || !url)) return { ...e, ...both, imageUrl: cutUrl, ownPhoto: false, ownCutout: true, hasCutout: Boolean(url) };
+  return url ? { ...e, ...both, imageUrl: url, ownPhoto: true, hasCutout: Boolean(cutUrl) } : e;
 }
 
 /** The person's own photo wins over the one given when added manually. */

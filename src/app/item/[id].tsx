@@ -16,6 +16,7 @@ import { PlacesSheet, Stickers } from '@/components/places';
 import { onYourList } from '@/domain/places';
 import { CatalogueStatus, SendToCatalogue } from '@/components/send-to-catalogue';
 import { Bottle, Polaroid } from '@/components/shelf';
+import { StandChoice } from '@/components/stand-choice';
 import { WhenPicker } from '@/components/when-picker';
 import {
   AppText,
@@ -416,12 +417,17 @@ function Editor({
             />
           ) : null}
           {/* A shop's photo, cut out (D85): stand it as a bottle, or as a Polaroid if the cut-out looks off. */}
-          {entry.hasCutout && (entry.ownPhoto || entry.ownCutout) ? (
-            <View style={styles.photoChoice}>
-              <Text style={styles.meta}>{entry.ownCutout ? 'Cut out from its photo' : 'Shown as a Polaroid'}</Text>
-              <TextAction
-                label={entry.ownCutout ? 'Show as a Polaroid' : 'Show cut out'}
-                onPress={() => update.mutate({ id: entry.id, version: entry.version, patch: { show_polaroid: entry.ownCutout } })}
+          {entry.hasCutout && entry.cutoutUrl && entry.ownPhotoUrl && (entry.ownPhoto || entry.ownCutout) ? (
+            <View style={styles.standChoice}>
+              <Text style={styles.kicker}>ON YOUR SHELF</Text>
+              <StandChoice
+                small
+                cutUri={entry.cutoutUrl}
+                photoUri={entry.ownPhotoUrl}
+                name={entry.name}
+                category={entry.category}
+                value={entry.ownCutout ? 'cut' : 'polaroid'}
+                onChange={(look) => update.mutate({ id: entry.id, version: entry.version, patch: { show_polaroid: look === 'polaroid' } })}
                 disabled={update.isPending}
               />
             </View>
@@ -739,6 +745,8 @@ const styles = StyleSheet.create({
   // Photo header: edge to edge, warm grey, round white back and more buttons.
   hero: { marginHorizontal: -space.xl, backgroundColor: colors.wash, overflow: 'hidden' },
   whenGap: { gap: space.md },
+  standChoice: { gap: space.sm, marginTop: space.md },
+  kicker: { ...text.kicker, color: colors.inkSoft },
   photoChoice: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xs },
   inCatalogue: {
     alignSelf: 'flex-start',

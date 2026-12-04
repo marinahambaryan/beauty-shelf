@@ -5,10 +5,12 @@ import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from 're
 
 import { Icon } from '@/components/icons';
 import { Bottle, GlassShelf, Polaroid } from '@/components/shelf';
+import { StandChoice, type StandLook } from '@/components/stand-choice';
 import { AppText, Button, Notice, Screen, TopBar } from '@/components/ui';
 import { findOnline, handOnlineChoice, onlineMessage, shopName, type OnlineFound, type OnlinePhoto } from '@/data/find-online';
 import { makeCutout } from '@/data/cutout';
 import { useSetPhoto } from '@/data/mutations';
+import { applyToNewItem } from '@/data/library';
 import { useLibrary } from '@/data/queries';
 import { CATEGORIES, type ProductCategory } from '@/domain/library';
 import { toAppError } from '@/lib/errors';
@@ -68,6 +70,8 @@ export default function FindOnlineScreen() {
   const [photoError, setPhotoError] = useState<string | null>(null);
   // The chosen photo off its background (D85): undefined while it's being made, null if it stays a Polaroid.
   const [cut, setCut] = useState<{ url: string; uri: string | null } | null>(null);
+  // How it stands, once there's a cut-out to choose (D85): cut out unless they pick the Polaroid.
+  const [look, setLook] = useState<StandLook>('cut');
 
   useEffect(() => {
     if (!brand || !name) return;
@@ -100,6 +104,9 @@ export default function FindOnlineScreen() {
   const summary = [brand, name, shade, params.size].filter(Boolean).join(' · ');
   const chosen = picked && picked !== 'mine' ? picked : null;
   const shopsToOffer = forItem ? [] : (found?.shops ?? []).slice(0, 4);
+  // The cut-out of the photo chosen now: a data address, null if it stays a Polaroid, undefined while it's made.
+  const cutUriNow = chosen && cut?.url === chosen.full ? cut.uri : undefined;
+
 
   const finish = async () => {
     if (forItem) {
@@ -109,6 +116,8 @@ export default function FindOnlineScreen() {
       try {
         const local = await photoFromUrl(chosen.full).catch(() => photoFromUrl(chosen.thumb));
         await setPhoto.mutateAsync({ entry, uri: local.uri, fromShop: true });
+        const polaroid = look === 'polaroid' && Boolean(cutUriNow);
+        if (polaroid !== entry.showPolaroid) await applyToNewItem(requireSupabase(), entry.id, { show_polaroid: polaroid }).catch(() => undefined);
         goBack('/');
       } catch (e) {
         setPhotoError(toAppError(e).message);
@@ -121,6 +130,7 @@ export default function FindOnlineScreen() {
       photo: chosen ? chosen.full : null,
       photoThumb: chosen ? chosen.thumb : null,
       shops: shopsToOffer.filter((s) => kept.has(s.url)).map((s) => ({ url: s.url, shop: shopName(s.host) })),
+      polaroid: Boolean(chosen && cutUriNow && look === 'polaroid'),
     });
     goBack('/add/manual');
   };
@@ -135,7 +145,8 @@ export default function FindOnlineScreen() {
   if (step === 'preview' && chosen) {
     // Neighbours from your own shelf, dimmed, so the photo is seen where it will stand.
     const neighbours = (library.data ?? []).filter((e) => e.ownershipStatus === 'owned' && e.imageUrl && e.id !== params.itemId).slice(0, 3);
-    const cutUri = cut?.url === chosen.full ? cut.uri : undefined;
+    const cutUri = cutUriNow;
+    const standsCut = Boolean(cutUri) && look === 'cut';
     return (
       <Screen bottomInset>
         <TopBar onBack={back} title="On your shelf" titleAlign="left" />
@@ -146,7 +157,7 @@ export default function FindOnlineScreen() {
                 <Bottle uri={e.imageUrl} own={e.ownPhoto} category={e.category} name={e.name} photoHeight={104} />
               </View>
             ))}
-            {cutUri ? (
+            {standsCut && cutUri ? (
               <Bottle uri={cutUri} category={category} name={name} photoHeight={132} />
             ) : (
               <Polaroid uri={chosen.full} name={name} height={132} />
@@ -158,13 +169,16 @@ export default function FindOnlineScreen() {
             ))}
           </GlassShelf>
         </View>
-        <Text style={styles.small} accessibilityLiveRegion="polite">
-          {cutUri === undefined
-            ? 'Taking it off its background…'
-            : cutUri
-              ? 'Taken off its background. If it looks off, show it as a Polaroid from its page.'
-              : 'This one stays a Polaroid.'}
-        </Text>
+        {cutUri ? (
+          <View style={styles.gap}>
+            <Text style={styles.question}>How should it stand?</Text>
+            <StandChoice cutUri={cutUri} photoUri={chosen.full} name={name} category={category} value={look} onChange={setLook} />
+          </View>
+        ) : (
+          <Text style={styles.small} accessibilityLiveRegion="polite">
+            {cutUri === undefined ? 'Taking it off its background…' : 'This one stays a Polaroid.'}
+          </Text>
+        )}
         <View style={styles.privacy}>
           <Icon name="lock" size={18} />
           <Text style={styles.privacyText}>
@@ -364,4 +378,5 @@ const styles = StyleSheet.create({
   shopBadgeText: { ...text.caption, color: colors.ink, fontWeight: '700' },
   shopName: { ...text.strong, color: colors.ink },
   small: { ...text.caption, color: colors.inkSoft },
+  question: { ...text.strong, color: colors.ink },
 });

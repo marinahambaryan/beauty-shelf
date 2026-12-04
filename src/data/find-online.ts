@@ -104,6 +104,8 @@ export type OnlineChoice = {
   /** Its small copy from the search, used if the full photo can't be loaded. */
   photoThumb: string | null;
   shops: { url: string; shop: string }[];
+  /** They chose to show it as a Polaroid over its cut-out (D85). */
+  polaroid?: boolean;
 };
 
 let pending: OnlineChoice | null = null;
