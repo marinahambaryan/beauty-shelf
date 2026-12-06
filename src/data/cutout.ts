@@ -109,6 +109,17 @@ export function onCutoutSaved(listener: () => void) {
   };
 }
 
+/** Saves a cut-out already made (on the form, D90) next to its photo. Best effort: false if it didn't save. */
+export async function saveCutout(db: Supabase, photoPath: string, base64: string): Promise<boolean> {
+  const path = cutoutPathOf(photoPath);
+  if (!path) return false;
+  const { error } = await db.storage
+    .from(PHOTO_BUCKET)
+    .upload(path, base64ToBytes(base64), { contentType: 'image/png', upsert: true })
+    .catch(() => ({ error: true }));
+  return !error;
+}
+
 /**
  * Makes and saves the cut-out of a photo just uploaded to `photoPath`, in the background: the
  * product is already added and shows as a Polaroid meanwhile. Best effort.

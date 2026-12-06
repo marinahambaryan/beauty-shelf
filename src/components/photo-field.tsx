@@ -129,6 +129,7 @@ export function PhotoThumb({
   width = 104,
   height = 136,
   onFindOnline,
+  display,
 }: {
   uri: string | null;
   onChange: (uri: string | null) => void;
@@ -138,6 +139,8 @@ export function PhotoThumb({
   height?: number;
   /** Offers "Find online" in the menu too (D86). */
   onFindOnline?: () => void;
+  /** Drawn in place of the photo, e.g. how a found photo will stand on the shelf (D90). */
+  display?: ReactNode;
 }) {
   const [pickError, setPickError] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -176,7 +179,7 @@ export function PhotoThumb({
         accessibilityLabel={uri ? 'Photo. Change or remove it' : 'Add a photo'}
         style={[thumb.tile, { width, height }]}
       >
-        {uri ? <Image source={{ uri }} style={thumb.image} contentFit="contain" transition={150} /> : placeholder}
+        {uri && display ? display : uri ? <Image source={{ uri }} style={thumb.image} contentFit="contain" transition={150} /> : placeholder}
         {working ? (
           <View style={thumb.busy}>
             <ActivityIndicator color={colors.ink} />

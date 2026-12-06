@@ -30,7 +30,7 @@ import {
   type NewItem,
   type ShelfPlacement,
 } from './collections';
-import { cutOutLater } from './cutout';
+import { cutOutLater, saveCutout } from './cutout';
 import { removePhotos, uploadPhoto } from './photos';
 import { keys } from './queries';
 import { deleteReview, saveReview, type MyReview } from './reviews';
@@ -74,6 +74,8 @@ export function useAddCatalogueFromForm() {
       photoUri?: string | null;
       /** The photo is a shop's or one found online: cut it out too (D85). */
       photoFromShop?: boolean;
+      /** Its cut-out, already made on the form (D90). */
+      photoCutout?: string | null;
       routine?: { shelf: { id: string; version: number } | null; placements: ShelfPlacement[]; name: string };
     }): Promise<{ libraryItemId: string; created: boolean; partial: boolean }> => {
       const db = requireSupabase();
@@ -91,7 +93,8 @@ export function useAddCatalogueFromForm() {
           path = await uploadPhoto(db, userId, input.photoUri);
           const { data } = await db.from('library_items').select('version').eq('id', r.libraryItemId).single();
           if (data) await updateLibraryItem(db, { id: r.libraryItemId, version: data.version, patch: { photo_path: path } });
-          if (input.photoFromShop) cutOutLater(db, path, input.photoUri);
+          if (input.photoFromShop && input.photoCutout) await saveCutout(db, path, input.photoCutout);
+          else if (input.photoFromShop) cutOutLater(db, path, input.photoUri);
         } catch {
           partial = true;
           await removePhotos(db, [path]);
@@ -131,6 +134,7 @@ export function useAddManually() {
         photoUri: string | null;
         sourceUrl?: string | null;
         imageFromShop?: boolean;
+        cutoutBase64?: string | null;
         patch?: ItemPatch;
         routine?: { shelf: { id: string; version: number } | null; placements: ShelfPlacement[]; name: string };
       },

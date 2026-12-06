@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **See a found photo on the glass before adding**: pick a photo under FOUND ONLINE and the photo square shows it cut out and standing on the shelf's glass, with Cut out / Polaroid cards to choose how it stands; or why it stays a Polaroid. (D90)
 - **Cleaner cut-outs, made on your phone**: shop and found photos are cut out by your phone itself (iPhone on iOS 17+, Android), so busy and white backgrounds work too and products stand the same size as the catalogue's. Needs a new development build. (D89)
 - **Private until published**: a product you add is yours (and anyone's who adds it too) until an admin publishes it; nobody else finds it in search. Its page says **Only you** or **Public**, and Home tells you when it's public. Needs the `private_until_published` migration. (D88)
 - **Found photos reach the catalogue**: a photo found online or on a shop's page now becomes the catalogue photo when you add a product that has none, so everyone who finds it sees it, not just you. Admins can see these photos and fill in products added before. New `catalogue-photo` function and `found_photos_in_catalogue` migration (both on hosted). (D87)

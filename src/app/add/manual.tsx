@@ -15,7 +15,9 @@ import { RatingInput } from '@/components/rating';
 import { StatusChoice } from '@/components/status-choice';
 import { WhichOneSheet, type WhichOne } from '@/components/which-one-sheet';
 import { WhenPicker } from '@/components/when-picker';
-import { Bottle } from '@/components/shelf';
+import { Bottle, Glass, Polaroid } from '@/components/shelf';
+import { StandChoice } from '@/components/stand-choice';
+import { cutReasonMessage, makeCutout, type CutReason } from '@/data/cutout';
 import { AppText, Button, Chips, Notice, Screen, TextAction, TextField, TopBar } from '@/components/ui';
 import { SHELF_CAPACITY } from '@/data/collections';
 import { useAddCatalogueFromForm, useAddManually, useRefreshLibrary } from '@/data/mutations';
@@ -101,6 +103,9 @@ export default function AddManuallyScreen() {
   const [pickedOnline, setPickedOnline] = useState<string | null>(null);
   // Their own photo set aside while a found one is used, so tapping it again brings theirs back.
   const [mineBefore, setMineBefore] = useState<string | null>(null);
+  // A found photo's cut-out, made as soon as it's picked so the photo square shows it standing on
+  // the glass (D90); saved as is when the product is added. `pending` while it's being made.
+  const [formCut, setFormCut] = useState<{ photo: string; pending: boolean; uri: string | null; base64: string | null; reason: CutReason | null } | null>(null);
   const [loadingOnline, setLoadingOnline] = useState(false);
   const [saving, setSaving] = useState(false);
   // The "Yours" answers and the link live outside the form's schema: they're optional extras (D49).
@@ -226,6 +231,7 @@ export default function AddManuallyScreen() {
   const foundNow = found?.key === foundKey ? found : null;
   // With a photo they took themselves, the section always shows, whatever the search found (D86):
   // a snap of the pack is when a cleaner photo helps most. Otherwise only when there are photos.
+  const cutNow = formCut && formCut.photo === photo ? formCut : null;
   const tookPhoto = (Boolean(photo) && !fromShop) || Boolean(pickedOnline && mineBefore);
   const showFound = searchable && Boolean(foundNow?.photos.length);
   const showFoundBox = showFound || (tookPhoto && !shopPhoto && !reading);
@@ -240,6 +246,7 @@ export default function AddManuallyScreen() {
       setFromOnline(false);
       setPickedOnline(null);
       setMineBefore(null);
+      setFormCut(null);
       return;
     }
     if (!pickedOnline) setMineBefore(photo && !fromShop ? photo : null);
@@ -254,6 +261,16 @@ export default function AddManuallyScreen() {
         setPickedOnline(p.full);
         setReadError(null);
         setFilledFromPhoto(false);
+        setFormCut({ photo: x.uri, pending: true, uri: null, base64: null, reason: null });
+        void makeCutout(requireSupabase(), x.uri).then((r) =>
+          setFormCut((c) =>
+            c?.photo !== x.uri
+              ? c
+              : r.ok
+                ? { photo: x.uri, pending: false, uri: r.uri, base64: r.base64, reason: null }
+                : { photo: x.uri, pending: false, uri: null, base64: null, reason: r.reason },
+          ),
+        );
       })
       .catch(() => setReadError('We couldn’t load that photo. Try another one.'))
       .finally(() => setLoadingOnline(false));
@@ -291,6 +308,7 @@ export default function AddManuallyScreen() {
     setPolaroid(false);
     setPickedOnline(null);
     setMineBefore(null);
+    setFormCut(null);
     setFromOnline(false);
     setFilledFromPhoto(false);
     setReadError(null);
@@ -424,6 +442,7 @@ export default function AddManuallyScreen() {
         imageFromShop: useFromShop && Boolean(usePhoto),
         sourceUrl: typedLink.success ? typedLink.data : null,
         patch: polaroid && useFromShop && usePhoto === photo ? { ...patch, show_polaroid: true } : patch,
+        cutoutBase64: useFromShop && usePhoto && cutNow?.photo === usePhoto ? cutNow.base64 : null,
         routine:
           values.status === 'owned' && toShelf && !shelfFull
             ? {
@@ -496,6 +515,7 @@ export default function AddManuallyScreen() {
         patch: polaroid && fromShop && photo ? { ...patch, show_polaroid: true } : patch,
         photoUri: photo,
         photoFromShop: fromShop,
+        photoCutout: fromShop && cutNow ? cutNow.base64 : null,
         routine:
           v.status === 'owned' && toShelf && !shelfFull
             ? {
@@ -583,6 +603,22 @@ export default function AddManuallyScreen() {
           busy={add.isPending && Boolean(photo)}
           placeholder={<Bottle uri={null} category={category} name={name || 'Product'} scale={0.9} />}
           onFindOnline={(brand ?? '').trim() && (name ?? '').trim() ? openFindOnline : undefined}
+          display={
+            photo && cutNow ? (
+              // How the found photo will stand (D90): cut out on the glass, or as a Polaroid.
+              <View style={styles.standing} accessible={false}>
+                <View style={[styles.standingItem, cutNow.pending && styles.standingWait]}>
+                  {cutNow.uri && !polaroid ? (
+                    <Bottle uri={cutNow.uri} category={category} name={name || 'Product'} photoHeight={96} />
+                  ) : (
+                    <Polaroid uri={photo} name={name || 'Product'} height={92} />
+                  )}
+                </View>
+                <Glass />
+                {cutNow.pending ? <Text style={styles.standingNote}>Cutting out…</Text> : null}
+              </View>
+            ) : undefined
+          }
         />
         <View style={styles.names}>
           <Controller
@@ -717,8 +753,26 @@ export default function AddManuallyScreen() {
               </View>
             </Pressable>
           </View>
-          <Text style={styles.small}>
-            {pickedOnline
+          {pickedOnline && cutNow?.uri ? (
+            <View style={styles.standChoice}>
+              <Text style={styles.shareTitle}>How should it stand?</Text>
+              <StandChoice
+                small
+                cutUri={cutNow.uri}
+                photoUri={photo ?? ''}
+                name={name || 'Product'}
+                category={category}
+                value={polaroid ? 'polaroid' : 'cut'}
+                onChange={(look) => setPolaroid(look === 'polaroid')}
+              />
+            </View>
+          ) : null}
+          <Text style={styles.small} accessibilityLiveRegion="polite">
+            {pickedOnline && cutNow?.pending
+              ? 'Taking it off its background…'
+              : pickedOnline && cutNow?.reason
+                ? `${cutReasonMessage(cutNow.reason)} Tap it again to remove it.`
+                : pickedOnline
               ? mineBefore
                 ? 'Using this photo. Tap it again to go back to yours.'
                 : 'Using this photo. Tap it again to remove it.'
@@ -1114,6 +1168,11 @@ const styles = StyleSheet.create({
   foundHead: { flexDirection: 'row', alignItems: 'center', gap: space.xs + 2 },
   kicker: { ...text.kicker, color: colors.inkSoft },
   foundRow: { flexDirection: 'row', gap: space.sm },
+  standing: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end', paddingHorizontal: space.sm, paddingBottom: space.md },
+  standingItem: { alignItems: 'center' },
+  standingWait: { opacity: 0.55 },
+  standingNote: { ...text.caption, color: colors.inkSoft, position: 'absolute', top: space.sm, left: 0, right: 0, textAlign: 'center' },
+  standChoice: { gap: space.sm },
   foundEmpty: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   foundCell: { width: 76, gap: 4, alignItems: 'center' },
   foundTile: {

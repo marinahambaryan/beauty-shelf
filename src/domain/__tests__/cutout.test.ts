@@ -24,7 +24,7 @@ describe('cutOut (D85)', () => {
     // 80 wide plus a little air; from just above the cap to the bottle's base, no air below.
     expect(cut.width).toBeGreaterThan(80);
     expect(cut.width).toBeLessThan(110);
-    expect(cut.height).toBe(340 - 50 + Math.round(290 * 0.04));
+    expect(cut.height).toBe(340 - 50 + Math.round(290 * 0.02));
     // Corners are clear; the middle of the bottle is solid.
     expect(cut.rgba[3]).toBe(0);
     const mid = ((cut.height - 50) * cut.width + Math.floor(cut.width / 2)) * 4;

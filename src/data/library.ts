@@ -2,7 +2,7 @@ import type { Supabase } from '@/lib/supabase';
 import type { PersonalProductInput } from '@/domain/validation';
 import { variantText } from '@/domain/variant';
 import { catalogImageUrl } from './images';
-import { cutOutLater, cutoutPathOf } from './cutout';
+import { cutOutLater, cutoutPathOf, saveCutout } from './cutout';
 import { removePhotos, signPhotos, uploadPhoto } from './photos';
 import { isArchiveReason } from '@/domain/library';
 import type {
@@ -321,7 +321,13 @@ export async function deleteLibraryItem(db: Supabase, id: string) {
 export async function addManually(
   db: Supabase,
   userId: string,
-  input: PersonalProductInput & { photoUri: string | null; sourceUrl?: string | null; imageFromShop?: boolean },
+  input: PersonalProductInput & {
+    photoUri: string | null;
+    sourceUrl?: string | null;
+    imageFromShop?: boolean;
+    /** Its cut-out, already made on the form (D90): saved as is instead of made again. */
+    cutoutBase64?: string | null;
+  },
 ): Promise<string> {
   const imagePath = input.photoUri ? await uploadPhoto(db, userId, input.photoUri) : null;
   let id: string;
@@ -332,7 +338,8 @@ export async function addManually(
     throw error;
   }
   // A shop's or a found photo is taken off its background, in the background (D85).
-  if (input.imageFromShop && imagePath && input.photoUri) cutOutLater(db, imagePath, input.photoUri);
+  if (input.imageFromShop && imagePath && input.cutoutBase64) await saveCutout(db, imagePath, input.cutoutBase64);
+  else if (input.imageFromShop && imagePath && input.photoUri) cutOutLater(db, imagePath, input.photoUri);
   return id;
 }
 
