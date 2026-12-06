@@ -8,7 +8,7 @@ import { Bottle, GlassShelf, Polaroid } from '@/components/shelf';
 import { StandChoice, type StandLook } from '@/components/stand-choice';
 import { AppText, Button, Notice, Screen, TopBar } from '@/components/ui';
 import { findOnline, handOnlineChoice, onlineMessage, shopName, type OnlineFound, type OnlinePhoto } from '@/data/find-online';
-import { makeCutout } from '@/data/cutout';
+import { cutReasonMessage, makeCutout, type CutReason } from '@/data/cutout';
 import { useSetPhoto } from '@/data/mutations';
 import { applyToNewItem } from '@/data/library';
 import { useLibrary } from '@/data/queries';
@@ -34,11 +34,11 @@ type Params = {
 type Step = 'pick' | 'preview' | 'shops';
 
 /** Cut-outs already made on this screen, by photo address, so going back and forth doesn't redo them. */
-const cutouts = new Map<string, Promise<string | null>>();
+const cutouts = new Map<string, Promise<{ uri: string | null; reason: CutReason | null }>>();
 const cutoutOf = (url: string) => {
   let made = cutouts.get(url);
   if (!made) {
-    made = makeCutout(requireSupabase(), url).then((r) => (r.ok ? r.uri : null));
+    made = makeCutout(requireSupabase(), url).then((r) => (r.ok ? { uri: r.uri, reason: null } : { uri: null, reason: r.reason }));
     cutouts.set(url, made);
   }
   return made;
@@ -69,7 +69,7 @@ export default function FindOnlineScreen() {
   const [loadingPhoto, setLoadingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   // The chosen photo off its background (D85): undefined while it's being made, null if it stays a Polaroid.
-  const [cut, setCut] = useState<{ url: string; uri: string | null } | null>(null);
+  const [cut, setCut] = useState<{ url: string; uri: string | null; reason: CutReason | null } | null>(null);
   // How it stands, once there's a cut-out to choose (D85): cut out unless they pick the Polaroid.
   const [look, setLook] = useState<StandLook>('cut');
 
@@ -93,8 +93,8 @@ export default function FindOnlineScreen() {
   useEffect(() => {
     if (!previewUrl) return;
     let live = true;
-    void cutoutOf(previewUrl).then((uri) => {
-      if (live) setCut({ url: previewUrl, uri });
+    void cutoutOf(previewUrl).then((r) => {
+      if (live) setCut({ url: previewUrl, ...r });
     });
     return () => {
       live = false;
@@ -176,7 +176,7 @@ export default function FindOnlineScreen() {
           </View>
         ) : (
           <Text style={styles.small} accessibilityLiveRegion="polite">
-            {cutUri === undefined ? 'Taking it off its background…' : 'This one stays a Polaroid.'}
+            {cutUri === undefined ? 'Taking it off its background…' : cutReasonMessage(cut?.reason ?? 'failed')}
           </Text>
         )}
         <View style={styles.privacy}>

@@ -51,7 +51,11 @@ Deno.serve(async (req) => {
 
   try {
     const cut = cutOut(photo.bitmap, photo.width, photo.height);
-    if (!cut.ok) return json({ reason: cut.reason }, 200);
+    if (!cut.ok) {
+      console.log(`cut-out: stays a Polaroid (${cut.reason}), ${photo.width}x${photo.height}`);
+      return json({ reason: cut.reason }, 200);
+    }
+    console.log(`cut-out: cut ${photo.width}x${photo.height} -> ${cut.width}x${cut.height}`);
     const out = new Image(cut.width, cut.height);
     out.bitmap.set(cut.rgba);
     const png = await out.encode(1);

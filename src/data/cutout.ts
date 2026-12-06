@@ -18,7 +18,32 @@ export const cutoutPathOf = (photoPath: string): string | null =>
 const SEND_EDGE = 900;
 const CUT_TIMEOUT_MS = 20_000;
 
-export type CutResult = { ok: true; uri: string; base64: string } | { ok: false };
+/** Why a photo stays a Polaroid: the function's reasons (supabase/functions/_shared/cutout.ts), or 'failed'. */
+export type CutReason = 'small' | 'busy' | 'too_little' | 'too_much' | 'pieces' | 'several' | 'wide' | 'failed';
+export type CutResult = { ok: true; uri: string; base64: string } | { ok: false; reason: CutReason };
+
+const REASONS: readonly CutReason[] = ['small', 'busy', 'too_little', 'too_much', 'pieces', 'several', 'wide'];
+
+/** One line for "On your shelf" when the photo can't be cut out. */
+export function cutReasonMessage(reason: CutReason): string {
+  switch (reason) {
+    case 'small':
+      return 'This photo is too small to cut out, so it stays a Polaroid.';
+    case 'busy':
+      return 'Its background isn’t plain, so it stays a Polaroid.';
+    case 'too_little':
+      return 'The product blends into its background, so it stays a Polaroid.';
+    case 'several':
+      return 'There’s more than one thing in it, so it stays a Polaroid.';
+    case 'wide':
+      return 'It’s too wide to stand on the shelf, so it stays a Polaroid.';
+    case 'too_much':
+    case 'pieces':
+      return 'We couldn’t find the product’s outline, so it stays a Polaroid.';
+    default:
+      return 'We couldn’t cut this one out right now, so it stays a Polaroid.';
+  }
+}
 
 /**
  * Asks the cut-out function for a transparent version of the photo at `uri` (a local file or
@@ -27,7 +52,7 @@ export type CutResult = { ok: true; uri: string; base64: string } | { ok: false 
 export async function makeCutout(db: Supabase, uri: string): Promise<CutResult> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<CutResult>((resolve) => {
-    timer = setTimeout(() => resolve({ ok: false }), CUT_TIMEOUT_MS);
+    timer = setTimeout(() => resolve({ ok: false, reason: 'failed' }), CUT_TIMEOUT_MS);
   });
   try {
     return await Promise.race([cut(db, uri), timeout]);
@@ -46,15 +71,18 @@ async function cut(db: Supabase, uri: string): Promise<CutResult> {
           .renderAsync()
       : first;
     const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.9, base64: true });
-    if (!saved.base64) return { ok: false };
+    if (!saved.base64) return { ok: false, reason: 'failed' };
     const { data, error } = await db.functions.invoke<{ image?: string; reason?: string }>('cut-out', {
       method: 'POST',
       body: { image: saved.base64 },
     });
-    if (error || !data?.image) return { ok: false };
+    if (error || !data?.image) {
+      const reason = REASONS.find((r) => r === data?.reason) ?? 'failed';
+      return { ok: false, reason };
+    }
     return { ok: true, base64: data.image, uri: `data:image/png;base64,${data.image}` };
   } catch {
-    return { ok: false };
+    return { ok: false, reason: 'failed' };
   }
 }
 
