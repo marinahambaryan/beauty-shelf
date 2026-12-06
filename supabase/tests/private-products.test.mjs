@@ -1,0 +1,95 @@
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { admin, as, createUser } from './helpers.mjs';
+
+// D88: a product someone adds is theirs (and anyone's who adds it too) until an admin publishes it.
+let boss;
+let ana;
+let ben;
+let cleo;
+
+before(async () => {
+  [boss, ana, ben, cleo] = await Promise.all(['pp-boss', 'pp-ana', 'pp-ben', 'pp-cleo'].map(createUser));
+  await admin.query('insert into public.admins (user_id) values ($1)', [boss]);
+});
+after(() => admin.end());
+
+async function add(uid, name, photo = null) {
+  return as(uid, async (q) => {
+    const item = (await q(`select create_personal_product('Private Brand', $1, 'skincare', 'owned', null, null, $2) as id`, [name, photo]))[0].id;
+    const pp = (await q('select personal_product_id as id from library_items where id = $1', [item]))[0].id;
+    const product = (await q('select add_to_catalogue($1) as id', [pp]))[0].id;
+    return { item, product };
+  });
+}
+const sees = (uid, product) => as(uid, (q) => q('select count(*)::int as n from products where id = $1', [product])).then((r) => r[0].n === 1);
+const finds = (uid, query) => as(uid, (q) => q('select product_name from search_catalog($1)', [query])).then((r) => r.map((x) => x.product_name));
+
+test('a new product is private: the person who added it sees it, others do not find it', async () => {
+  const { product } = await add(ana, 'Quiet Serum');
+  assert.equal(await sees(ana, product), true);
+  assert.deepEqual(await finds(ana, 'quiet serum'), ['Quiet Serum']);
+  assert.equal(await sees(ben, product), false);
+  assert.deepEqual(await finds(ben, 'quiet serum'), []);
+  const row = await admin.query('select is_public, published_at from products where id = $1', [product]);
+  assert.deepEqual(row.rows[0], { is_public: false, published_at: null });
+});
+
+test('a second person adding the same product joins it and can see it', async () => {
+  const first = await add(ana, 'Shared Toner');
+  const second = await add(ben, 'Shared Toner');
+  assert.equal(second.product, first.product);
+  assert.equal(await sees(ben, first.product), true);
+  assert.equal(await sees(cleo, first.product), false);
+});
+
+test('publishing makes it findable and tells the people who have it', async () => {
+  const { item, product } = await add(ana, 'Bright Cream');
+  const queue = await as(boss, (q) => q('select product_id, owners from admin_private_products()'));
+  assert(queue.some((r) => r.product_id === product && r.owners === 1));
+  const before = await as(boss, (q) => q('select admin_count_to_publish() as n')).then((r) => r[0].n);
+  await as(boss, (q) => q('select admin_publish_product($1)', [product]));
+  assert.equal(await as(boss, (q) => q('select admin_count_to_publish() as n')).then((r) => r[0].n), before - 1);
+  assert.deepEqual(await finds(cleo, 'bright cream'), ['Bright Cream']);
+  const ev = await admin.query(`select count(*)::int as n from product_events where library_item_id = $1 and event_type = 'catalogued'`, [item]);
+  assert.equal(ev.rows[0].n, 1);
+});
+
+test('kept private: out of the queue, with hints when more people add it or it changes', async () => {
+  const { product } = await add(ana, 'Odd Balm');
+  await as(boss, (q) => q('select admin_keep_private($1, $2)', [product, 'too vague']));
+  let kept = await as(boss, (q) => q('select * from admin_private_products(true) where product_id = $1', [product]));
+  assert.equal(kept[0].kept_private_note, 'too vague');
+  assert.equal(kept[0].more_owners, 0);
+  assert.equal(kept[0].name_changed, false);
+  const queue = await as(boss, (q) => q('select product_id from admin_private_products() where product_id = $1', [product]));
+  assert.equal(queue.length, 0);
+
+  await add(ben, 'Odd Balm');
+  await admin.query(`update products set name = 'Odd Balm Rich', image_url = 'x.webp' where id = $1`, [product]);
+  kept = await as(boss, (q) => q('select * from admin_private_products(true) where product_id = $1', [product]));
+  assert.equal(kept[0].more_owners, 1);
+  assert.equal(kept[0].name_changed, true);
+  assert.equal(kept[0].photo_added, true);
+});
+
+test('a public product can be made private again', async () => {
+  const { product } = await add(ana, 'Second Thoughts Mist');
+  await as(boss, (q) => q('select admin_publish_product($1)', [product]));
+  assert.equal(await sees(cleo, product), true);
+  await as(boss, (q) => q('select admin_keep_private($1)', [product]));
+  assert.equal(await sees(cleo, product), false);
+  assert.equal(await sees(ana, product), true);
+});
+
+test('only admins decide', async () => {
+  const { product } = await add(ana, 'Not Yours Gel');
+  await assert.rejects(as(ana, (q) => q('select admin_publish_product($1)', [product])), /not_admin/);
+  await assert.rejects(as(ana, (q) => q('select admin_keep_private($1)', [product])), /not_admin/);
+  await assert.rejects(as(ana, (q) => q('select * from admin_private_products()')), /not_admin/);
+});
+
+test('products made before stay public', async () => {
+  const r = await admin.query('select count(*)::int as n from products where not is_public and created_at < now() - interval \'1 hour\'');
+  assert.equal(r.rows[0].n, 0);
+});

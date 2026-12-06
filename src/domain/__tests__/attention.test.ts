@@ -133,7 +133,7 @@ describe('now in the catalogue (D38)', () => {
     const ev = (at: Date) => [{ id: 'e1', libraryItemId: 'p', type: 'catalogued' as const, from: null, to: 'owned' as const, at: at.toISOString() }];
     const mine = entry({ id: 'p', name: 'Dew Drops Toner' });
     const [card] = attentionCards([mine], ev(new Date(2026, 10, 14)), new Set(), now);
-    expect(card).toMatchObject({ kind: 'catalogued', title: 'Dew Drops Toner is in the catalogue', action: { label: 'See it', open: true } });
+    expect(card).toMatchObject({ kind: 'catalogued', title: 'Dew Drops Toner is now public', action: { label: 'See it', open: true } });
     expect(attentionCards([mine], ev(new Date(2026, 9, 20)), new Set(), now)).toEqual([]);
   });
 });

@@ -126,7 +126,7 @@ export default function ItemScreen() {
       notice={
         notice ??
         (justAdded
-          ? `Added to ${ownershipLabel[entry.ownershipStatus]}${entry.source === 'personal' && entry.productId ? ' and the catalogue' : ''}`
+          ? `Added to ${ownershipLabel[entry.ownershipStatus]}${entry.source === 'personal' && entry.productId && entry.productIsPublic ? ' and the catalogue' : ''}`
           : null) ??
         (params.existing === '1' ? `Already in ${ownershipLabel[entry.ownershipStatus]}.` : null)
       }
@@ -398,11 +398,23 @@ function Editor({
           </View>
           {/* Added yourself: where it stands with the catalogue (D56); added straight in since D81. */}
           {entry.personalProductId && !entry.productId ? <CatalogueStatus personalProductId={entry.personalProductId} /> : null}
+          {/* Added yourself: only the people who have it see it until an admin publishes it (D88). */}
           {entry.personalProductId && entry.productId ? (
-            <View style={styles.inCatalogue} accessible accessibilityLabel="In the catalogue">
-              <Icon name="check" size={13} strokeWidth={2.4} />
-              <Text style={styles.inCatalogueLabel}>In the catalogue</Text>
-            </View>
+            entry.productIsPublic === false ? (
+              <View
+                style={styles.inCatalogue}
+                accessible
+                accessibilityLabel="Only you. Only people who have this product can see it, until it's published."
+              >
+                <Icon name="lock" size={13} strokeWidth={2.4} />
+                <Text style={styles.inCatalogueLabel}>Only you</Text>
+              </View>
+            ) : (
+              <View style={styles.inCatalogue} accessible accessibilityLabel="Public. Anyone can find it.">
+                <Icon name="globe" size={13} strokeWidth={2.4} />
+                <Text style={styles.inCatalogueLabel}>Public</Text>
+              </View>
+            )
           ) : null}
           {/* Only a Polaroid or a drawing so far: look for a cleaner photo online, for your shelf only (D81). */}
           {(entry.ownPhoto || entry.ownCutout || !entry.imageUrl) && !entry.archivedAt ? (

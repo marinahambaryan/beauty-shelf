@@ -62,7 +62,7 @@ export const BUY_AGAIN_DAYS = 30;
 /** "Just bought" means moved from Want to Have in the last week. */
 export const JUST_BOUGHT_DAYS = 7;
 export const MAX_CARDS = 3;
-/** "Now in the catalogue" shows for two weeks after approval. */
+/** "Now public" shows for two weeks after an admin publishes it. */
 export const CATALOGUED_DAYS = 14;
 
 const DAY = 86_400_000;
@@ -128,7 +128,7 @@ export function attentionCards(
       .map((e) => e.libraryItemId),
   );
 
-  // A product you added yourself is now in the catalogue (D38): say so once.
+  // A product you added is now public: anyone can find it (D38, D88). Say so once.
   const names = new Map(entries.map((e) => [e.id, e]));
   const about = (e: AttentionEntry) => ({ name: shortName(e.name), imageUrl: e.imageUrl ?? null, category: e.category ?? 'other' });
   for (const ev of recentEvents) {
@@ -141,11 +141,11 @@ export function attentionCards(
       itemId: e.id,
       itemVersion: e.version,
       short: 'new',
-      kicker: 'NOW IN THE CATALOGUE',
-      headline: 'Now in the catalogue',
+      kicker: 'NOW PUBLIC',
+      headline: 'Now public',
       ...about(e),
-      title: `${e.name} is in the catalogue`,
-      body: 'Thanks for suggesting it. It has its photo and everyone’s ratings now.',
+      title: `${e.name} is now public`,
+      body: 'Anyone can find it in search now, and see everyone’s ratings. Thanks for adding it.',
       action: { label: 'See it', patch: {}, open: true },
       // It's news, not a reminder: OK just closes it.
       laterLabel: 'OK',

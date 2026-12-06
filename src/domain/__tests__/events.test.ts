@@ -104,7 +104,7 @@ describe('archiveLine', () => {
 
 describe('catalogued line (D38)', () => {
   it('reads naturally', () => {
-    expect(describeEvent({ type: 'catalogued', from: null, to: 'owned' }, 'Dew Drops Toner')).toBe('Dew Drops Toner joined the catalogue');
+    expect(describeEvent({ type: 'catalogued', from: null, to: 'owned' }, 'Dew Drops Toner')).toBe('Dew Drops Toner is now public');
   });
 });
 
@@ -115,7 +115,7 @@ describe('eventVerb', () => {
     expect(eventVerb({ ...base, type: 'status_changed', from: 'wishlist', to: 'owned' })).toBe('Now in Have');
     expect(eventVerb({ ...base, type: 'archived', reason: 'lent', lentTo: 'Ana' })).toBe('Lent to Ana');
     expect(eventVerb({ ...base, type: 'archived', reason: 'expired' })).toBe('Archived · expired');
-    expect(eventVerb({ ...base, type: 'catalogued' })).toBe('In the catalogue');
+    expect(eventVerb({ ...base, type: 'catalogued' })).toBe('Now public');
   });
 });
 

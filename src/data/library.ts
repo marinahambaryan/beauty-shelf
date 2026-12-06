@@ -75,6 +75,8 @@ export type LibraryEntry = {
   /** Credit for the catalogue photo and where its details came from (D43). */
   imageCredit: string | null;
   catalogSourceUrl: string | null;
+  /** Whether everyone can find its catalogue product, or only the people who have it (D88). Null when not in the catalogue. */
+  productIsPublic: boolean | null;
   /** Where it sits in your own order for its tab on Profile; null until you arrange it. */
   position: number | null;
   createdAt: string;
@@ -86,9 +88,9 @@ const LIBRARY_SELECT = `
   id, catalog_variant_id, personal_product_id, photo_path, ownership_status, usage_status, rating, notes, repurchase_intent,
   finished_at, opened_on, lasts_months, pack_expires_on, keep_own_photo, show_polaroid, position, created_at, updated_at, version,
   archived_at, archive_reason, archive_note, lent_to, remind_on, on_list, times_used_up,
-  product_variants(label, image_url, product_id, products(name, category, image_url, image_credit, source_url, brands(name))),
+  product_variants(label, image_url, product_id, products(name, category, image_url, image_credit, source_url, is_public, brands(name))),
   personal_products(brand_name, name, category, variant_label, image_path, source_url, linked_variant_id,
-    linked:product_variants(label, image_url, product_id, products(name, image_url, image_credit, source_url, brands(name))))
+    linked:product_variants(label, image_url, product_id, products(name, image_url, image_credit, source_url, is_public, brands(name))))
 ` as const;
 
 export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
@@ -149,6 +151,7 @@ export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
         sourceUrl: null,
         imageCredit: v.image_url ? null : v.products.image_credit,
         catalogSourceUrl: v.products.source_url,
+        productIsPublic: v.products.is_public,
       };
     }
     const p = row.personal_products;
@@ -174,6 +177,7 @@ export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
       sourceUrl: p?.source_url ?? null,
       imageCredit: linked && !linked.image_url ? (linked.products?.image_credit ?? null) : null,
       catalogSourceUrl: linked?.products?.source_url ?? null,
+      productIsPublic: linked?.products?.is_public ?? null,
     };
   });
   return withPhotos(db, entries);
