@@ -143,7 +143,7 @@ export function cutOut(rgba: ArrayLike<number>, width: number, height: number): 
 
   // 5. Trim to the product, with a little air at the sides and top and none below, so it
   //    stands on the glass. Edge pixels fade by how close they are to the background.
-  const pad = Math.round(Math.max(bw, bh) * 0.04);
+  const pad = Math.round(Math.max(bw, bh) * 0.02); // same as the admin console and the phone (D89)
   const x0 = Math.max(0, left - pad);
   const x1 = Math.min(w - 1, right + pad);
   const y0 = Math.max(0, top - pad);

@@ -1,6 +1,7 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
 import type { Supabase } from '@/lib/supabase';
+import { cutOutOnDevice } from '../../modules/subject-cutout';
 import { PHOTO_BUCKET } from './photos';
 
 /**
@@ -10,6 +11,11 @@ import { PHOTO_BUCKET } from './photos';
  * and shows the cut-out when there is one, unless they chose the Polaroid. Your own camera
  * photos aren't cut out. Anything doubtful (a busy background, a white product on white, a set)
  * comes back with a reason and stays a Polaroid.
+ *
+ * Since D89 the phone cuts it out itself first (Apple Vision on iOS 17+, ML Kit on Android): free,
+ * no upload, and it handles busy and white backgrounds the plain-colour cut-out can't. The
+ * `cut-out` function is the fallback (Expo Go, older iPhones, ML Kit's model not downloaded yet).
+ * Both trim like the admin console: 2% clear at the sides and top, none below.
  */
 export const cutoutPathOf = (photoPath: string): string | null =>
   photoPath.endsWith('.jpg') ? photoPath.replace(/\.jpg$/, '.cut.png') : null;
@@ -71,6 +77,14 @@ async function cut(db: Supabase, uri: string): Promise<CutResult> {
           .renderAsync()
       : first;
     const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.9, base64: true });
+
+    const onDevice = await cutOutOnDevice(saved.uri);
+    if ('base64' in onDevice) {
+      return { ok: true, base64: onDevice.base64, uri: `data:image/png;base64,${onDevice.base64}` };
+    }
+    // The phone looked and said no: the plain-colour cut-out wouldn't do better.
+    if (onDevice.reason !== 'unsupported' && onDevice.reason !== 'failed') return { ok: false, reason: onDevice.reason };
+
     if (!saved.base64) return { ok: false, reason: 'failed' };
     const { data, error } = await db.functions.invoke<{ image?: string; reason?: string }>('cut-out', {
       method: 'POST',
