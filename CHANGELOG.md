@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Found photos reach the catalogue**: a photo found online or on a shop's page now becomes the catalogue photo when you add a product that has none, so everyone who finds it sees it, not just you. Admins can see these photos and fill in products added before. New `catalogue-photo` function and `found_photos_in_catalogue` migration (both on hosted). (D87)
 - **Photos found online, right on the form**: type the brand and name on New product and a few photos of it found online appear under them; tap one to use it, or More for others and shops. The photo square's menu also has Find online. (D86)
 - **Shop photos stand cut out**: a photo from a shop link or found online is taken off its background and stands on your shelf like a catalogue bottle; Find it online shows it before you choose. Two picture cards, Cut out and Polaroid, let you pick how it stands, there and on the product page. Busy backgrounds, white-on-white, sets and very wide products stay Polaroids. New `cut-out` function and `show_polaroid` migration (both on hosted). (D85)
 - **Two of the same**: if you end up with the same product twice (after an admin merge, say), a Home card offers **Make it one** (keeps the Have one, with both notes, dates and rating; a Want becomes "on your list") or **Keep both**. (D84)

@@ -30,7 +30,7 @@ export async function sendToCatalogue(
   },
 ): Promise<void> {
   // Straight into the catalogue, no review first (D81); admins check what was added afterwards.
-  const { error } = await db.rpc('add_to_catalogue', {
+  const { data: productId, error } = await db.rpc('add_to_catalogue', {
     p_personal_product_id: input.personalProductId,
     p_links: input.links?.length ? input.links : undefined,
     p_page_image_urls: input.pageImages?.length ? input.pageImages : undefined,
@@ -39,6 +39,16 @@ export async function sendToCatalogue(
     p_short_name: input.shortName ?? false,
   });
   if (error) throw error;
+  if (typeof productId === 'string') catalogueTheirPhoto(db, productId);
+}
+
+/**
+ * The photo it was added with becomes the catalogue's if the product has none yet (D87): a
+ * photo found online, or their own when they said yes. Done by the catalogue-photo function in
+ * the background; if it fails, the catalogue just has no photo yet and an admin can add one.
+ */
+function catalogueTheirPhoto(db: Supabase, productId: string) {
+  void db.functions.invoke('catalogue-photo', { method: 'POST', body: { product_id: productId } }).catch(() => undefined);
 }
 
 /**
