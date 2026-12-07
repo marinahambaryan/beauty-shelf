@@ -233,6 +233,9 @@ export function ShelfLedge({
         ? products.map((p, i) => {
             if (p.noteHidden || !p.onNotePress) return null;
             const pillWidth = Math.min(column - 6, 124);
+            // Five or six on a ledge leave too little room for "Add note": it shortens to "note",
+            // then to just the +, and never wraps.
+            const emptyLabel = pillWidth >= 96 ? 'Add note' : pillWidth >= 52 ? 'note' : null;
             return (
               <View key={`pill-${p.key}`} style={[styles.pillSpot, { left: column * i + (column - pillWidth) / 2, width: pillWidth }]}>
                 <Pressable
@@ -252,7 +255,11 @@ export function ShelfLedge({
                   ) : (
                     <>
                       <Icon name="plus" size={12} strokeWidth={2.4} color={colors.inkSoft} />
-                      <Text style={styles.pillEmpty}>Add note</Text>
+                      {emptyLabel ? (
+                        <Text style={styles.pillEmpty} numberOfLines={1}>
+                          {emptyLabel}
+                        </Text>
+                      ) : null}
                     </>
                   )}
                 </Pressable>
@@ -381,13 +388,14 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 4,
   },
   pillNote: { fontFamily: fonts.hand, fontSize: 20, lineHeight: 24, color: colors.inkHand, flexShrink: 1 },
   // Written: your handwriting, dark, in a solid outline. Empty: a small printed "Add note" in a dashed outline (30 Nov).
   pillWritten: { borderWidth: 1.5, borderColor: colors.ink, backgroundColor: colors.ground },
   pillEmptyBox: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: stone[500], backgroundColor: colors.wash },
-  pillEmpty: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: colors.inkSoft },
+  pillEmpty: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: colors.inkSoft, flexShrink: 1 },
   pillStem: { width: 1.5, height: 12, backgroundColor: stone[500] },
   noNotes: { height: space.lg },
   note: { position: 'absolute', alignItems: 'center' },
