@@ -45,6 +45,11 @@ export type LibraryEntry = {
   cutoutUrl: string | null;
   /** Added yourself and now in the catalogue: keep your Polaroid instead of the catalogue photo. */
   keepOwnPhoto: boolean;
+  /**
+   * The catalogue's photo went in as it was, not cut out, and waits for an admin (D87). Until it's
+   * fixed, your own photo (and its cut-out) shows instead (D94).
+   */
+  catalogueNeedsReview: boolean;
   /** The person's own photo of this entry, in the private product-photos bucket. */
   photoPath: string | null;
   /** The photo given when a product was added manually, in the same bucket. */
@@ -90,7 +95,7 @@ const LIBRARY_SELECT = `
   archived_at, archive_reason, archive_note, lent_to, remind_on, on_list, times_used_up,
   product_variants(label, image_url, product_id, products(name, category, image_url, image_credit, source_url, is_public, brands(name))),
   personal_products(brand_name, name, category, variant_label, image_path, source_url, linked_variant_id,
-    linked:product_variants(label, image_url, product_id, products(name, image_url, image_credit, source_url, is_public, brands(name))))
+    linked:product_variants(label, image_url, product_id, products(name, image_url, image_needs_review, image_credit, source_url, is_public, brands(name))))
 ` as const;
 
 export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
@@ -114,6 +119,7 @@ export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
       lastsMonths: row.lasts_months,
       packExpiresOn: row.pack_expires_on,
       keepOwnPhoto: row.keep_own_photo,
+      catalogueNeedsReview: false,
       showPolaroid: row.show_polaroid,
       ownPhoto: false,
       ownCutout: false,
@@ -173,6 +179,7 @@ export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
       variant: (linked ? linked.label : null) ?? p?.variant_label ?? null,
       category: p?.category ?? 'other',
       imageUrl: linked ? catalogImageUrl(linked.image_url ?? linked.products?.image_url ?? null) : null,
+      catalogueNeedsReview: Boolean(linked && !linked.image_url && linked.products?.image_needs_review),
       imagePath: p?.image_path ?? null,
       sourceUrl: p?.source_url ?? null,
       imageCredit: linked && !linked.image_url ? (linked.products?.image_credit ?? null) : null,
@@ -219,11 +226,13 @@ export const ownPhotoPath = (e: Pick<LibraryEntry, 'photoPath' | 'imagePath'>) =
  * you set on a catalogue product is always shown: you chose it over the catalogue's.
  */
 export function shownOwnPhotoPath(
-  e: Pick<LibraryEntry, 'source' | 'productId' | 'photoPath' | 'imagePath' | 'keepOwnPhoto' | 'imageUrl'>,
+  e: Pick<LibraryEntry, 'source' | 'productId' | 'photoPath' | 'imagePath' | 'keepOwnPhoto' | 'imageUrl'> &
+    Partial<Pick<LibraryEntry, 'catalogueNeedsReview'>>,
 ): string | null {
   const own = ownPhotoPath(e);
-  // Approved, with a catalogue photo to show instead (an approval without one keeps yours).
-  if (e.source === 'personal' && e.productId && e.imageUrl && !e.keepOwnPhoto) return null;
+  // Approved, with a catalogue photo to show instead (an approval without one keeps yours). A
+  // catalogue photo that went in uncut, waiting for an admin, doesn't replace yours (D94).
+  if (e.source === 'personal' && e.productId && e.imageUrl && !e.keepOwnPhoto && !(own && e.catalogueNeedsReview)) return null;
   return own;
 }
 

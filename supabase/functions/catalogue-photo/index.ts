@@ -66,15 +66,27 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { data: file, error } = await service.storage.from('product-photos').download(sub.image_path);
-    if (error || !file) return json({ status: 'no_photo' }, 200);
-    let photo = (await Image.decode(new Uint8Array(await file.arrayBuffer()))) as Image;
-    if (Math.max(photo.width, photo.height) > MAX_EDGE) {
-      photo = photo.width >= photo.height ? photo.resize(MAX_EDGE, Image.RESIZE_AUTO) : photo.resize(Image.RESIZE_AUTO, MAX_EDGE);
+    // The cut-out the app already made for their shelf (on the phone when it can, D89), saved
+    // next to the photo: better than cutting again here, and it's what they saw (D94).
+    const ready =
+      sub.photo_from_shop && sub.image_path.endsWith('.jpg')
+        ? (await service.storage.from('product-photos').download(sub.image_path.replace(/\.jpg$/, '.cut.png'))).data
+        : null;
+    let photo: Image;
+    let cut: ReturnType<typeof cutOut> | null;
+    if (ready) {
+      photo = (await Image.decode(new Uint8Array(await ready.arrayBuffer()))) as Image;
+      cut = { ok: true, rgba: photo.bitmap, width: photo.width, height: photo.height };
+    } else {
+      const { data: file, error } = await service.storage.from('product-photos').download(sub.image_path);
+      if (error || !file) return json({ status: 'no_photo' }, 200);
+      photo = (await Image.decode(new Uint8Array(await file.arrayBuffer()))) as Image;
+      if (Math.max(photo.width, photo.height) > MAX_EDGE) {
+        photo = photo.width >= photo.height ? photo.resize(MAX_EDGE, Image.RESIZE_AUTO) : photo.resize(Image.RESIZE_AUTO, MAX_EDGE);
+      }
+      // Shop photos are usually on a plain background; their own camera photos rarely are.
+      cut = sub.photo_from_shop ? cutOut(photo.bitmap, photo.width, photo.height) : null;
     }
-
-    // Shop photos are usually on a plain background; their own camera photos rarely are.
-    const cut = sub.photo_from_shop ? cutOut(photo.bitmap, photo.width, photo.height) : null;
     let bytes: Uint8Array;
     let type: string;
     if (cut?.ok) {
@@ -110,7 +122,7 @@ Deno.serve(async (req) => {
       await service.storage.from('catalog-images').remove([name]);
       return json({ status: 'has_photo' }, 200);
     }
-    console.log(`catalogue-photo: ${productId}${forVariant ? ` shade ${forVariant}` : ''} ${cut?.ok ? 'cut out' : `as it is (${cut ? cut.reason : 'own photo'})`}`);
+    console.log(`catalogue-photo: ${productId}${forVariant ? ` shade ${forVariant}` : ''} ${ready ? 'their cut-out' : cut?.ok ? 'cut out' : `as it is (${cut ? cut.reason : 'own photo'})`}`);
     return json({ status: 'added', cut: Boolean(cut?.ok) }, 200);
   } catch (e) {
     console.error('catalogue-photo', e instanceof Error ? e.message : e);

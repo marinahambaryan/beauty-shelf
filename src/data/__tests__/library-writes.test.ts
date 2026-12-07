@@ -91,6 +91,7 @@ const entry = (over: Partial<LibraryEntry> = {}): LibraryEntry => ({
   packExpiresOn: null,
   ownPhoto: false,
   keepOwnPhoto: false,
+  catalogueNeedsReview: false,
   ownCutout: false,
   hasCutout: false,
   showPolaroid: false,

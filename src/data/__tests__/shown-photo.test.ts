@@ -11,6 +11,10 @@ describe('which own photo is shown (D63)', () => {
     expect(shownOwnPhotoPath(approved)).toBeNull();
     expect(shownOwnPhotoPath({ ...approved, keepOwnPhoto: true })).toBe('u/me.jpg');
   });
+  test('a catalogue photo waiting for review (put in uncut) does not replace yours (D94)', () => {
+    const approved = { ...base, productId: 'p1', imageUrl: 'https://x/catalogue.jpg' };
+    expect(shownOwnPhotoPath({ ...approved, catalogueNeedsReview: true })).toBe('u/me.jpg');
+  });
   test('approved without a catalogue photo yet: still yours', () => {
     expect(shownOwnPhotoPath({ ...base, productId: 'p1' })).toBe('u/me.jpg');
   });
