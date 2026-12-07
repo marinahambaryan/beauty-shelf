@@ -22,8 +22,14 @@ export type Cut =
   | { ok: true; rgba: Uint8ClampedArray; width: number; height: number }
   | { ok: false; reason: CutReason };
 
-/** How far (RGB distance) a pixel may be from the background colour and still be background. */
+/**
+ * How far (RGB distance) a pixel may be from the background colour and still be background: at
+ * most this, for a noisy or slightly uneven backdrop. A clean one gets a much tighter tolerance
+ * (see `tol` below), so a white pump or cap on a white page isn't taken for background.
+ */
 const TOLERANCE = 38;
+/** The tightest tolerance, for a perfectly even backdrop: JPEG noise alone. */
+const MIN_TOLERANCE = 10;
 /** Share of edge pixels that must be close to the background colour. */
 const PLAIN_EDGES = 0.9;
 const MIN_LONG_EDGE = 280;
@@ -47,15 +53,25 @@ export function cutOut(rgba: ArrayLike<number>, width: number, height: number): 
   const h = height;
   if (Math.max(w, h) < MIN_LONG_EDGE || Math.min(w, h) < MIN_SHORT_EDGE) return { ok: false, reason: 'small' };
   const n = w * h;
-  const tol2 = TOLERANCE * TOLERANCE;
+  const wide2 = TOLERANCE * TOLERANCE;
 
   // 1. The background colour: the median of the edge pixels, which must nearly all be close to it.
   const edge: number[] = [];
   for (let x = 0; x < w; x++) edge.push(x, (h - 1) * w + x);
   for (let y = 1; y < h - 1; y++) edge.push(y * w, y * w + w - 1);
   const bg = [0, 1, 2].map((c) => median(edge.map((p) => rgba[p * 4 + c] ?? 0)));
-  const plain = edge.filter((p) => dist2(rgba, p * 4, bg) <= tol2).length / edge.length;
+  const plain = edge.filter((p) => dist2(rgba, p * 4, bg) <= wide2).length / edge.length;
   if (plain < PLAIN_EDGES) return { ok: false, reason: 'busy' };
+  // How much the backdrop itself varies: most of its edge pixels are within this of its colour.
+  // The flood takes only that much (plus a margin), so light parts of the product survive.
+  const spread = Math.sqrt(
+    edge
+      .map((p) => dist2(rgba, p * 4, bg))
+      .filter((d) => d <= wide2)
+      .sort((a, b) => a - b)[Math.floor(edge.length * PLAIN_EDGES * 0.95)] ?? wide2,
+  );
+  const tol = Math.min(TOLERANCE, Math.max(MIN_TOLERANCE, spread * 2 + 6));
+  const tol2 = tol * tol;
 
   // 2. Flood the background in from the edges. Background-coloured areas the flood can't reach
   //    (a white label inside the outline) stay part of the product.
@@ -150,7 +166,7 @@ export function cutOut(rgba: ArrayLike<number>, width: number, height: number): 
   const ow = x1 - x0 + 1;
   const oh = bottom - y0 + 1;
   const out = new Uint8ClampedArray(ow * oh * 4);
-  const soft = TOLERANCE * 2.5;
+  const soft = tol * 2.5;
   for (let y = y0; y <= bottom; y++) {
     for (let x = x0; x <= x1; x++) {
       const p = y * w + x;

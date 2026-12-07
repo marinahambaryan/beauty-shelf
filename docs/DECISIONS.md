@@ -597,3 +597,8 @@ A product with shades (milky GLAZED 02 and 04) had one catalogue photo for all o
 *7 Dec 2026*
 
 The "Can't find it?" list (Paste a link · Type it in) under the results is gone. Chosen on the canvas (SearchPlus, after a + in the bar, a floating +, a row after the results, pinned rows and pills): while Search shows results (a search, a category, or nothing found), a fixed strip sits just above the search bar with a handwritten "can't find it? / add it here" (Caveat, like shelf notes), a drawn arrow, and a round black +. The list scrolls only in the space above it, so nothing ever goes under the note or the button, at the cost of about one row of height. The + opens the add sheet (Take a photo · Paste a link · Type it in, the same as Profile's +), which starts from what was typed: "Add “toner”", and Type it in opens with that name and the chosen category. Nothing found says "It's not in Beauty Shelf yet. Add it with the + below." `AddSheet` takes `name` and `category`.
+
+## D93 · No plain-colour cut-out where the phone has its own
+*7 Dec 2026*
+
+Changes D89. A Vichy cleanser's white pump on a white page was cut away by the server's plain-colour cut-out. Now: when the phone has its own cut-out (a development or store build on iOS 17+ or Android) and it says no or fails, the photo stays a Polaroid; the server's cut-out is only for where the phone has none (Expo Go, the web, older iPhones, a build made before the module). And the plain-colour cut-out measures how even the backdrop is and floods only that much (10–38 instead of always 38), so a white or light part touching a clean white page stays part of the product. The `cut-out` and `catalogue-photo` functions use it (redeployed to hosted).

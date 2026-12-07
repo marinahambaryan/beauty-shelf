@@ -43,6 +43,17 @@ describe('cutOut (D85)', () => {
     expect(cut.rgba[inLabel + 3]).toBe(255);
   });
 
+  it('keeps a white pump on a white page (a clean backdrop gets a tight tolerance)', () => {
+    const px = picture(400, 400, [252, 252, 252], [
+      { x: 160, y: 120, w: 80, h: 230, c: [40, 140, 60] },
+      { x: 185, y: 60, w: 30, h: 60, c: [236, 236, 236] },
+    ]);
+    const cut = cutOut(px, 400, 400);
+    if (!cut.ok) throw new Error(cut.reason);
+    // From the top of the pump to the base: 290 tall plus a little air on top.
+    expect(cut.height).toBeGreaterThanOrEqual(290);
+  });
+
   it('leaves busy backgrounds as Polaroids', () => {
     const px = picture(400, 400, WHITE, [
       { x: 0, y: 0, w: 200, h: 400, c: [120, 90, 60] },

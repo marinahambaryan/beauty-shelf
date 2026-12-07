@@ -82,8 +82,10 @@ async function cut(db: Supabase, uri: string): Promise<CutResult> {
     if ('base64' in onDevice) {
       return { ok: true, base64: onDevice.base64, uri: `data:image/png;base64,${onDevice.base64}` };
     }
-    // The phone looked and said no: the plain-colour cut-out wouldn't do better.
-    if (onDevice.reason !== 'unsupported' && onDevice.reason !== 'failed') return { ok: false, reason: onDevice.reason };
+    // The phone has its own cut-out and said no, or failed: it stays a Polaroid. The plain-colour
+    // cut-out on the server is only for where the phone has none (Expo Go, the web, iPhones before
+    // iOS 17): it can eat white parts on a white page, and a Polaroid is better than that.
+    if (onDevice.reason !== 'unsupported') return { ok: false, reason: onDevice.reason === 'failed' ? 'failed' : onDevice.reason };
 
     if (!saved.base64) return { ok: false, reason: 'failed' };
     const { data, error } = await db.functions.invoke<{ image?: string; reason?: string }>('cut-out', {
