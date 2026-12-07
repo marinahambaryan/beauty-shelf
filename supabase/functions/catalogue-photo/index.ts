@@ -3,7 +3,9 @@
 // has no catalogue photo yet and their add brought one that may be used (found online or on a
 // shop's page, or their own when they said yes), it's copied to catalog-images, taken off its
 // background when it can be (_shared/cutout.ts, as for their shelf), and set as the photo.
-// A photo that can't be cut out is still used, marked for an admin to look at. Answers
+// A photo that can't be cut out is still used, marked for an admin to look at. When the product
+// already has a photo but this add was another shade with none of its own, the photo becomes
+// that shade's (D91), so milky GLAZED 02 and 04 each show their own. Answers
 // { status: 'added' | 'has_photo' | 'no_photo', cut?: boolean }.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { Image } from 'https://deno.land/x/imagescript@1.3.0/mod.ts';
@@ -39,12 +41,11 @@ Deno.serve(async (req) => {
   const service = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
   const { data: product } = await service.from('products').select('id, name, image_url').eq('id', productId).maybeSingle();
   if (!product) return json({ error: 'not_found' }, 404);
-  if (product.image_url) return json({ status: 'has_photo' }, 200);
 
   // Only the caller's own add, and only a photo that may go into the catalogue.
   const { data: sub } = await service
     .from('catalog_submissions')
-    .select('image_path, photo_from_shop, photo_shared')
+    .select('image_path, photo_from_shop, photo_shared, variant_id')
     .eq('product_id', productId)
     .eq('user_id', user.user.id)
     .not('image_path', 'is', null)
@@ -52,6 +53,17 @@ Deno.serve(async (req) => {
     .limit(1)
     .maybeSingle();
   if (!sub || !(sub.photo_from_shop || sub.photo_shared === true)) return json({ status: 'no_photo' }, 200);
+
+  // The product's photo, or (once it has one) the photo of the shade they added, if that shade
+  // has none and the product has other shades.
+  let forVariant: string | null = null;
+  if (product.image_url) {
+    if (!sub.variant_id) return json({ status: 'has_photo' }, 200);
+    const { data: shades } = await service.from('product_variants').select('id, image_url').eq('product_id', productId);
+    const mine = shades?.find((v) => v.id === sub.variant_id);
+    if (!mine || mine.image_url || (shades?.length ?? 0) < 2) return json({ status: 'has_photo' }, 200);
+    forVariant = mine.id;
+  }
 
   try {
     const { data: file, error } = await service.storage.from('product-photos').download(sub.image_path);
@@ -81,17 +93,24 @@ Deno.serve(async (req) => {
     if (upError) throw upError;
 
     // Only if it still has none: someone else's add, or an admin, may have been first.
-    const { data: updated } = await service
-      .from('products')
-      .update({ image_url: `catalog-images/${name}`, image_credit: null, image_needs_review: !cut?.ok })
-      .eq('id', productId)
-      .is('image_url', null)
-      .select('id');
+    const { data: updated } = forVariant
+      ? await service
+          .from('product_variants')
+          .update({ image_url: `catalog-images/${name}` })
+          .eq('id', forVariant)
+          .is('image_url', null)
+          .select('id')
+      : await service
+          .from('products')
+          .update({ image_url: `catalog-images/${name}`, image_credit: null, image_needs_review: !cut?.ok })
+          .eq('id', productId)
+          .is('image_url', null)
+          .select('id');
     if (!updated?.length) {
       await service.storage.from('catalog-images').remove([name]);
       return json({ status: 'has_photo' }, 200);
     }
-    console.log(`catalogue-photo: ${productId} ${cut?.ok ? 'cut out' : `as it is (${cut ? cut.reason : 'own photo'})`}`);
+    console.log(`catalogue-photo: ${productId}${forVariant ? ` shade ${forVariant}` : ''} ${cut?.ok ? 'cut out' : `as it is (${cut ? cut.reason : 'own photo'})`}`);
     return json({ status: 'added', cut: Boolean(cut?.ok) }, 200);
   } catch (e) {
     console.error('catalogue-photo', e instanceof Error ? e.message : e);

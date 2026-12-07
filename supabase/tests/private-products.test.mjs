@@ -93,3 +93,14 @@ test('products made before stay public', async () => {
   const r = await admin.query('select count(*)::int as n from products where not is_public and created_at < now() - interval \'1 hour\'');
   assert.equal(r.rows[0].n, 0);
 });
+
+test('a shade gets its own photo (D91)', async () => {
+  const { product } = await add(ana, 'Two Shade Gloss');
+  const v = (await admin.query('select id from product_variants where product_id = $1 limit 1', [product])).rows[0].id;
+  await assert.rejects(as(ana, (q) => q('select admin_set_variant_image($1, $2)', [v, 'catalog-images/x.webp'])), /not_admin/);
+  await as(boss, (q) => q('select admin_set_variant_image($1, $2)', [v, 'catalog-images/x.webp']));
+  const got = await as(boss, (q) => q('select admin_get_product($1) as p', [product]));
+  assert(got[0].p.variants.some((x) => x.id === v && x.image_url === 'catalog-images/x.webp'));
+  await as(boss, (q) => q('select admin_set_variant_image($1, null)', [v]));
+  assert.equal((await admin.query('select image_url from product_variants where id = $1', [v])).rows[0].image_url, null);
+});
