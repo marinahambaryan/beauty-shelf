@@ -17,6 +17,15 @@ if [ -z "$URL" ] || [ -z "$KEY" ] || [ "$KEY" = "undefined" ]; then
   exit 1
 fi
 
+# .env.local already pointing at hosted (switched by hand, local kept in .env.local.paused):
+# nothing to move, just start.
+if [ -e .env.local ] && grep -q "^EXPO_PUBLIC_SUPABASE_URL=$URL" .env.local; then
+  echo "Starting Beauty Shelf against HOSTED: $URL (.env.local already points there)"
+  echo "(Settings and the sign-in screen should say: connected to hosted)"
+  echo
+  exec npx expo start --clear --port 8082 "$@"
+fi
+
 if [ -e .env.local.paused ]; then
   echo ".env.local.paused already exists: an earlier run didn't finish." >&2
   echo "Rename it back to .env.local (if .env.local isn't there), then run this again." >&2
