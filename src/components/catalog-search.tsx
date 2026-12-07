@@ -314,7 +314,7 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
         </View>
       ) : null}
       <AddSheet visible={addOpen} onClose={() => setAddOpen(false)} name={settled} category={category} />
-      <View pointerEvents="none" style={[styles.barBackdrop, { height: barBottom + BAR_HEIGHT + space.md }]} />
+      <View pointerEvents="none" style={[styles.barBackdrop, showAdd && styles.barBackdropPlain, { height: barBottom + BAR_HEIGHT + space.md }]} />
       <View style={[styles.barRow, { bottom: barBottom }]}>
         <View style={[styles.bar, focused && styles.barFocused]}>
           <Icon name="search" size={19} strokeWidth={1.9} />
@@ -480,8 +480,6 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     gap: space.xs,
     paddingHorizontal: space.xl,
-    borderTopWidth: 1,
-    borderColor: colors.rule,
     backgroundColor: colors.ground,
   },
   addNote: { alignItems: 'flex-start', transform: [{ rotate: '-2deg' }] },
@@ -565,6 +563,8 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderColor: colors.rule,
   },
+  // Under the "can't find it?" strip (D92) the backdrop draws no line: the strip and bar read as one.
+  barBackdropPlain: { borderTopWidth: 0 },
   barRow: { position: 'absolute', left: space.xl, right: space.lg, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   bar: {
     flex: 1,
