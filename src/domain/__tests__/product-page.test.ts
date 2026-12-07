@@ -137,6 +137,11 @@ describe('helpers', () => {
     expect(guessCategory('Curl Defining Shampoo')).toBe('haircare');
     expect(guessCategory('Soft Pinch Liquid Blush')).toBe('makeup');
     expect(guessCategory('Resurrection Hand Balm')).toBe('body');
+    // Lip care is skincare; lip colour is makeup.
+    expect(guessCategory('Nourishing Lip Balm')).toBe('skincare');
+    expect(guessCategory('Lip Sleeping Mask')).toBe('skincare');
+    expect(guessCategory('Velvet Lip Tint')).toBe('makeup');
+    expect(guessCategory('Matte Lipstick')).toBe('makeup');
     expect(guessCategory('Something')).toBeNull();
   });
   it('ignores what a product leaves out', () => {

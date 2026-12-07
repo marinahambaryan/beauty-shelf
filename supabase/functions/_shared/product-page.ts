@@ -112,7 +112,9 @@ const CATEGORY_WORDS: [Category, RegExp][] = [
   ['makeup', words('mascara|lash|eyelash|brow|eyebrow|eyeliner|kohl')],
   ['body', words('body (?:lotion|wash|oil|butter|scrub|cream|powder|serum|care|milk|balm|sunscreen|spf)|hand (?:cream|balm|wash|lotion)|foot (?:cream|balm)|shower|deodorant|antiperspirant|bath|hair removal')],
   ['haircare', words('shampoo|conditioner|hair|scalp|curl')],
-  ['makeup', words('lip|lipstick|gloss|lip (?:gloss|liner|tint|oil|balm)|eyeshadow|foundation|concealer|blush|bronzer|highlighter|primer|setting (?:spray|powder)|powder|palette|cushion|nail polish|nail lacquer|make ?up')],
+  // Lip care is skincare, before the lip makeup below: a lip balm, mask or scrub, a chapstick.
+  ['skincare', words('lip ?(?:balm|mask|scrub|care|treatment|butter|repair|sleeping mask)|chap ?stick|protector labial|baume (?:à |a )?l[eè]vres|bálsamo labial')],
+  ['makeup', words('lip|lipstick|gloss|lip (?:gloss|liner|tint|oil)|eyeshadow|foundation|concealer|blush|bronzer|highlighter|primer|setting (?:spray|powder)|powder|palette|cushion|nail polish|nail lacquer|make ?up')],
   ['skincare', words('serum|toner|cleanser|moisturi[sz]er|cream|essence|sunscreen|sun cream|spf|mask|exfoliant|peel|retinol|ampoule|face oil|eye cream|lotion|gel|skin ?care|face care|facial')],
 ];
 
