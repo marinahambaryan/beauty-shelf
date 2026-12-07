@@ -10,8 +10,18 @@ import { Bottle, ledgesOf, ShelfLedge, ShelfTagView, type ShelfProduct } from '.
 
 /** How long to hold a product before the shelf goes into edit mode and it lifts. */
 const LIFT_AFTER_MS = 400;
+/**
+ * In edit mode a product lifts after this short hold, not at the first touch, so a swipe that
+ * starts on a product still scrolls the page. Moving more than SLOP before then means scroll.
+ */
+const LIFT_IN_EDIT_MS = 140;
 /** Moving further than this before it lifts means you meant to scroll or tap, not drag. */
 const SLOP = 10;
+/**
+ * A new spot is taken only when the finger is clearly nearer to it than to the current one
+ * (in px), so the others don't flicker back and forth between two spots under your finger.
+ */
+const SWITCH_MARGIN = 14;
 /** How the others slide aside while you drag, and how long the product takes to settle when dropped. */
 const REFLOW_MS = 180;
 const SETTLE_MS = 160;
@@ -162,18 +172,21 @@ export function DraggableShelf({
     pan.setValue({ x: dx, y: dy });
     const px = start.x + start.w / 2 + dx;
     const py = start.y + start.h / 2 + dy;
+    // Rows count more than columns: a product is dropped on the ledge your finger is on.
+    const distTo = (r: Rect) => Math.hypot(r.x + r.w / 2 - px, (r.y + r.h / 2 - py) * 1.6);
     let best = d.to;
     let bestDist = Infinity;
     keys.forEach((k, i) => {
       const r = d.rects.get(k);
       if (!r) return;
-      const dist = (r.x + r.w / 2 - px) ** 2 + (r.y + r.h / 2 - py) ** 2;
+      const dist = distTo(r);
       if (dist < bestDist) {
         bestDist = dist;
         best = i;
       }
     });
-    if (best !== d.to) {
+    const current = d.rects.get(keys[d.to] ?? d.key);
+    if (best !== d.to && (!current || distTo(current) - bestDist > SWITCH_MARGIN)) {
       tick();
       // The others slide into their new places instead of jumping.
       if (!reduceMotion) LayoutAnimation.configureNext({ duration: REFLOW_MS, update: { type: 'easeInEaseOut' }, create: { type: 'easeInEaseOut', property: 'opacity' } });
@@ -362,9 +375,9 @@ function DragCell({
       onPanResponderGrant: () => {
         state.current.lifted = false;
         cancelTimer();
-        // In edit mode a product picks up at once; otherwise only after a long press.
-        if (props.current.editing) liftNow();
-        else state.current.timer = setTimeout(liftNow, LIFT_AFTER_MS);
+        // In edit mode a product picks up after a short hold (a swipe still scrolls); otherwise
+        // only after a long press.
+        state.current.timer = setTimeout(liftNow, props.current.editing ? LIFT_IN_EDIT_MS : LIFT_AFTER_MS);
       },
       onPanResponderMove: (_e, g) => {
         if (state.current.lifted) props.current.onHover(g.dx, g.dy);
