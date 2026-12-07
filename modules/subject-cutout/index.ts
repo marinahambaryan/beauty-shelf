@@ -7,7 +7,7 @@ import { requireOptionalNativeModule } from 'expo';
  */
 export type NativeCutResult =
   | { base64: string; width: number; height: number }
-  | { reason: 'unsupported' | 'small' | 'too_little' | 'too_much' | 'wide' | 'failed' };
+  | { reason: 'unsupported' | 'small' | 'too_little' | 'too_much' | 'wide' | 'failed'; detail?: string };
 
 type SubjectCutoutModule = {
   isAvailable(): boolean;
@@ -27,10 +27,16 @@ export function canCutOutOnDevice(): boolean {
 
 /** Cuts the product out of the local image at `uri` (file://). Never throws. */
 export async function cutOutOnDevice(uri: string): Promise<NativeCutResult> {
-  if (!native) return { reason: 'unsupported' };
+  if (!native) {
+    if (__DEV__) console.warn('[cutout] the phone cut-out isn’t in this build: using the server');
+    return { reason: 'unsupported' };
+  }
   try {
-    return await native.cutOut(uri);
-  } catch {
-    return { reason: 'failed' };
+    const result = await native.cutOut(uri);
+    if (__DEV__ && 'reason' in result) console.warn('[cutout] phone said', result.reason, result.detail ?? '');
+    return result;
+  } catch (e) {
+    if (__DEV__) console.warn('[cutout] phone cut-out threw', e);
+    return { reason: 'failed', detail: String(e) };
   }
 }

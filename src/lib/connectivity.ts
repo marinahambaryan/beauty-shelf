@@ -1,4 +1,4 @@
-import { onlineManager } from '@tanstack/react-query';
+import { focusManager, onlineManager } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
@@ -73,3 +73,11 @@ const subscribe = (onChange: () => void) => onlineManager.subscribe(onChange);
 const snapshot = () => onlineManager.isOnline();
 
 export const useOnline = () => useSyncExternalStore(subscribe, snapshot, snapshot);
+
+// Coming back to the app counts as focus, so anything older than its stale time is fetched
+// again: a photo an admin set, a product published while you were away (React Query only
+// knows browser focus by itself).
+focusManager.setEventListener((setFocused) => {
+  const sub = AppState.addEventListener('change', (state) => setFocused(state === 'active'));
+  return () => sub.remove();
+});
