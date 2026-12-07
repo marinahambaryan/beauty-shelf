@@ -602,3 +602,8 @@ The "Can't find it?" list (Paste a link · Type it in) under the results is gone
 *7 Dec 2026*
 
 Changes D89. A Vichy cleanser's white pump on a white page was cut away by the server's plain-colour cut-out. Now: when the phone has its own cut-out (a development or store build on iOS 17+ or Android) and it says no or fails, the photo stays a Polaroid; the server's cut-out is only for where the phone has none (Expo Go, the web, older iPhones, a build made before the module). And the plain-colour cut-out measures how even the backdrop is and floods only that much (10–38 instead of always 38), so a white or light part touching a clean white page stays part of the product. The `cut-out` and `catalogue-photo` functions use it (redeployed to hosted).
+
+## D92 · Add a brand's products from the web
+*7 Dec 2026*
+
+To fill the catalogue faster than one product at a time, the admin console has **Add from the web**: type a brand (optionally a word like "toner", or the brand's site) and it lists the brand's products from three sources, best first. The brand's own shop when it runs on Shopify, whose public `products.json` lists every product with shades, barcodes and photos; Open Beauty Facts (open data with barcodes; its photos keep the CC BY-SA credit); and, when the shop isn't Shopify, product pages on the brand's site found with Brave Search and read like "Add from a link". Products already in the catalogue (same name or barcode) are shown but can't be picked. The admin picks up to 25, can fix the name and category, and they're added public with their shades or sizes, barcodes, the page as a Where to buy link, and the photo cut out for the shelf. Per the owner's call (26 Nov), shop and brand photos are used without asking.
