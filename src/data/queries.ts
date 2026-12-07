@@ -1,4 +1,4 @@
-import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
 import type { ProductCategory } from '@/domain/library';
@@ -67,13 +67,23 @@ export const useSubmission = (personalProductId: string) =>
     queryFn: () => getSubmission(requireSupabase(), personalProductId),
   });
 
-/** Catalogue search. Keeps the previous results on screen while the next query loads. */
+/**
+ * While the next search loads, the previous results stay on screen only if they're for the same
+ * category (typing more of a name). Switching category shows "Searching" instead, never the
+ * last category's products under the new heading.
+ */
+const sameCategoryOnly =
+  (category: ProductCategory | null) =>
+  <T,>(previous: T | undefined, previousQuery: { queryKey: readonly unknown[] } | undefined): T | undefined =>
+    previousQuery && previousQuery.queryKey[3] === category ? previous : undefined;
+
+/** Catalogue search. Keeps the previous results on screen while the next query loads (same category). */
 export const useCatalogSearch = (query: string, category: ProductCategory | null, enabled = true) =>
   useQuery({
     queryKey: keys.catalogSearch(query, category),
     enabled,
     queryFn: () => supabaseCatalog(requireSupabase()).search({ query, category: category ?? undefined }),
-    placeholderData: keepPreviousData,
+    placeholderData: sameCategoryOnly(category),
     staleTime: 5 * 60_000,
   });
 
@@ -87,7 +97,7 @@ export const useCatalogSearchPages = (query: string, category: ProductCategory |
     queryFn: ({ pageParam }) =>
       supabaseCatalog(requireSupabase()).search({ query, category: category ?? undefined, limit: SEARCH_PAGE, offset: pageParam }),
     getNextPageParam: (last, all) => (last.length < SEARCH_PAGE ? undefined : all.length * SEARCH_PAGE),
-    placeholderData: keepPreviousData,
+    placeholderData: sameCategoryOnly(category),
     staleTime: 5 * 60_000,
   });
 
@@ -96,7 +106,7 @@ export const useCatalogCount = (query: string, category: ProductCategory | null,
     queryKey: [...keys.catalogSearch(query, category), 'count'] as const,
     enabled,
     queryFn: () => supabaseCatalog(requireSupabase()).count({ query, category: category ?? undefined }),
-    placeholderData: keepPreviousData,
+    placeholderData: sameCategoryOnly(category),
     staleTime: 5 * 60_000,
   });
 
