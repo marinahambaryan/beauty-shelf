@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import Svg, { Path } from 'react-native-svg';
 import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,6 +17,7 @@ import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { colors, fonts, radius, space, text } from '@/theme/tokens';
 import { Icon } from './icons';
+import { AddSheet } from './add-sheet';
 import { Bottle } from './shelf';
 import { Chips, ErrorState, LoadingState, Notice, Screen, TextAction, TopBar } from './ui';
 
@@ -30,6 +32,8 @@ const BROWSE: readonly { category: ProductCategory; hint: string }[] = [
 ];
 
 const BAR_HEIGHT = 52;
+/** The fixed "can't find it?" place above the search bar (D92). */
+const ADD_HEIGHT = 60;
 /** The floating tab bar: 48 pt buttons plus its padding (components/app-tabs.tsx). */
 const TAB_BAR_HEIGHT = 60;
 
@@ -76,13 +80,6 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
     return [...counts].filter(([b]) => b.toLowerCase() !== q).slice(0, 3);
   }, [results, settled]);
 
-  // Coming from a category ("Nothing in Skincare yet"), the form starts in that category.
-  const addManually = () =>
-    router.push({
-      pathname: '/add/manual',
-      params: { ...(query.trim() ? { name: query.trim() } : {}), ...(category ? { category } : {}) },
-    });
-  const addFromLink = () => router.push('/add/link');
   const quickAdd = useAddVariant();
   // + adds a single-shade product straight away to Have; with shades or sizes, pick one first.
   const add = (r: CatalogSearchResult) => {
@@ -115,6 +112,11 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
         ? insets.bottom + space.md
         : Math.max(insets.bottom, space.lg) + space.sm + TAB_BAR_HEIGHT + space.md;
   const showCancel = focused || showResults;
+  // "can't find it? add it here" (D92): its own fixed place above the search bar while there are
+  // results to look through. The list scrolls only above it, so nothing ever goes under it.
+  const [addOpen, setAddOpen] = useState(false);
+  const showAdd = showResults;
+  const addBottom = barBottom + BAR_HEIGHT + space.sm;
 
   return (
     <View style={styles.root}>
@@ -196,7 +198,7 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
       ) : (
         // Results load 20 at a time and only the rows on screen are drawn (D74), so a big catalogue stays quick.
         <FlatList
-          style={styles.root}
+          style={[styles.root, showAdd && { marginBottom: addBottom + ADD_HEIGHT }]}
           data={results}
           keyExtractor={(r) => r.productId}
           renderItem={({ item: r }) => (
@@ -214,7 +216,7 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
           onEndReachedThreshold={0.6}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          contentContainerStyle={[styles.list, { paddingTop: modal ? insets.top + space.xl : insets.top + space.xxl, paddingBottom: barBottom + BAR_HEIGHT + space.xxl }]}
+          contentContainerStyle={[styles.list, { paddingTop: modal ? insets.top + space.xl : insets.top + space.xxl, paddingBottom: showAdd ? space.xl : barBottom + BAR_HEIGHT + space.xxl }]}
           ListHeaderComponent={
             <View style={styles.listHead}>
               {modal ? <TopBar onBack={() => goBack()} icon="close" backLabel="Close" title="Add product" /> : null}
@@ -271,8 +273,7 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
                 <Text style={styles.noResultsTitle} accessibilityRole="header">
                   {settled ? `No results for “${settled}”${category ? ` in ${categoryLabel[category]}` : ''}` : `Nothing in ${category ? categoryLabel[category] : 'the catalogue'} yet`}
                 </Text>
-                <Text style={styles.noResultsBody}>It’s not in Beauty Shelf yet. Add it from a shop’s page, or yourself.</Text>
-                <AddElsewhere onLink={addFromLink} onManual={addManually} />
+                <Text style={styles.noResultsBody}>It’s not in Beauty Shelf yet. Add it with the + below.</Text>
               </View>
             )
           }
@@ -283,17 +284,36 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
                   <ActivityIndicator color={colors.ink} />
                   <Text style={styles.rowMeta}>Loading more…</Text>
                 </View>
-              ) : search.hasNextPage ? undefined : (
-                <View style={styles.cantFind}>
-                  <Text style={styles.kicker}>CAN’T FIND IT?</Text>
-                  <AddElsewhere onLink={addFromLink} onManual={addManually} />
-                </View>
-              )
+              ) : undefined
             ) : undefined
           }
         />
       )}
 
+      {showAdd ? (
+        <View style={[styles.addStrip, { bottom: addBottom }]}>
+          <View style={styles.addNote} accessible={false} importantForAccessibility="no-hide-descendants">
+            <Text style={styles.addHand}>can’t find it?</Text>
+            <Text style={[styles.addHand, styles.addHandSecond]}>add it here</Text>
+          </View>
+          <Svg width={52} height={34} viewBox="0 0 52 34" fill="none" accessible={false}>
+            <Path d="M3 26 C 16 34, 32 30, 46 16" stroke={colors.inkHand} strokeWidth={2} strokeLinecap="round" />
+            <Path d="M37 14 L 47 15 L 45 25" stroke={colors.inkHand} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+          </Svg>
+          <Pressable
+            onPress={() => {
+              Keyboard.dismiss();
+              setAddOpen(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={settled ? `Can’t find it? Add “${settled}”` : 'Can’t find it? Add a product'}
+            style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
+          >
+            <Icon name="plus" size={22} strokeWidth={2.4} color={colors.ground} />
+          </Pressable>
+        </View>
+      ) : null}
+      <AddSheet visible={addOpen} onClose={() => setAddOpen(false)} name={settled} category={category} />
       <View pointerEvents="none" style={[styles.barBackdrop, { height: barBottom + BAR_HEIGHT + space.md }]} />
       <View style={[styles.barRow, { bottom: barBottom }]}>
         <View style={[styles.bar, focused && styles.barFocused]}>
@@ -446,41 +466,36 @@ function TopRatedRow({ product, existing, onPress }: { product: TopRated; existi
   );
 }
 
-/** The two ways to add something the catalogue doesn't have: a shop link, or by hand. */
-function AddElsewhere({ onLink, onManual }: { onLink: () => void; onManual: () => void }) {
-  const rows = [
-    { icon: 'link' as const, title: 'Paste a link', sub: 'From any shop or brand site. We fill in the details.', onPress: onLink },
-    { icon: 'edit' as const, title: 'Type it in', sub: 'Add it by hand, with a photo if you like.', onPress: onManual },
-  ];
-  return (
-    <View style={styles.elsewhere}>
-      {rows.map((r) => (
-        <Pressable
-          key={r.title}
-          onPress={r.onPress}
-          accessibilityRole="button"
-          accessibilityLabel={`${r.title}. ${r.sub}`}
-          style={({ pressed }) => [styles.elsewhereRow, pressed && styles.pressed]}
-        >
-          <View style={styles.elsewhereIcon}>
-            <Icon name={r.icon} size={18} />
-          </View>
-          <View style={styles.flex}>
-            <Text style={styles.elsewhereTitle}>{r.title}</Text>
-            <Text style={styles.elsewhereSub}>{r.sub}</Text>
-          </View>
-          <Icon name="chevronRight" size={16} />
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   noResults: { gap: 6, paddingTop: space.sm },
   noResultsTitle: { ...text.subheading, color: colors.ink },
   noResultsBody: { ...text.body, color: colors.inkSoft, marginBottom: space.md },
-  cantFind: { gap: space.sm, marginTop: space.xl },
+  addStrip: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: ADD_HEIGHT,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: space.xs,
+    paddingHorizontal: space.xl,
+    borderTopWidth: 1,
+    borderColor: colors.rule,
+    backgroundColor: colors.ground,
+  },
+  addNote: { alignItems: 'flex-start', transform: [{ rotate: '-2deg' }] },
+  addHand: { fontFamily: fonts.hand, fontSize: 22, lineHeight: 22, color: colors.inkHand },
+  addHandSecond: { marginLeft: space.lg },
+  addButton: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.full,
+    backgroundColor: colors.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.18)',
+  },
   list: { paddingHorizontal: space.xl },
   hiddenHeading: { position: 'absolute', top: 0, left: 0, width: 1, height: 1, overflow: 'hidden', color: 'transparent' },
   listHead: { gap: space.xl, marginBottom: space.sm },
@@ -496,11 +511,6 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   scopeLabel: { ...text.caption, fontFamily: fonts.semibold, color: colors.ground },
-  elsewhere: { borderTopWidth: 1, borderColor: colors.rule },
-  elsewhereRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: space.md, borderBottomWidth: 1, borderColor: colors.rule, paddingVertical: space.sm },
-  elsewhereIcon: { width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
-  elsewhereTitle: { ...text.strong, color: colors.ink },
-  elsewhereSub: { ...text.caption, color: colors.inkSoft },
   root: { flex: 1, backgroundColor: colors.ground },
   flex: { flex: 1 },
   pressed: { opacity: 0.55 },

@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **can't find it? add it here**: Search's results end above a fixed strip with a handwritten note and a + that opens Take a photo · Paste a link · Type it in, starting from what you typed. The old Can't find it? list is gone. (D92)
 - **See a found photo on the glass before adding**: pick a photo under FOUND ONLINE and the photo square shows it cut out and standing on the shelf's glass, with Cut out / Polaroid cards to choose how it stands; or why it stays a Polaroid. (D90)
 - **Cleaner cut-outs, made on your phone**: shop and found photos are cut out by your phone itself (iPhone on iOS 17+, Android), so busy and white backgrounds work too and products stand the same size as the catalogue's. Needs a new development build. (D89)
 - **Private until published**: a product you add is yours (and anyone's who adds it too) until an admin publishes it; nobody else finds it in search. Its page says **Only you** or **Public**, and Home tells you when it's public. Needs the `private_until_published` migration. (D88)

@@ -28,8 +28,23 @@ export function AddButton({ onPress }: { onPress: () => void }) {
   );
 }
 
-/** Three ways to add a product: search by photo, a shop link, or by hand. */
-export function AddSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+/**
+ * Three ways to add a product: search by photo, a shop link, or by hand. From Search (D92) it
+ * starts from what was typed and the category chosen: "Add “toner”", and Type it in opens with them.
+ */
+export function AddSheet({
+  visible,
+  onClose,
+  name,
+  category,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  name?: string;
+  category?: string | null;
+}) {
+  const typed = name?.trim() ?? '';
+  const manual: Href = { pathname: '/add/manual', params: { ...(typed ? { name: typed } : {}), ...(category ? { category } : {}) } };
   return (
     <Sheet visible={visible} onClose={onClose}>
       {(close) => {
@@ -37,11 +52,11 @@ export function AddSheet({ visible, onClose }: { visible: boolean; onClose: () =
         return (
           <>
             <Text style={styles.heading} accessibilityRole="header">
-              Add a product
+              {typed ? `Add “${typed}”` : 'Add a product'}
             </Text>
             <Row icon="camera" title="Take a photo" sub="We find it, or fill it in for you" onPress={() => go('/add/photo')} />
             <Row icon="link" title="Paste a link" sub="From any shop or brand site" onPress={() => go('/add/link')} />
-            <Row icon="edit" title="Type it in" sub="No photo? Add it by hand" onPress={() => go('/add/manual')} last />
+            <Row icon="edit" title="Type it in" sub="No photo? Add it by hand" onPress={() => go(manual)} last />
           </>
         );
       }}
