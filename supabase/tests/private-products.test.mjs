@@ -104,3 +104,15 @@ test('a shade gets its own photo (D91)', async () => {
   await as(boss, (q) => q('select admin_set_variant_image($1, null)', [v]));
   assert.equal((await admin.query('select image_url from product_variants where id = $1', [v])).rows[0].image_url, null);
 });
+
+test('a product found on the web can wait in To decide with why (D93)', async () => {
+  const id = await as(boss, (q) => q(`select admin_save_product(null, 'Web Brand', 'Web Serum', 'skincare') as id`)).then((r) => r[0].id);
+  assert.equal((await admin.query('select is_public from products where id = $1', [id])).rows[0].is_public, true);
+  await as(boss, (q) => q('select admin_hold_for_review($1, $2)', [id, 'Photo has two products']));
+  const row = await as(boss, (q) => q('select * from admin_private_products() where product_id = $1', [id]));
+  assert.equal(row[0].review_note, 'Photo has two products');
+  assert.equal(row[0].owners, 0);
+  await as(boss, (q) => q('select admin_publish_product($1)', [id]));
+  assert.equal((await admin.query('select review_note from products where id = $1', [id])).rows[0].review_note, null);
+  await assert.rejects(as(ana, (q) => q('select admin_hold_for_review($1)', [id])), /not_admin/);
+});
