@@ -124,3 +124,22 @@ test('saved searches are for admins only (D94)', async () => {
   await assert.rejects(as(ana, (q) => q(`insert into import_batches (brand) values ('Nope')`)));
   assert.equal((await as(boss, (q) => q('select count(*)::int as n from import_items where batch_id = $1', [batch]))).at(0).n, 1);
 });
+
+test('brand pages: other names join the brand, and two brands merge (D97)', async () => {
+  const one = await as(boss, (q) => q(`select admin_save_brand(null, 'Alias Brand') as id`)).then((r) => r[0].id);
+  await as(boss, (q) => q(`select admin_save_brand_details($1, array['ALIAS BRAND KR', '알리아스'], 'aliasbrand.com', array['https://shop.example/alias'])`, [one]));
+  const viaAlias = await as(boss, (q) => q(`select admin_save_product(null, '알리아스', 'Alias Serum', 'skincare') as id`)).then((r) => r[0].id);
+  assert.equal((await admin.query('select brand_id from products where id = $1', [viaAlias])).rows[0].brand_id, one);
+
+  const two = await as(boss, (q) => q(`select admin_save_brand(null, 'Alias Brand Global') as id`)).then((r) => r[0].id);
+  await as(boss, (q) => q(`select admin_save_product(null, 'Alias Brand Global', 'Alias Serum', 'skincare')`));
+  await as(boss, (q) => q(`select admin_save_product(null, 'Alias Brand Global', 'Alias Toner', 'skincare')`));
+  await assert.rejects(as(boss, (q) => q(`select admin_save_brand_details($1, array['Alias Brand Global'], null, null)`, [one])), /alias_is_brand/);
+  const moved = await as(boss, (q) => q('select admin_merge_brands($1, $2) as n', [two, one])).then((r) => r[0].n);
+  assert.equal(moved, 2);
+  const b = (await admin.query('select aliases from brands where id = $1', [one])).rows[0];
+  assert(b.aliases.includes('Alias Brand Global'));
+  const live = await admin.query(`select name from products where brand_id = $1 and catalog_status = 'active' order by name`, [one]);
+  assert.deepEqual(live.rows.map((r) => r.name), ['Alias Serum', 'Alias Toner']);
+  await assert.rejects(as(ana, (q) => q('select admin_merge_brands($1, $2)', [one, two])), /not_admin/);
+});
