@@ -116,3 +116,11 @@ test('a product found on the web can wait in To decide with why (D93)', async ()
   assert.equal((await admin.query('select review_note from products where id = $1', [id])).rows[0].review_note, null);
   await assert.rejects(as(ana, (q) => q('select admin_hold_for_review($1)', [id])), /not_admin/);
 });
+
+test('saved searches are for admins only (D94)', async () => {
+  const batch = await as(boss, (q) => q(`insert into import_batches (brand) values ('Saved Brand') returning id`)).then((r) => r[0].id);
+  await as(boss, (q) => q(`insert into import_items (batch_id, key, found) values ($1, 'k1', '{"name":"x"}')`, [batch]));
+  assert.equal((await as(ana, (q) => q('select count(*)::int as n from import_items'))).at(0).n, 0);
+  await assert.rejects(as(ana, (q) => q(`insert into import_batches (brand) values ('Nope')`)));
+  assert.equal((await as(boss, (q) => q('select count(*)::int as n from import_items where batch_id = $1', [batch]))).at(0).n, 1);
+});
