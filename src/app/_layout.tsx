@@ -49,6 +49,7 @@ export default function RootLayout() {
   );
   // A cut-out finished in the background (D85): show it.
   useEffect(() => onCutoutSaved(() => void queryClient.invalidateQueries({ queryKey: keys.library })), [queryClient]);
+  // The web loads the fonts first; iOS and Android have them built in, so this is ready at once (D109).
   // If the font fails to load, carry on with the system face rather than a blank app.
   const [fontsLoaded, fontError] = useFonts(fontAssets);
   const fontsReady = fontsLoaded || Boolean(fontError);

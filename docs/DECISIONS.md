@@ -708,3 +708,7 @@ Migration `20261223000000_catalogue_photo_cleanup` (`admin_catalog_photos`, `adm
 - **Category words:** "spray" is skincare (after hair, setting and body sprays); BB/CC cream, tinted moisturiser/sunscreen/balm and skin tint are makeup; "body spray" is fragrance. Names lose a trailing shade count ("BB Cream - 6 Colors" → "BB Cream"). Same rules in the app's `_shared/product-page.ts` and the admin's copy.
 - **Narrow windows:** the menu wraps instead of running off the edge; Reviews and Recently added rows keep their thumbnail column.
 - Plurals fixed in Add from the web's summary ("1 bundle or set").
+
+## D109 · Fonts built into the app (23 Dec 2026)
+
+The app loaded its 8 font files (Geist 300–800, Caveat 500/600) before the first screen. They're now built into iOS and Android by the `expo-font` plugin in `app.json`, so the first screen doesn't wait for them, and the JS bundle no longer carries them. iOS finds a built-in font by its PostScript name ("Geist-Bold"), Android by its file name ("Geist_700Bold"), so `fonts` in `theme/tokens.ts` picks the name per platform. The web still loads them at start-up (`theme/fonts.ts`; `fonts.native.ts` is empty). Needs a new development or store build: a build made before this shows the system font.

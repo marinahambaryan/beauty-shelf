@@ -7,7 +7,7 @@ import { Geist_600SemiBold } from '@expo-google-fonts/geist/600SemiBold';
 import { Geist_700Bold } from '@expo-google-fonts/geist/700Bold';
 import { Geist_800ExtraBold } from '@expo-google-fonts/geist/800ExtraBold';
 
-/** Font files the root layout loads before first render. */
+/** Font files the web loads before first render. iOS and Android have them built in (fonts.native.ts, D109). */
 export const fontAssets = {
   Geist_300Light,
   Geist_400Regular,

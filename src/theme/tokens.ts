@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 /**
  * Beauty Shelf design tokens (D40). One source for the app, the wireframe and the design system.
  *
@@ -46,15 +48,19 @@ export const colors = {
   dangerWash: '#FBEAE8',
 } as const;
 
+// Font names. Built into the app (D109), iOS finds a font by its PostScript name and Android by
+// its file name; the web registers them under the file name too (fonts.ts).
+const face = (file: string, postScript: string) => (Platform.OS === 'ios' ? postScript : file);
+
 export const fonts = {
-  light: 'Geist_300Light',
-  regular: 'Geist_400Regular',
-  medium: 'Geist_500Medium',
-  semibold: 'Geist_600SemiBold',
-  bold: 'Geist_700Bold',
-  extrabold: 'Geist_800ExtraBold',
-  hand: 'Caveat_500Medium',
-  handBold: 'Caveat_600SemiBold',
+  light: face('Geist_300Light', 'Geist-Light'),
+  regular: face('Geist_400Regular', 'Geist-Regular'),
+  medium: face('Geist_500Medium', 'Geist-Medium'),
+  semibold: face('Geist_600SemiBold', 'Geist-SemiBold'),
+  bold: face('Geist_700Bold', 'Geist-Bold'),
+  extrabold: face('Geist_800ExtraBold', 'Geist-ExtraBold'),
+  hand: face('Caveat_500Medium', 'Caveat-Medium'),
+  handBold: face('Caveat_600SemiBold', 'Caveat-SemiBold'),
 } as const;
 
 /** 4-pt grid. Row gap < group gap < section gap. */
