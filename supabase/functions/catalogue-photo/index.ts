@@ -76,6 +76,10 @@ Deno.serve(async (req) => {
     let cut: ReturnType<typeof cutOut> | null;
     if (ready) {
       photo = (await Image.decode(new Uint8Array(await ready.arrayBuffer()))) as Image;
+      // The phone's cut-out can be bigger than a shelf needs: same cap as below (D107).
+      if (Math.max(photo.width, photo.height) > MAX_EDGE) {
+        photo = photo.width >= photo.height ? photo.resize(MAX_EDGE, Image.RESIZE_AUTO) : photo.resize(Image.RESIZE_AUTO, MAX_EDGE);
+      }
       cut = { ok: true, rgba: photo.bitmap, width: photo.width, height: photo.height };
     } else {
       const { data: file, error } = await service.storage.from('product-photos').download(sub.image_path);
