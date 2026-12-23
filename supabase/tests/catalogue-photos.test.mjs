@@ -42,8 +42,11 @@ describe('catalogue photos', () => {
 
   test('a smaller copy takes the old one’s place everywhere, keeping credit and "needs a look"', async () => {
     const n = (await as(boss, (q) =>
-      q("select admin_replace_catalog_photo('catalog-images/big-cut-cream-1.png', 'catalog-images/big-cut-cream-1.webp') as n")))[0].n;
+      q("select admin_replace_catalog_photo('catalog-images/big-cut-cream-1.png', 'catalog-images/big-cut-cream-1.webp', 300000, 25000) as n")))[0].n;
     assert.equal(n, 2);
+    const log = (await admin.query("select summary, target_type, target_id from admin_activity where action = 'photo.smaller' order by created_at desc limit 1")).rows[0];
+    assert.deepEqual(log, { summary: 'Made the photo of Photo Label Big Cut Cream smaller (293 kB → 24 kB)', target_type: 'product', target_id: product },
+      'Activity names the product (D108), not the files');
     const p = (await admin.query('select image_url, image_credit, image_needs_review from products where id = $1', [product])).rows[0];
     assert.deepEqual(p, { image_url: 'catalog-images/big-cut-cream-1.webp', image_credit: 'By someone', image_needs_review: true });
     const v = (await admin.query('select image_url from product_variants where id = $1', [variant])).rows[0];
@@ -58,6 +61,14 @@ describe('catalogue photos', () => {
     assert.equal((await rows(ana)).length, 0);
     const gone = await as(boss, (q) => q("delete from storage.objects where bucket_id = 'catalog-images' and name = 'obf-123.jpg' returning name"));
     assert.equal(gone.length, 1, 'with read and delete, an admin really deletes it');
+  });
+
+  test('deleting unused photos leaves one line in Activity; admins only (D108)', async () => {
+    await as(boss, (q) => q('select admin_log_unused_photos_deleted(66, 28311552)'));
+    await as(boss, (q) => q('select admin_log_unused_photos_deleted(0, 0)'));
+    const lines = (await admin.query("select summary from admin_activity where action = 'photo.deleted_unused'")).rows.map((r) => r.summary);
+    assert.deepEqual(lines, ['Deleted 66 unused catalogue photos (27 MB)'], 'nothing is logged when nothing went');
+    await expectDenied(ana, (q) => q('select admin_log_unused_photos_deleted(1, 1)'), /not_admin|admin/);
   });
 
   test('refuses a file that isn’t there, odd paths, and non-admins', async () => {

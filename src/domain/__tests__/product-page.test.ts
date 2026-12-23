@@ -131,6 +131,10 @@ describe('helpers', () => {
   it('tidies names', () => {
     expect(tidyName('Selin Dew Drops Toner - Glowmart', 'Selin', 'glowmart.com')).toBe('Dew Drops Toner');
     expect(tidyName('Lip - Night Edition', null, 'glowmart.com')).toBe('Lip - Night Edition');
+    // How many shades there are isn't part of the name (D108).
+    expect(tidyName('BB Cream - 6 Colors', null, 'yesstyle.com')).toBe('BB Cream');
+    expect(tidyName('Air Cushion (3 Shades)', null, 'yesstyle.com')).toBe('Air Cushion');
+    expect(tidyName('Serum 10 Colors Edition', null, 'yesstyle.com')).toBe('Serum 10 Colors Edition');
   });
   it('guesses categories', () => {
     expect(guessCategory('Black Saffron Eau de Parfum')).toBe('fragrance');
@@ -142,6 +146,13 @@ describe('helpers', () => {
     expect(guessCategory('Lip Sleeping Mask')).toBe('skincare');
     expect(guessCategory('Velvet Lip Tint')).toBe('makeup');
     expect(guessCategory('Matte Lipstick')).toBe('makeup');
+    // D108: a face spray is skincare; BB/CC creams and tinted moisturisers are makeup; a body spray is fragrance.
+    expect(guessCategory('Hypochlorous Acid Rescue Spray')).toBe('skincare');
+    expect(guessCategory('BB Cream - 6 Colors')).toBe('makeup');
+    expect(guessCategory('Skin Like Tinted Moisturizer')).toBe('makeup');
+    expect(guessCategory('Hair Spray')).toBe('haircare');
+    expect(guessCategory('Setting Spray')).toBe('makeup');
+    expect(guessCategory('Vanilla Body Spray')).toBe('fragrance');
     expect(guessCategory('Something')).toBeNull();
   });
   it('ignores what a product leaves out', () => {

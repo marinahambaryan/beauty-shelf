@@ -699,3 +699,12 @@ Measured 23 Dec: of 113 files in `catalog-images` (30 MB), 60 (27 MB, nearly all
 Migration `20261223000000_catalogue_photo_cleanup` (`admin_catalog_photos`, `admin_replace_catalog_photo`); `catalogue-photo` needs redeploying.
 
 **Follow-up, same day:** the first Make them smaller run (6 PNG cut-outs, 1.6 MB → 131 kB in WebP) repointed every product but left the old files: the Storage API only deletes objects the caller may also select, and admins had no select rule on `catalog-images`, so every delete from the console had quietly removed nothing (also `discardStored`). Migration `20261224000000_admins_read_catalogue_files` adds it; the console now counts what storage really deleted and says so when nothing went, instead of reporting the deletes it asked for. Big photos are also made smaller automatically: after any admin page is sent (Next's `after()`), at most every 10 minutes, up to 5 at a time; the button stays for doing it at once.
+
+## D108 · Admin console tidy-up after the walk-through (23 Dec 2026)
+
+- **The console opens on To publish**, and Recently added is in the menu. The old Review queue (from before D81) moved to `/review` and is only listed while something waits there.
+- **Activity names products, not files:** "Made the photo of NAIRIAN Moisturizer… smaller (389 kB → 28 kB)", linked to the product; the six earlier lines were rewritten. "Delete unused photos" leaves one line ("Deleted 66 unused catalogue photos (27 MB)"). `admin_replace_catalog_photo` takes the two sizes; new `admin_log_unused_photos_deleted`.
+- **Lists show what you need to spot mistakes:** Recently added shows the category; Products shows Public / Private (`admin_list_products` returns `is_public`).
+- **Category words:** "spray" is skincare (after hair, setting and body sprays); BB/CC cream, tinted moisturiser/sunscreen/balm and skin tint are makeup; "body spray" is fragrance. Names lose a trailing shade count ("BB Cream - 6 Colors" → "BB Cream"). Same rules in the app's `_shared/product-page.ts` and the admin's copy.
+- **Narrow windows:** the menu wraps instead of running off the edge; Reviews and Recently added rows keep their thumbnail column.
+- Plurals fixed in Add from the web's summary ("1 bundle or set").
