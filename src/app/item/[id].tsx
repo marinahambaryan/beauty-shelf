@@ -8,6 +8,7 @@ import { ArchivedPanel, ExpiredBand } from '@/components/archive-panel';
 import { Icon } from '@/components/icons';
 import { ExpiryRow, LastsPicker, monthsLabel, PackPicker, packLabel, startingPackDate } from '@/components/expiry';
 import { RatingInput } from '@/components/rating';
+import { canRate } from '@/domain/rating';
 import { FromEveryone, RatingLine, YourReview } from '@/components/reviews';
 import { CreditBadge } from '@/components/photo-credit';
 import { ShopStack } from '@/components/where-to-buy';
@@ -34,7 +35,7 @@ import {
 } from '@/components/ui';
 import type { LibraryEntry } from '@/data/library';
 import { useDeleteItem, useUpdateItem } from '@/data/mutations';
-import { useLibraryItem, useRatingSummary } from '@/data/queries';
+import { useLibrary, useLibraryItem, useRatingSummary } from '@/data/queries';
 import {
   archivePatch,
   categoryLabel,
@@ -328,6 +329,7 @@ function Editor({
     setOpen(null);
   };
   const summary = useRatingSummary(entry.productId);
+  const library = useLibrary();
   const reviewCount = summary.data?.reviews ?? 0;
   const tabs = Boolean(entry.productId);
   const onReviews = tabs && tab === 'reviews';
@@ -514,7 +516,7 @@ function Editor({
             bare
             productId={entry.productId}
             productName={entry.name}
-            mine={<YourReview productId={entry.productId} productName={entry.name} entryId={entry.id} privateRating={entry.rating} />}
+            mine={<YourReview productId={entry.productId} productName={entry.name} entryId={entry.id} privateRating={entry.rating} canRate={canRate(library.data ?? [entry], entry.productId)} />}
           />
         ) : (
           <>

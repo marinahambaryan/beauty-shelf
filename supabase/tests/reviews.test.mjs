@@ -5,6 +5,11 @@ import { admin, as, createUser, expectDenied } from './helpers.mjs';
 // Test catalogue products (tests/fixtures/catalog.sql).
 const LIPSTICK = 'a0000000-0000-4000-8000-000000000001';
 const FOUNDATION = 'a0000000-0000-4000-8000-000000000003';
+// A shade of each, to put in a library (only people who have a product can rate it, D100).
+const LIPSTICK_SHADE = 'c0000000-0000-4000-8000-000000000101';
+const LIPSTICK_OTHER_SHADE = 'c0000000-0000-4000-8000-000000000102';
+const FOUNDATION_SHADE = 'c0000000-0000-4000-8000-000000000302';
+const SERUM_SIZE = 'c0000000-0000-4000-8000-000000001001';
 
 let alice;
 let bob;
@@ -14,6 +19,9 @@ const named = (uid, name) => as(uid, (q) => q('update profiles set display_name 
 const review = (uid, product, rating, body = null) =>
   as(uid, (q) => q('insert into product_reviews (product_id, rating, body) values ($1, $2, $3) returning *', [product, rating, body]))
     .then((r) => r[0]);
+const have = (uid, variant, status = 'owned') =>
+  as(uid, (q) => q('insert into library_items (catalog_variant_id, ownership_status) values ($1, $2) returning id', [variant, status]))
+    .then((r) => r[0].id);
 const page = (uid, product) => as(uid, (q) => q('select * from product_reviews_page($1)', [product]));
 const summary = (uid, product) => as(uid, (q) => q('select * from product_rating_summary($1)', [product])).then((r) => r[0]);
 
@@ -21,6 +29,7 @@ before(async () => {
   alice = await createUser('rev-alice');
   bob = await createUser('rev-bob');
   carol = await createUser('rev-carol');
+  for (const u of [alice, bob, carol]) await have(u, LIPSTICK_SHADE);
 });
 after(() => admin.end());
 
@@ -93,9 +102,19 @@ describe('public reviews', () => {
     await admin.query('insert into public.admins (user_id) values ($1)', [mod]);
     await expectDenied(bob, (q) => q('select * from admin_list_reviews()'), /not_admin|permission|admin/);
     const listed = await as(mod, (q) => q('select * from admin_list_reviews()'));
-    const target = listed.find((r) => r.product_id === LIPSTICK);
+    const target = listed.find((r) => r.product_id === LIPSTICK && r.body !== null);
     assert.ok(target);
-    assert.equal('user_id' in target, false, 'the console shows the review, not who wrote it');
+    // Who wrote it, how many they've posted, and whether they have it (D101).
+    assert.equal(target.user_id, alice);
+    assert.equal(target.author_name, 'Alice');
+    assert.match(target.author_email, /^rev-alice-/);
+    assert.equal(target.has_it, 'owned');
+    assert.ok(target.author_ratings >= 1);
+    const stars = listed.find((r) => r.product_id === LIPSTICK && r.body === null);
+    assert.ok(stars, 'stars-only ratings are listed too');
+    const bobs = await as(mod, (q) => q('select * from admin_list_reviews(50, 0, $1)', [bob]));
+    assert.ok(bobs.length >= 1);
+    assert.ok(bobs.every((r) => r.user_id === bob), 'narrowed to one person');
     await as(mod, (q) => q('select admin_delete_review($1)', [target.id]));
     assert.equal((await page(bob, LIPSTICK)).length, 0);
     const logged = await admin.query("select 1 from admin_activity where action = 'review.deleted' and target_id = $1", [target.id]);
@@ -105,10 +124,62 @@ describe('public reviews', () => {
   test('deleting an account removes its reviews', async () => {
     const dana = await createUser('rev-dana');
     await named(dana, 'Dana');
+    await have(dana, FOUNDATION_SHADE, 'finished');
     await review(dana, FOUNDATION, 2, 'Too dark for me.');
     await admin.query('delete from auth.users where id = $1', [dana]);
     const s = await summary(bob, FOUNDATION);
     assert.equal(s.ratings, 0);
+  });
+});
+
+describe('only people who have it can rate it (D100)', () => {
+  test('Want, or nothing at all, is not enough; Have, Empties and archived are', async () => {
+    const erin = await createUser('rev-erin');
+    await named(erin, 'Erin');
+    await expectDenied(erin, (q) => q('insert into product_reviews (product_id, rating) values ($1, 5)', [FOUNDATION]),
+      /rate_what_you_have/);
+    const item = await have(erin, FOUNDATION_SHADE, 'wishlist');
+    await expectDenied(erin, (q) => q('insert into product_reviews (product_id, rating) values ($1, 5)', [FOUNDATION]),
+      /rate_what_you_have/);
+    await as(erin, (q) => q("update library_items set ownership_status = 'finished' where id = $1", [item]));
+    await as(erin, (q) =>
+      q("update library_items set archived_at = now(), archive_reason = 'didnt_suit' where id = $1", [item]));
+    await review(erin, FOUNDATION, 2, 'Too orange on me.');
+    assert.equal((await as(erin, (q) => q('select can_rate_product($1) as ok', [FOUNDATION])))[0].ok, true);
+  });
+
+  test('another shade counts, and so does your own product linked to the catalogue', async () => {
+    const finn = await createUser('rev-finn');
+    await named(finn, 'Finn');
+    await have(finn, LIPSTICK_OTHER_SHADE);
+    await review(finn, LIPSTICK, 4);
+    const gus = await createUser('rev-gus');
+    await named(gus, 'Gus');
+    const [pp] = await as(gus, (q) =>
+      q("insert into personal_products (brand_name, name, category) values ('Estée Lauder', 'Double Wear', 'makeup') returning id"));
+    await as(gus, (q) => q("insert into library_items (personal_product_id, ownership_status) values ($1, 'owned')", [pp.id]));
+    await admin.query('update personal_products set linked_variant_id = $1 where id = $2', [FOUNDATION_SHADE, pp.id]);
+    await review(gus, FOUNDATION, 5);
+  });
+
+  test('your review stays editable after the product leaves your library', async () => {
+    const hana = await createUser('rev-hana');
+    await named(hana, 'Hana');
+    const item = await have(hana, FOUNDATION_SHADE);
+    const r = await review(hana, FOUNDATION, 3);
+    await as(hana, (q) => q('delete from library_items where id = $1', [item]));
+    await as(hana, (q) => q('update product_reviews set rating = 4 where id = $1', [r.id]));
+    const [row] = await as(hana, (q) => q('select rating from product_reviews where id = $1', [r.id]));
+    assert.equal(row.rating, 4);
+    assert.equal((await as(hana, (q) => q('select can_rate_product($1) as ok', [FOUNDATION])))[0].ok, false);
+    const mod = await createUser('rev-admin-2');
+    await admin.query('insert into public.admins (user_id) values ($1)', [mod]);
+    const [listed] = await as(mod, (q) => q('select has_it from admin_list_reviews(50, 0, $1)', [hana]));
+    assert.equal(listed.has_it, null, 'no longer in their library');
+  });
+
+  test('anonymous visitors cannot ask', async () => {
+    await expectDenied(null, (q) => q('select can_rate_product($1)', [FOUNDATION]), /permission denied/);
   });
 });
 
@@ -119,6 +190,7 @@ describe('top rated', () => {
     for (const [i, stars] of [5, 5, 4].entries()) {
       const u = await createUser(`top-${i}`);
       await named(u, `Rater ${i}`);
+      await have(u, SERUM_SIZE);
       await review(u, SERUM, stars);
       raters.push(u);
     }

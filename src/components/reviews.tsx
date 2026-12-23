@@ -49,11 +49,14 @@ export function YourReview({
   productName,
   entryId,
   privateRating,
+  canRate,
 }: {
   productId: string;
   productName: string;
   entryId?: string;
   privateRating: number | null;
+  /** In Have or Empties (D100). Without it you can still edit or delete a review you posted. */
+  canRate: boolean;
 }) {
   const mine = useMyReview(productId);
   const review = mine.data;
@@ -77,6 +80,10 @@ export function YourReview({
           </View>
           {review.body ? <AppText variant="body">{review.body}</AppText> : null}
           <AppText variant="small">{`Shared ${whenLabel(review.updatedAt)}`}</AppText>
+        </View>
+      ) : !canRate ? (
+        <View style={styles.prompt}>
+          <AppText variant="bodySoft">You can rate it once it’s in Have or Empties.</AppText>
         </View>
       ) : (
         <View style={styles.prompt}>
@@ -157,7 +164,7 @@ export function FromEveryone({
     <>
       {!s.ratings || s.average === null ? (
         <>
-          <AppText variant="bodySoft">No ratings yet — be the first.</AppText>
+          <AppText variant="bodySoft">{mine ? 'No ratings yet — be the first.' : 'No ratings yet.'}</AppText>
           {mine}
         </>
       ) : (

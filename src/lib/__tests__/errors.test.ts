@@ -19,6 +19,7 @@ describe('toAppError', () => {
   });
   test('review refusals say what to do', () => {
     expect(toAppError({ message: 'display_name_required' }).message).toMatch(/name your reviews show/);
+  expect(toAppError({ message: 'rate_what_you_have' }).message).toMatch(/Have or Empties/);
     const twice = toAppError({
       code: '23505',
       message: 'duplicate key value violates unique constraint "product_reviews_one_per_person"',

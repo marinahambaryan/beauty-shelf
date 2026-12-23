@@ -3,6 +3,8 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Admin Reviews shows who wrote it**: each rating or review (stars-only ones too) shows the author's name and email, how many products they've rated (tap to see them all) and whether they have the product (Has it, Used it up, Only in Want, Not in their products). Needs the `reviews_with_author` migration. (D101)
+- **Rate what you have**: only people with a product in Have or Empties (archived too, any shade) can rate or review it; a Want product says "You can rate it once it's in Have or Empties". Reviews you already posted stay editable. Needs the `rate_what_you_have` migration. (D100)
 - **can't find it? add it here**: Search's results end above a fixed strip with a handwritten note and a + that opens Take a photo · Paste a link · Type it in, starting from what you typed. The old Can't find it? list is gone. (D92)
 - **See a found photo on the glass before adding**: pick a photo under FOUND ONLINE and the photo square shows it cut out and standing on the shelf's glass, with Cut out / Polaroid cards to choose how it stands; or why it stays a Polaroid. (D90)
 - **Cleaner cut-outs, made on your phone**: shop and found photos are cut out by your phone itself (iPhone on iOS 17+, Android), so busy and white backgrounds work too and products stand the same size as the catalogue's. Needs a new development build. (D89)
