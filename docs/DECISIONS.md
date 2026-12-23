@@ -678,3 +678,8 @@ Names from shop pages and Open Beauty Facts arrive in capitals ("SKIN LIKE TINTE
 - **Same product twice** stays possible on purpose: D84's "Two of the same" card already offers Make it one or Keep both (a spare). No database block.
 
 Migration `20261221000000_small_fixes`.
+
+## D105 · Products' read rule looks up your products once per query
+*23 Dec 2026*
+
+The products rule (D88) was `is_public or has_product(id) or is_admin()`, and Postgres ran `has_product()`, a lookup in the caller's library, once for every private product a query touched. Measured on a copy of the schema with 50,000 products, 5,000 of them private: a search took 709 ms, its count 631 ms, browsing with no words 676 ms, and Search makes two of these each time. `my_product_ids()` returns every product the caller has, through any shade or size or a product they added that's linked to the catalogue, in one lookup; the rule is now `is_public or id = any(coalesce((select my_product_ids()), '{}')) or (select is_admin())`, where the sub-selects make both run once per query. Same copy: 32 ms, 25 ms and 39 ms. Who can see what is unchanged (private-products tests, plus a new one: having it from the catalogue, admins, never having it, removing it). Shades and shop links follow their product as before, and get the same speed-up. `has_product()` stays for the functions that use it. Migration `20261222000000_products_rule_once`.

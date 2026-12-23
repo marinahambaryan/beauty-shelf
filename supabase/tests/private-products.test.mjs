@@ -43,6 +43,24 @@ test('a second person adding the same product joins it and can see it', async ()
   assert.equal(await sees(cleo, first.product), false);
 });
 
+test('seeing a private product goes with having it, whichever way, and stops when you don\u2019t (D105)', async () => {
+  const { product } = await add(ana, 'Rule Balm');
+  // Admins see every product; their own library doesn't matter.
+  assert.equal(await sees(boss, product), true);
+  // Ben adds it from the catalogue (as a shade, not by typing it in): he sees it, with its shade.
+  const [variant] = (await admin.query('select id from product_variants where product_id = $1', [product])).rows;
+  const [li] = await as(ben, (q) => q("select * from add_variant_to_library($1, 'wishlist')", [variant.id]));
+  assert.equal(await sees(ben, product), true);
+  assert.equal((await as(ben, (q) => q('select count(*)::int as n from product_variants where product_id = $1', [product])))[0].n, 1);
+  // Cleo never had it: not the product, not its shades.
+  assert.equal(await sees(cleo, product), false);
+  assert.equal((await as(cleo, (q) => q('select count(*)::int as n from product_variants where product_id = $1', [product])))[0].n, 0);
+  // Ben removes it: it's hidden from him again (Ana still has it, so it stays in the catalogue).
+  await as(ben, (q) => q('delete from library_items where id = $1', [li.library_item_id]));
+  assert.equal(await sees(ben, product), false);
+  assert.deepEqual(await finds(ben, 'rule balm'), []);
+});
+
 test('publishing makes it findable and tells the people who have it', async () => {
   const { item, product } = await add(ana, 'Bright Cream');
   const queue = await as(boss, (q) => q('select product_id, owners from admin_private_products()'));
