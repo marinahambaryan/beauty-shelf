@@ -52,12 +52,20 @@ describe('catalogue photos', () => {
     assert.deepEqual([old.products, old.variants], [0, 0], 'the old file is now unused');
   });
 
+  test('admins can see catalogue files in storage, so the console can delete them; others can’t', async () => {
+    const rows = (uid) => as(uid, (q) => q("select name from storage.objects where bucket_id = 'catalog-images' and name = 'obf-123.jpg'"));
+    assert.equal((await rows(boss)).length, 1);
+    assert.equal((await rows(ana)).length, 0);
+    const gone = await as(boss, (q) => q("delete from storage.objects where bucket_id = 'catalog-images' and name = 'obf-123.jpg' returning name"));
+    assert.equal(gone.length, 1, 'with read and delete, an admin really deletes it');
+  });
+
   test('refuses a file that isn’t there, odd paths, and non-admins', async () => {
     await expectDenied(boss, (q) =>
       q("select admin_replace_catalog_photo('catalog-images/big-cut-cream-1.webp', 'catalog-images/nope.webp')"), /not_found/);
     await expectDenied(boss, (q) =>
       q("select admin_replace_catalog_photo('catalog-images/big-cut-cream-1.webp', 'product-photos/x.webp')"), /bad_image/);
     await expectDenied(ana, (q) =>
-      q("select admin_replace_catalog_photo('catalog-images/big-cut-cream-1.webp', 'catalog-images/obf-123.jpg')"), /not_admin|admin/);
+      q("select admin_replace_catalog_photo('catalog-images/big-cut-cream-1.png', 'catalog-images/big-cut-cream-1.webp')"), /not_admin|admin/);
   });
 });
