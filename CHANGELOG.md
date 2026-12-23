@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Your photos stay put**: your own photos are kept on the phone by where they're stored, so they no longer download again after every change, and they show offline. Links still good for a while are reused. (D106)
 - **Faster search as the catalogue grows**: the products rule looks up your products once per query instead of once per private product; about 20 times faster at 50,000 products. Needs the `products_rule_once` migration. (D105)
 - **Bug fixes from the test pass** (D104): skincare no longer guessed as fragrance or makeup (patches, sleeping packs, pads, cleansing powders; ingredient lists and "no fragrance" ignored); stars-only ratings need no display name; adding straight to Empties uses the phone's date; long sign-up names lose the trailing space. Needs the `small_fixes` migration, and `product-from-link` and `import-catalogue` redeployed.
 - **Sign-up and Settings say where your name shows**: "Shown on your profile and with reviews you write."

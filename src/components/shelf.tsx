@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { imageSource } from '@/lib/image-source';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -50,7 +51,7 @@ export function Bottle({
     return (
       <View style={{ width: photoHeight * 0.7, height: photoHeight }} accessible={false}>
         {/* Bottom-aligned so a cut-out product stands on the glass instead of floating mid-air. */}
-        <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="contain" contentPosition="bottom" transition={150} />
+        <Image source={imageSource(uri)} style={StyleSheet.absoluteFill} contentFit="contain" contentPosition="bottom" transition={150} />
       </View>
     );
   }
@@ -335,7 +336,7 @@ export function Polaroid({ uri, name, height }: { uri: string; name: string; hei
       accessible={false}
       style={[styles.polaroid, { width, height, padding: pad, paddingBottom: bottom, transform: [{ rotate: tiltOf(name) }] }]}
     >
-      <Image source={{ uri }} style={styles.polaroidPhoto} contentFit="cover" transition={150} />
+      <Image source={imageSource(uri)} style={styles.polaroidPhoto} contentFit="cover" transition={150} />
       {showName ? (
         <Text numberOfLines={1} style={[styles.polaroidName, { left: pad, right: pad, bottom: 1, fontSize: Math.round(bottom * 0.78) }]}>
           {caption}

@@ -18,13 +18,36 @@ export function newPhotoPath(userId: string, now = Date.now(), random = Math.ran
   return `${userId}/${now.toString(36)}-${random.toString(36).slice(2, 10)}.jpg`;
 }
 
-export async function signPhotos(db: Supabase, paths: string[]): Promise<Map<string, string>> {
-  const { data, error } = await db.storage.from(PHOTO_BUCKET).createSignedUrls(paths, SIGNED_URL_SECONDS);
-  if (error) throw error;
+/** A signed link is reused while it has this long left (D106); after that the path is signed again. */
+const REUSE_MS = 15 * 60_000;
+const signed = new Map<string, { url: string; until: number }>();
+
+/**
+ * Signed links for own photos. One still good for a while is reused, so a library refresh
+ * doesn't hand the screens new links for the same photos (D106); only the rest are signed,
+ * in one request. A path with no file (a cut-out not made yet) gets no link and isn't kept.
+ */
+export async function signPhotos(db: Supabase, paths: string[], now = Date.now()): Promise<Map<string, string>> {
   const urls = new Map<string, string>();
-  for (const row of data ?? []) if (row.path && row.signedUrl) urls.set(row.path, row.signedUrl);
+  const missing: string[] = [];
+  for (const p of paths) {
+    const hit = signed.get(p);
+    if (hit && hit.until - now > REUSE_MS) urls.set(p, hit.url);
+    else missing.push(p);
+  }
+  if (!missing.length) return urls;
+  const { data, error } = await db.storage.from(PHOTO_BUCKET).createSignedUrls(missing, SIGNED_URL_SECONDS);
+  if (error) throw error;
+  for (const row of data ?? []) {
+    if (!row.path || !row.signedUrl) continue;
+    urls.set(row.path, row.signedUrl);
+    signed.set(row.path, { url: row.signedUrl, until: now + SIGNED_URL_SECONDS * 1000 });
+  }
   return urls;
 }
+
+/** Forgets the reused links, on sign-out. */
+export const forgetSignedPhotos = () => signed.clear();
 
 /**
  * Uploads a prepared JPEG (see preparePhoto) and returns its storage path.

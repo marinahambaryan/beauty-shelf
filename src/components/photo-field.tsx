@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { imageSource } from '@/lib/image-source';
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -63,10 +64,10 @@ export function PhotoField({
         <View style={StyleSheet.absoluteFill} accessible accessibilityLabel={uri ? 'Photo' : 'No photo yet'} />
         {uri && framed ? (
           <View style={[styles.card, { height: height - 44 }]}>
-            <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="contain" transition={150} />
+            <Image source={imageSource(uri)} style={StyleSheet.absoluteFill} contentFit="contain" transition={150} />
           </View>
         ) : uri ? (
-          <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="contain" transition={150} />
+          <Image source={imageSource(uri)} style={StyleSheet.absoluteFill} contentFit="contain" transition={150} />
         ) : (
           (placeholder ?? <AppText variant="small">No photo yet</AppText>)
         )}
@@ -179,7 +180,7 @@ export function PhotoThumb({
         accessibilityLabel={uri ? 'Photo. Change or remove it' : 'Add a photo'}
         style={[thumb.tile, { width, height }]}
       >
-        {uri && display ? display : uri ? <Image source={{ uri }} style={thumb.image} contentFit="contain" transition={150} /> : placeholder}
+        {uri && display ? display : uri ? <Image source={imageSource(uri)} style={thumb.image} contentFit="contain" transition={150} /> : placeholder}
         {working ? (
           <View style={thumb.busy}>
             <ActivityIndicator color={colors.ink} />

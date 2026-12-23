@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { imageSource } from '@/lib/image-source';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -350,7 +351,7 @@ function Editor({
               // Your own photo stands as a Polaroid here too (D63).
               <Polaroid uri={entry.imageUrl} name={entry.name} height={200} />
             ) : entry.imageUrl ? (
-              <Image source={{ uri: entry.imageUrl }} style={StyleSheet.absoluteFill} contentFit="contain" transition={150} />
+              <Image source={imageSource(entry.imageUrl)} style={StyleSheet.absoluteFill} contentFit="contain" transition={150} />
             ) : (
               <Bottle uri={null} category={entry.category} name={entry.name} sub={entry.variant} scale={2} />
             )}

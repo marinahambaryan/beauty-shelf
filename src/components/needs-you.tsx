@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Image } from 'expo-image';
+import { imageSource } from '@/lib/image-source';
 import { ActivityIndicator, Animated, Easing, LayoutAnimation, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useCombineEntries, useUpdateItem } from '@/data/mutations';
@@ -69,7 +70,7 @@ export function NeedsCard({ cards }: { cards: readonly AttentionCard[] }) {
           <View style={styles.picture} accessible={false} importantForAccessibility="no-hide-descendants">
             <View style={styles.pictureClip}>
               {card.imageUrl ? (
-                <Image source={{ uri: card.imageUrl }} style={styles.photo} contentFit="contain" transition={150} />
+                <Image source={imageSource(card.imageUrl)} style={styles.photo} contentFit="contain" transition={150} />
               ) : (
                 <Bottle uri={null} category={card.category} name={card.name} scale={0.62} />
               )}

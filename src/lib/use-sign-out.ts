@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { forgetSignedPhotos } from '@/data/photos';
 import { forgetCache } from './query-persist';
 import { requireSupabase } from './supabase';
 
@@ -17,6 +18,7 @@ export function useSignOut() {
       if (error) throw error;
       // The copy of this account kept for offline use goes too (D39).
       if (userId) await forgetCache(userId);
+      forgetSignedPhotos();
     },
     onSuccess: () => queryClient.clear(),
   });

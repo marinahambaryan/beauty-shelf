@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { imageSource } from '@/lib/image-source';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -133,7 +134,7 @@ function Picture({ entry: e, type }: { entry: DiaryEntry; type: ProductEventType
     <View style={styles.tile}>
       <View style={styles.tileClip}>
         {e.imageUrl ? (
-          <Image source={{ uri: e.imageUrl }} style={styles.photo} contentFit="contain" transition={150} />
+          <Image source={imageSource(e.imageUrl)} style={styles.photo} contentFit="contain" transition={150} />
         ) : (
           <Bottle uri={null} category={e.category} name={e.short} scale={0.42} />
         )}
