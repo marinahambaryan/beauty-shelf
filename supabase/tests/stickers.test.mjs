@@ -33,11 +33,19 @@ describe('a product in several places (D42)', () => {
   test('using it up counts, keeps it on your list, and buying it again clears the list', async () => {
     await as(alice, (q) => q("update library_items set ownership_status = 'finished', finished_at = current_date where id = $1", [item]));
     assert.deepEqual(await row(item), { ownership_status: 'finished', on_list: true, times_used_up: 1 });
-    await as(alice, (q) => q("update library_items set ownership_status = 'owned', finished_at = null where id = $1", [item]));
+    // Buying it again: back to Have, keeping the used-up date (D71).
+    await as(alice, (q) => q("update library_items set ownership_status = 'owned' where id = $1", [item]));
     assert.deepEqual(await row(item), { ownership_status: 'owned', on_list: false, times_used_up: 1 });
     assert.equal((await kinds(item)).at(-1), 'repurchased', 'clearing the list on buying it again is not its own event');
     await as(alice, (q) => q("update library_items set ownership_status = 'finished', finished_at = current_date where id = $1", [item]));
     assert.equal((await row(item)).times_used_up, 2);
+  });
+
+  test('"Not used up?" takes one off the count and its Used up line from the history (D71)', async () => {
+    const before = (await kinds(item)).filter((k) => k === 'finished').length;
+    await as(alice, (q) => q("update library_items set ownership_status = 'owned', finished_at = null where id = $1", [item]));
+    assert.equal((await row(item)).times_used_up, 1);
+    assert.equal((await kinds(item)).filter((k) => k === 'finished').length, before - 1);
   });
 
   test('a product in Want is on your list already; the flag stays off', async () => {

@@ -69,6 +69,20 @@ describe('catalog', () => {
     await expectDenied(null, (q) => q("select * from search_catalog('lip')"), /permission denied/);
   });
 
+  test('anonymous visitors can call no function at all, and none runs on a caller’s search_path (D102)', async () => {
+    const { rows: anon } = await admin.query(`
+      select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
+         and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')`);
+    assert.deepEqual(anon.map((r) => r.proname), []);
+    const { rows: loose } = await admin.query(`
+      select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname = 'public' and p.proconfig is null
+         and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')`);
+    assert.deepEqual(loose.map((r) => r.proname), []);
+    await expectDenied(null, (q) => q("select count_catalog('lip', null)"), /permission denied/);
+  });
+
   test('users cannot modify the catalog', async () => {
     await expectDenied(alice, (q) => q("update products set name = 'x'"), /permission denied/);
     await expectDenied(alice, (q) => q("insert into brands (name) values ('Fake')"), /permission denied/);

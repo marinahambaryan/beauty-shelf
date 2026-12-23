@@ -61,7 +61,7 @@ export default function SignUpScreen() {
         render={({ field, fieldState }) => (
           <TextField
             label="What should we call you?"
-            hint="Optional. Shown on your profile."
+            hint="Optional. Shown on your profile and with reviews you write."
             placeholder="Your first name"
             value={field.value}
             onChangeText={field.onChange}

@@ -76,7 +76,7 @@ export default function SettingsScreen() {
     <Screen bottomInset>
       <TopBar onBack={() => goBack('/profile')} title="Settings" />
 
-      <Section label="Your name" footer="Shown on your profile and next to ratings and reviews you share.">
+      <Section label="Your name" footer="Shown on your profile and with reviews you write.">
         <TextField
           label="Display name"
           placeholder="What should we call you?"

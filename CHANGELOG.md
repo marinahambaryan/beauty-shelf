@@ -3,6 +3,9 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Sign-up and Settings say where your name shows**: "Shown on your profile and with reviews you write."
+- **Admin: tidy names**: names in capitals or not in Latin letters are flagged on Recently added and To publish; a product's page offers a tidied name and has **Other names**, which search also finds it by. Needs the `product_other_names` migration. (D103)
+- **Security tidy-up**: fixed search paths on 11 functions, no EXECUTE on trigger functions, nothing callable signed out. Needs the `security_tidy_up` migration. (D102)
 - **Admin Reviews shows who wrote it**: each rating or review (stars-only ones too) shows the author's name and email, how many products they've rated (tap to see them all) and whether they have the product (Has it, Used it up, Only in Want, Not in their products). Needs the `reviews_with_author` migration. (D101)
 - **Rate what you have**: only people with a product in Have or Empties (archived too, any shade) can rate or review it; a Want product says "You can rate it once it's in Have or Empties". Reviews you already posted stay editable. Needs the `rate_what_you_have` migration. (D100)
 - **can't find it? add it here**: Search's results end above a fixed strip with a handwritten note and a + that opens Take a photo · Paste a link · Type it in, starting from what you typed. The old Can't find it? list is gone. (D92)

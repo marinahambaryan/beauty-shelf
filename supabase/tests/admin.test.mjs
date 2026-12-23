@@ -225,6 +225,22 @@ describe('catalogue editing', () => {
     assert.equal((await as(alice, (q) => q(`select * from search_catalog('first cream')`))).length, 1);
   });
 
+  test('other names are found by search, cleaned up, and admins only (D103)', async () => {
+    const id = await as(owner, (q) => q(`select admin_save_product(null, 'New Label', 'Scalp Essence', 'haircare')`)).then(one);
+    const saved = await as(owner, (q) =>
+      q('select admin_set_product_other_names($1, $2)', [id, ['  头皮精华露 ', '', 'scalp essence', '头皮精华露', 'Old Name']])).then(one);
+    assert.deepEqual(saved, ['头皮精华露', 'Old Name'], 'trimmed, no blanks, no repeats, not the name itself');
+    assert.equal((await as(alice, (q) => q(`select * from search_catalog('头皮精华露')`))).length, 1);
+    assert.equal((await as(alice, (q) => q(`select * from search_catalog('new label old name')`))).length, 1);
+    await expectDenied(alice, (q) => q('select admin_set_product_other_names($1, $2)', [id, ['x']]), /not_admin|admin|permission/);
+    await expectDenied(owner, (q) =>
+      q('select admin_set_product_other_names($1, $2)', [id, Array.from({ length: 11 }, (_, i) => `Name ${i}`)]), /too_many_names/);
+    await as(owner, (q) => q('select admin_set_product_other_names($1, $2)', [id, []]));
+    assert.equal((await as(alice, (q) => q(`select * from search_catalog('头皮精华露')`))).length, 0);
+    const p = await as(owner, (q) => q('select admin_get_product($1)', [id])).then(one);
+    assert.deepEqual(p.other_names, []);
+  });
+
   test('brand matching ignores case', async () => {
     await as(owner, (q) => q(`select admin_save_product(null, 'new label', 'Second Cream', 'skincare')`));
     const brands = await as(owner, (q) => q('select admin_list_brands()')).then(one);
