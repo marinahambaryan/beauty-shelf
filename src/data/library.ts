@@ -4,7 +4,7 @@ import { variantText } from '@/domain/variant';
 import { catalogImageUrl } from './images';
 import { cutOutLater, cutoutPathOf, saveCutout } from './cutout';
 import { removePhotos, signPhotos, uploadPhoto } from './photos';
-import { isArchiveReason } from '@/domain/library';
+import { isArchiveReason, todayISO } from '@/domain/library';
 import type {
   ArchiveReason,
   OwnershipStatus,
@@ -259,6 +259,8 @@ export async function addVariantToLibrary(
     p_status: input.status,
     p_usage: input.usage ?? undefined,
     p_notes: input.notes ?? undefined,
+    // Used up today means the phone's today, not the database's UTC day (D104).
+    p_finished_at: input.status === 'finished' ? todayISO() : undefined,
   });
   if (error) throw error;
   const row = data?.[0];
@@ -293,6 +295,7 @@ export async function createPersonalProduct(
     p_image_path: input.imagePath ?? undefined,
     p_source_url: input.sourceUrl ?? undefined,
     p_image_from_shop: input.imageFromShop ?? undefined,
+    p_finished_at: input.status === 'finished' ? todayISO() : undefined,
   });
   if (error) throw error;
   return data;

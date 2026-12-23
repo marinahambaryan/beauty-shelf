@@ -298,7 +298,7 @@ isOneToOne: false
           }
           Functions: {
             "add_variant_to_library":
-{ Args: { "p_notes"?: string,"p_status": Database["public"]['Enums']["ownership_status"],"p_usage"?: Database["public"]['Enums']["usage_status"],"p_variant_id": string }; Returns: {
+{ Args: { "p_notes"?: string,"p_status": Database["public"]['Enums']["ownership_status"],"p_usage"?: Database["public"]['Enums']["usage_status"],"p_variant_id": string,"p_finished_at"?: string }; Returns: {
               "created": boolean,"library_item_id": string
             }[]
                            },
@@ -399,7 +399,7 @@ isOneToOne: false
         isSetofReturn: false
       } },
 "create_personal_product":
-{ Args: { "p_brand_name": string,"p_category": Database["public"]['Enums']["product_category"],"p_image_path"?: string,"p_name": string,"p_notes"?: string,"p_image_from_shop"?: boolean,"p_source_url"?: string,"p_status": Database["public"]['Enums']["ownership_status"],"p_variant_label"?: string,"p_shade_name"?: string,"p_size_label"?: string }; Returns: string
+{ Args: { "p_brand_name": string,"p_category": Database["public"]['Enums']["product_category"],"p_image_path"?: string,"p_name": string,"p_notes"?: string,"p_image_from_shop"?: boolean,"p_source_url"?: string,"p_status": Database["public"]['Enums']["ownership_status"],"p_variant_label"?: string,"p_shade_name"?: string,"p_size_label"?: string,"p_finished_at"?: string }; Returns: string
                            },
 "ensure_brand":
 { Args: { "p_name": string }; Returns: string

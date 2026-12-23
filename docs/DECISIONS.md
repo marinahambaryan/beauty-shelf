@@ -667,3 +667,14 @@ From the Supabase advisor (11 Dec test pass). The 11 functions without a fixed `
 *23 Dec 2026*
 
 Names from shop pages and Open Beauty Facts arrive in capitals ("SKIN LIKE TINTED MOISTURIZER") or only in the brand's own script ("头皮精华露"), and the app shows names as stored. The admin console now flags both, as "In capitals" and "Not in Latin letters", on Recently added and To publish. On a product's page it explains under Name and, for capitals, offers a tidied name (`src/lib/names.ts`: words capitalised, small words lower, SPF, PDRN, sizes and percentages kept) that fills the field for the admin to save. A name in capitals made only of words kept in capitals ("SPF 50 PA++++") isn't flagged; nor are mixed styles a brand uses ("milky GLAZED") or brand names (NARS, COSRX). Products get `other_names` (up to 10): search finds a product by any of them, the app shows only the name. So a product named in another script can take the brand's English name and keep the original as an other name (`admin_set_product_other_names`, logged). Migration `20261220000000_product_other_names`.
+
+## D104 · Bugs from the 11 Dec test pass
+*23 Dec 2026*
+
+- **Category guessing.** Skincare names with no skincare word in them (spot patch, sleeping pack, toner pads, cleansing powder or balm, conditioning milk, mist) fell through to the description. There an ingredient list's "Parfum", or "no artificial fragrance", read as *fragrance*, and "Cleansing Powder" read as makeup. The skincare words now cover these, and a group of them is checked before makeup's "powder". Ingredient lists ("Ingredients: …", "INCI: …", to the end of the line), "no/without/free from … fragrance" with up to two words between, "Fragrance: none" and "unscented" no longer count. "Setting mist" is makeup. `supabase/functions/_shared/product-page.ts`, copied into the admin's `src/lib/product-page.ts`, which had fallen out of step (it lacked the lip-care rule); `product-from-link` and `import-catalogue` need redeploying.
+- **Stars without a name.** A stars-only rating shows no name, so it no longer needs one; a written review does, including when text is added to stars later. The review screen asks for the name only once you write something. Copy: "Your stars are public. A review you write shows with your name."
+- **The Empties date is the phone's.** `add_variant_to_library` and `create_personal_product` take `p_finished_at`; the app sends today in the phone's time zone when adding to Empties, so from midnight to 4 am in Yerevan it isn't yesterday. Without it the database stamps its own; more than a day ahead is taken as tomorrow at most.
+- **Sign-up name** cut at 60 is trimmed after cutting; names saved with spaces at either end were trimmed.
+- **Same product twice** stays possible on purpose: D84's "Two of the same" card already offers Make it one or Keep both (a spare). No database block.
+
+Migration `20261221000000_small_fixes`.

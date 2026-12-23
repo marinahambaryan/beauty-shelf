@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Bug fixes from the test pass** (D104): skincare no longer guessed as fragrance or makeup (patches, sleeping packs, pads, cleansing powders; ingredient lists and "no fragrance" ignored); stars-only ratings need no display name; adding straight to Empties uses the phone's date; long sign-up names lose the trailing space. Needs the `small_fixes` migration, and `product-from-link` and `import-catalogue` redeployed.
 - **Sign-up and Settings say where your name shows**: "Shown on your profile and with reviews you write."
 - **Admin: tidy names**: names in capitals or not in Latin letters are flagged on Recently added and To publish; a product's page offers a tidied name and has **Other names**, which search also finds it by. Needs the `product_other_names` migration. (D103)
 - **Security tidy-up**: fixed search paths on 11 functions, no EXECUTE on trigger functions, nothing callable signed out. Needs the `security_tidy_up` migration. (D102)

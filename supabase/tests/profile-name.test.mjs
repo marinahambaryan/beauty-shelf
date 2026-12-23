@@ -26,4 +26,7 @@ describe('the sign-up name becomes the display name', () => {
   test('cut to 60 characters, like the display_name check', async () => {
     assert.equal((await signUp({ name: 'x'.repeat(80) })).length, 60);
   });
+  test('a name cut at a space keeps no space at the end (D104)', async () => {
+    assert.equal(await signUp({ name: `${'x'.repeat(59)} and more` }), 'x'.repeat(59));
+  });
 });

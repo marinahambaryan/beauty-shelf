@@ -34,8 +34,19 @@ before(async () => {
 after(() => admin.end());
 
 describe('public reviews', () => {
-  test('posting needs a display name, and one review per person and product', async () => {
-    await expectDenied(alice, (q) => q('insert into product_reviews (product_id, rating) values ($1, 5)', [LIPSTICK]),
+  test('stars need no name; a written review does, also when text is added later (D104)', async () => {
+    const ida = await createUser('rev-ida');
+    await have(ida, LIPSTICK_SHADE);
+    const r = await review(ida, LIPSTICK, 4);
+    assert.equal(r.body, null);
+    await expectDenied(ida, (q) => q("update product_reviews set body = 'Lovely' where id = $1", [r.id]), /display_name_required/);
+    await named(ida, 'Ida');
+    await as(ida, (q) => q("update product_reviews set body = 'Lovely' where id = $1", [r.id]));
+    await as(ida, (q) => q('delete from product_reviews where id = $1', [r.id]));
+  });
+
+  test('a written review needs a display name, and one review per person and product', async () => {
+    await expectDenied(alice, (q) => q("insert into product_reviews (product_id, rating, body) values ($1, 5, 'Nice')", [LIPSTICK]),
       /display_name_required/);
     await named(alice, 'Alice');
     const r = await review(alice, LIPSTICK, 5, '  Lasts all day.  ');

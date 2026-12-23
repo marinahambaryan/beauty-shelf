@@ -72,13 +72,16 @@ function ReviewForm({
   const entry = useLibraryItem(entryId).entry;
   const updateItem = useUpdateItem();
 
+  // Stars alone show no name; only a written review does, so only then is a name needed (D104).
+  const needsName = !hasName && body.trim() !== '';
+
   const post = () => {
     const text = reviewBodySchema.safeParse(body);
     const display = displayNameSchema.safeParse(name);
     const next = {
       rating: rating ? undefined : 'Choose 1 to 5 stars.',
       body: text.success ? undefined : text.error.issues[0]?.message,
-      name: hasName ? undefined : display.success && display.data ? undefined : 'Add the name your reviews show.',
+      name: !needsName || (display.success && display.data) ? undefined : 'Add the name your reviews show.',
     };
     setErrors(next);
     if (next.rating || next.body || next.name || !rating || !text.success) return;
@@ -88,7 +91,7 @@ function ReviewForm({
         rating,
         body: text.data,
         existing,
-        displayName: hasName || !display.success ? undefined : (display.data ?? undefined),
+        displayName: !needsName || !display.success ? undefined : (display.data ?? undefined),
       },
       {
         onSuccess: () => {
@@ -116,7 +119,7 @@ function ReviewForm({
       <AppText variant="heading">{productName}</AppText>
 
       <View style={styles.notice}>
-        <AppText variant="body">Your stars, your review and your name are public.</AppText>
+        <AppText variant="body">Your stars are public. A review you write shows with your name.</AppText>
         <AppText variant="bodySoft">Your library, status, notes and dates stay private.</AppText>
       </View>
 
@@ -135,7 +138,7 @@ function ReviewForm({
         maxLength={2000}
       />
 
-      {!hasName ? (
+      {needsName ? (
         <TextField
           label="Your name on reviews"
           placeholder="e.g. Marina H."

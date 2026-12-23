@@ -68,7 +68,7 @@ export function YourReview({
       right={
         <View style={styles.publicTag}>
           <Icon name="globe" size={14} strokeWidth={2} />
-          <Text style={styles.publicLabel}>Public, with your name</Text>
+          <Text style={styles.publicLabel}>Public</Text>
         </View>
       }
     >
@@ -97,7 +97,7 @@ export function YourReview({
             </>
           ) : (
             <>
-              <AppText variant="bodySoft">Rate it for everyone. Your stars and review show with your name.</AppText>
+              <AppText variant="bodySoft">Rate it for everyone. A review you write shows with your name.</AppText>
               <Button label="Rate and review" variant="secondary" onPress={open} />
             </>
           )}

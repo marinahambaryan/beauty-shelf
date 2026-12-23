@@ -164,6 +164,23 @@ describe('helpers', () => {
     expect(guessCategory('Shower Gel')).toBe('body');
     expect(guessCategory('Body Mist')).toBe('fragrance');
   });
+  it('knows skincare that used to land elsewhere (D104)', () => {
+    expect(guessCategory('Wonder Releaf Centella Spot Patch')).toBe('skincare');
+    expect(guessCategory('Luminous Ceramide Sleeping Pack')).toBe('skincare');
+    expect(guessCategory('Heartleaf 77% Clear Pad')).toBe('skincare');
+    expect(guessCategory('Rice Enzyme Brightening Cleansing Powder')).toBe('skincare');
+    expect(guessCategory('Pro-Collagen Black Cherry Cleansing Balm')).toBe('skincare');
+    expect(guessCategory('Peach 77 Niacin Conditioning Milk')).toBe('skincare');
+    expect(guessCategory('Facial Mist')).toBe('skincare');
+    expect(guessCategory('Makeup Setting Mist')).toBe('makeup');
+  });
+  it('is not fooled by fragrance in an ingredient list or a "none" (D104)', () => {
+    expect(guessCategory(null, 'Calms spots overnight. Ingredients: Hydrocolloid, Centella Extract, Fragrance (Parfum)')).toBeNull();
+    expect(guessCategory(null, 'An overnight mask. Contains no artificial fragrance.')).toBe('skincare');
+    expect(guessCategory(null, 'Fragrance: none')).toBeNull();
+    expect(guessCategory(null, 'Unscented and gentle')).toBeNull();
+    expect(guessCategory(null, 'A warm amber perfume.\nIngredients: Alcohol, Parfum')).toBe('fragrance');
+  });
   it('lets an earlier text decide before a later one', () => {
     // Name first, then a description that mentions hair and fragrance.
     expect(guessCategory('Skin Tint Foundation', 'Lightweight, fragrance-free and kind to hair and skin')).toBe('makeup');
