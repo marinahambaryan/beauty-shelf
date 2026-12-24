@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, type ViewInstance } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, type StyleProp, type ViewInstance, type ViewStyle } from 'react-native';
 import Svg, { G, Path, Rect } from 'react-native-svg';
 
 import { JAR_MONTHS, packDateOf, packLabel, packParts } from '@/domain/expiry';
@@ -293,13 +293,21 @@ export function ExpiryRow({
 }
 
 /** Mounted only while open, so it reports its place once each time the row opens. */
-function RowBody({ onOpened, children }: { onOpened?: (y: number, height: number) => void; children: ReactNode }) {
+export function RowBody({
+  onOpened,
+  style = styles.rowBody,
+  children,
+}: {
+  onOpened?: (y: number, height: number) => void;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
   const body = useRef<ViewInstance>(null);
   const told = useRef(false);
   return (
     <View
       ref={body}
-      style={styles.rowBody}
+      style={style}
       onLayout={() => {
         if (told.current) return;
         told.current = true;

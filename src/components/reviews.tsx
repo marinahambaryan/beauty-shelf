@@ -8,7 +8,7 @@ import { whenLabel } from '@/domain/events';
 import { starFill } from '@/domain/rating';
 import { colors, fonts, space, text } from '@/theme/tokens';
 import { Icon } from './icons';
-import { AppText, Button, TextAction } from './ui';
+import { AppText, Button, LoadingState, TextAction } from './ui';
 
 /** Five small stars, filled up to the rating (an average can end on a half); read as one value. */
 export function Stars({ value, size = 14 }: { value: number; size?: number }) {
@@ -95,7 +95,9 @@ export function YourReview({
         )
       }
     >
-      {mine.isPending ? null : review ? (
+      {mine.isPending ? (
+        <LoadingState label="Loading your rating" />
+      ) : review ? (
         <View style={styles.mine}>
           <View style={styles.mineHead}>
             <Stars value={review.rating} size={18} />

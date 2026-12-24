@@ -1,3 +1,4 @@
+import { usePathname } from 'expo-router';
 import { TabList, TabSlot, TabTrigger, Tabs, type TabTriggerSlotProps } from 'expo-router/ui';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,16 +18,21 @@ export default function AppTabs() {
   const online = useOnline();
   // Home hides the bar while its Have tray is open (D41).
   const hidden = useTabBarHidden();
+  // Search has its bar right above the tabs: there the offline pill goes to the top instead of over it.
+  const searching = usePathname().startsWith('/search');
   const bottom = Math.max(insets.bottom, space.lg) + space.sm;
   return (
     <Tabs style={styles.root}>
       <TabSlot />
       {online || hidden ? null : (
-        // Sits just above the tab bar on every tab while there's no connection (D39).
-        <View style={[styles.offline, { bottom: bottom + 64 }]} pointerEvents="none" accessibilityLiveRegion="polite">
+        // Sits just above the tab bar while there's no connection (D39).
+        <View style={[styles.offline, searching ? { top: insets.top + space.xs } : { bottom: bottom + 64 }]} pointerEvents="none" accessibilityLiveRegion="polite">
           <View style={styles.offlineDot} />
-          <Text style={styles.offlineLabel} accessibilityLabel="You’re offline. Showing what’s saved on this phone. Changes can’t be saved.">
-            Offline · showing what’s saved
+          <Text
+            style={styles.offlineLabel}
+            accessibilityLabel={searching ? 'You’re offline. Search works once you’re connected again.' : 'You’re offline. Showing what’s saved on this phone. Changes can’t be saved.'}
+          >
+            {searching ? 'Offline · search needs a connection' : 'Offline · showing what’s saved'}
           </Text>
         </View>
       )}

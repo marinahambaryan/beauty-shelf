@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ArchivedPanel, ExpiredBand } from '@/components/archive-panel';
 import { Icon } from '@/components/icons';
-import { ExpiryRow, LastsPicker, monthsLabel, PackPicker, packLabel } from '@/components/expiry';
+import { ExpiryRow, LastsPicker, monthsLabel, PackPicker, packLabel, RowBody } from '@/components/expiry';
 import { RatingInput } from '@/components/rating';
 import { canRate } from '@/domain/rating';
 import { FromEveryone, RatingLine, YourReview } from '@/components/reviews';
@@ -404,6 +404,8 @@ function Editor({
     setForm(toForm(entry));
     setErrors({});
     setOpen(null);
+    // "Nothing was saved" goes with the changes it was about.
+    update.reset();
   };
   // Leaving with unsaved changes, by Back or a swipe, asks first; not while they save, or when
   // the product itself is being removed.
@@ -462,7 +464,7 @@ function Editor({
         }}
         onScrollBeginDrag={foldShops}
         bottomInset
-        contentStyle={[styles.content, { paddingTop: 0, paddingBottom: insets.bottom + (dirty || update.isError ? SAVE_BAR : space.xxxl) }]}
+        contentStyle={[styles.content, { paddingTop: 0, paddingBottom: insets.bottom + (dirty || update.isError || open ? SAVE_BAR : space.xxxl) }]}
       >
         {/* A tap on the photo that nothing on it takes folds the shops back. */}
         <View style={[styles.hero, { height: insets.top + PHOTO }]} onStartShouldSetResponder={() => true} onResponderRelease={foldShops}>
@@ -759,6 +761,7 @@ function Editor({
                       value={form.repurchaseIntent ? repurchaseLabel[form.repurchaseIntent] : 'Not set'}
                       open={open === 'again'}
                       onPress={() => toggle('again')}
+                      onOpened={revealOpened}
                     >
                       <Chips
                         options={REPURCHASE_INTENTS.map((r) => ({ value: r, label: repurchaseLabel[r] }))}
@@ -776,6 +779,7 @@ function Editor({
                         value={form.rating ? `${form.rating} of 5` : 'Not rated'}
                         open={open === 'rating'}
                         onPress={() => toggle('rating')}
+                        onOpened={revealOpened}
                       >
                         <RatingInput value={form.rating} onChange={(r) => set('rating', r)} />
                       </Detail>
@@ -822,6 +826,7 @@ function Detail({
   sub,
   open = false,
   onPress,
+  onOpened,
   children,
 }: {
   label: string;
@@ -829,6 +834,8 @@ function Detail({
   sub?: string;
   open?: boolean;
   onPress?: () => void;
+  /** Where the opened part is on screen, so the page can bring it above the Save bar. */
+  onOpened?: (y: number, height: number) => void;
   children?: ReactNode;
 }) {
   const content = (
@@ -864,7 +871,11 @@ function Detail({
           {content}
         </View>
       )}
-      {open && children ? <View style={styles.detailEditor}>{children}</View> : null}
+      {open && children ? (
+        <RowBody onOpened={onOpened} style={styles.detailEditor}>
+          {children}
+        </RowBody>
+      ) : null}
     </View>
   );
 }

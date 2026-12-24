@@ -182,6 +182,8 @@ export default function HomeScreen() {
     const ids = products.map((p) => p.key);
     ids.splice(at ?? ids.length, 0, key);
     saveOrder(ids);
+    // It goes last, which may be under the tray: show it, once it's drawn.
+    if (at === undefined && products.length) setTimeout(() => scroller.current?.scrollToEnd({ animated: !reduceMotion }), 100);
   };
   const moveOnRoutine = (from: number, to: number) => saveOrder(moveId(products.map((p) => p.key), from, to));
   // − removes a product from the routine; it stays in Have. Its note on the glass goes with it, so ask first.
