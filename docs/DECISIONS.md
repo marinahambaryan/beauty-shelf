@@ -745,3 +745,28 @@ A photo picked on Find it online came back to New product as the plain photo: th
 ## D115 · After removing a product: back where you came from, with a message (25 Dec 2026)
 
 "I never had it" (D114) removed the product but left you on "This isn't in your products": the sheet that asked was gone as soon as the product left your list, and its "go back" never ran. Removing a product, from that sheet or from ⋯ › Remove from my products, now waits on the save itself, goes back to the screen you came from (Profile if there's none) and shows "Removed {name}" there, for 4 seconds, without Undo (it's deleted). The message comes from one app-wide spot (`lib/toast.ts`, `GlobalToast` in the root layout) that any screen can use. The "isn't in your products" page, for when you do land there, now has a Go to my products button.
+
+## D116 · A night of using the app like a person (25 Dec 2026)
+
+The whole app was read for bugs, then used screen by screen on the simulator against the local database, with an empty account, a small one, a normal one and a very full one (36 products, 18 on the shelf), offline, with very large text and in a 320-point-wide window. What changed, by area:
+
+- **Shelf on Home:** a product held in edit mode could get stuck or jump back when the others moved to another ledge. A touch belongs to the view it started on, so the shelf you touched now stays put, out of sight, while a copy on top shows the new order. The page scrolls while you hold a product near its top or the tray. Tapping a product in the tray scrolls to where it lands. A full tray says so and hides its hint and filters.
+- **Undo** for Used up and Toss it puts the product back in its place on the shelf with its note. It can't restore its place under Recently added, which the database sets.
+- **Leaving with changes** asks Keep editing or Discard, on a product, a review and New product. Discard also clears an old error.
+- **Dates:** opening a date row no longer fills in a date you didn't choose; 24 months no longer reads as 25; "No opening date" replaces "Not opened yet", which wasn't always true.
+- **Adding:** New product, a link and a photo say when you already have the product, in every shade and place, and offer "Add another one". Brand's Next key goes to Product name. A refused camera offers Open Settings.
+- **Signing in and out:** Log out and Delete account always finish, even offline or with an old sign-in, and clear the photos kept on the phone. Deleting says "Your account is deleted". The reset page names the account it's for. "Your name" replaces "What should we call you?" (D35).
+- **Errors:** a struggling server is no longer called being offline. A waiting rating says you're offline instead of showing nothing, and on Search the offline pill sits at the top, off the search field.
+- **Removing** a product you added that isn't public yet says you'd have to add it again; it used to say "It stays in Beauty Shelf", which was no help as search couldn't find it.
+- **Same words everywhere:** "Buy again?" is Yes / Not sure / No on both pages (New product said Maybe).
+
+## D117 · Text grows with the phone's setting, up to a limit (25 Dec 2026)
+
+With the phone's largest text sizes, words broke letter by letter, tabs overlapped and notes covered products. All text now comes from `components/text.tsx`: reading text grows up to 1.6 times (`TEXT_GROWS`), and text in a fixed space (tabs, buttons, chips, notes over the shelf, stickers) up to 1.2 times (`TEXT_GROWS_LITTLE`). Import `Text` from there, not from `react-native`.
+
+## D118 · Accents in search, and names from older shop pages: written, not on the hosted database yet (25 Dec 2026)
+
+- `20261227000000_match_accents.sql` makes search and brand matching ignore accents and apostrophes ("loreal" finds L'Oréal), and gives brands in other alphabets (라운드랩) a key, so adding one no longer fails with "Add a brand."
+- The `product-from-link` function reads pages in older encodings (windows-1251, euc-kr), so names from some Russian and Korean shops no longer come out garbled.
+
+Both are tested locally. The app works the same without them until they're deployed.
