@@ -347,7 +347,11 @@ export default function HomeScreen() {
                 </View>
                 <EmptyWords
                   title="Pick what you use every day"
-                  body={`You have ${owned.length} ${owned.length === 1 ? 'product' : 'products'} in Have. Choose up to ${SHELF_CAPACITY} for your shelf, then drag them into place.`}
+                  body={
+                    owned.length === 1
+                      ? 'You have 1 product in Have. If you use it every day, put it on your shelf.'
+                      : `You have ${owned.length} products in Have. Choose up to ${SHELF_CAPACITY} for your shelf, then drag them into place.`
+                  }
                   action={<PillButton label="Choose from Have" onPress={() => setEditing(true)} />}
                 />
               </>

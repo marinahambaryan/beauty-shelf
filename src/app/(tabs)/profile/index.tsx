@@ -268,7 +268,8 @@ export default function ProfileScreen() {
           </View>
           <EmptyWords
             center
-            title={EMPTY[status].title}
+            // "Yet" is for a new shelf; after you finish or give away the last one it's empty for now.
+            title={status === 'owned' && data.length ? 'Nothing in Have right now' : EMPTY[status].title}
             body={EMPTY[status].body}
             action={emptyAction ? <PillButton label={emptyAction.label} onPress={() => (status === 'owned' ? setAddOpen(true) : router.navigate('/search'))} /> : undefined}
           />

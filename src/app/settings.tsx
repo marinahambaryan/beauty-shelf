@@ -12,6 +12,7 @@ import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
 import { forgetRecentSearches } from '@/lib/recent-searches';
 import { requireSupabase } from '@/lib/supabase';
+import { showToast } from '@/lib/toast';
 import { endSession, useSignOut } from '@/lib/use-sign-out';
 import { colors, radius, space } from '@/theme/tokens';
 
@@ -57,7 +58,10 @@ export default function SettingsScreen() {
       await endSession(userId);
       await forgetRecentSearches(userId);
     },
-    onSuccess: () => queryClient.clear(),
+    onSuccess: () => {
+      queryClient.clear();
+      showToast('Your account is deleted');
+    },
   });
 
   const askDelete = () => {
