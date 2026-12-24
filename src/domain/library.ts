@@ -275,16 +275,21 @@ export function daysUntil(date: string, now = new Date()): number {
   return Math.round((target - today) / 86_400_000);
 }
 
+/** Days as whole months, by the average month: 30 a month turned two years into "25 months". */
+export function monthsIn(days: number): number {
+  return Math.round(days / 30.44);
+}
+
 /** "3 weeks left", "5 days left", "expired 2 days ago" — for a best-before date. */
 export function timeLeftLabel(days: number): string {
   if (days === -1) return 'expired yesterday';
-  if (days <= -60) return `expired ${Math.round(-days / 30)} months ago`;
+  if (days <= -60) return `expired ${monthsIn(-days)} months ago`;
   if (days < 0) return `expired ${-days} days ago`;
   if (days === 0) return 'expires today';
   if (days === 1) return '1 day left';
   if (days < 14) return `${days} days left`;
   if (days < 60) return `${Math.round(days / 7)} weeks left`;
-  return `${Math.round(days / 30)} months left`;
+  return `${monthsIn(days)} months left`;
 }
 
 /** The same as a full thought, for a product still in date: "Expires in 9 days", "Expires today". */

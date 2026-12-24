@@ -203,7 +203,7 @@ export default function HomeScreen() {
     const product = products.find((p) => p.key === key);
     const takeOff = () => saveOrder(latest.current.products.map((p) => p.key).filter((k) => k !== key));
     if (!product?.note || process.env.EXPO_OS === 'web') return takeOff();
-    Alert.alert(`Remove ${product.name} from your routine?`, 'It stays in Have. Its note on the glass goes.', [
+    Alert.alert(`Remove ${product.name} from your routine?`, 'It stays in Have. Its shelf note is deleted.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Remove', style: 'destructive', onPress: takeOff },
     ]);
@@ -213,6 +213,8 @@ export default function HomeScreen() {
   const undo = useUndoLeftHave();
   const spotsOf = useShelfSpots();
   const [toast, setToast] = useState<{ key: number; message: string; undo?: () => void } | null>(null);
+  // The line under the title shows only once something runs under it; at the top it cut the title off from its subtitle.
+  const [scrolled, setScrolled] = useState(false);
   const dismissToast = useCallback(() => setToast(null), []);
   const beforeAnswer = (card: AttentionCard) => {
     const before = data.find((e) => e.id === card.itemId);
@@ -231,7 +233,7 @@ export default function HomeScreen() {
 
   return (
     <View ref={page} style={styles.page}>
-      <View style={[styles.header, { paddingTop: insets.top + space.sm }]}>
+      <View style={[styles.header, scrolled && styles.headerOver, { paddingTop: insets.top + space.sm }]}>
         <View style={styles.titleRow}>
           <Text style={[styles.tabLabel, styles.tabLabelOn, styles.title]} accessibilityRole="header">
             Routine
@@ -257,6 +259,8 @@ export default function HomeScreen() {
         // Under its own header, which covers the status bar already.
         topStrip={false}
         scrollEnabled={!dragging}
+        scrollEventThrottle={32}
+        onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 4)}
         contentStyle={[styles.content, trayOpen && { paddingBottom: TRAY_HEIGHT + insets.bottom + space.xl }]}
       >
         {arranged ? (
@@ -321,7 +325,7 @@ export default function HomeScreen() {
         ) : (
           <>
             {editing ? (
-              <Text style={styles.editHint}>Drag to rearrange · − removes a product · tap a note to write or change it</Text>
+              <Text style={styles.editHint}>Drag to rearrange. Tap − to remove a product, or its note to write one.</Text>
             ) : (
               // Option E: what needs you, one at a time, above the shelf (DECISIONS.md D36).
               <View style={styles.needs}>
@@ -393,10 +397,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.xl,
     backgroundColor: colors.ground,
     borderBottomWidth: 1,
-    borderColor: colors.rule,
+    borderColor: colors.ground,
     zIndex: 1,
   },
-  content: { paddingTop: 18 },
+  headerOver: { borderColor: colors.rule },
+  content: { paddingTop: 14 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md, height: 52 },
   action: { height: 52, justifyContent: 'center' },
   title: { paddingBottom: space.sm },

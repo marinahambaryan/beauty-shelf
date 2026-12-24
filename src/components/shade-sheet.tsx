@@ -76,7 +76,7 @@ export function ShadeSheet({
               </Pressable>
             </View>
             {other !== null ? (
-              <TextField label={sizes ? 'Your size' : 'Your shade'} value={other} onChangeText={setOther} maxLength={120} autoFocus />
+              <TextField autoCorrect={false} label={sizes ? 'Your size' : 'Your shade'} value={other} onChangeText={setOther} maxLength={120} autoFocus />
             ) : null}
             <Button
               label={

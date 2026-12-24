@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, type ViewInstance } from 'react-native';
 import Svg, { G, Path, Rect } from 'react-native-svg';
 
 import { JAR_MONTHS, packDateOf, packLabel, packParts } from '@/domain/expiry';
@@ -135,7 +135,7 @@ export function LastsPicker({
   return (
     <View style={styles.picker}>
       <View style={styles.pickerRow}>
-        <ThinJar label={typing ? `${typed || '–'}M` : `${value ?? '–'}M`} underline={typing} />
+        <ThinJar label={typing ? `${typed || '–'}M` : value === null ? '' : `${value}M`} underline={typing} />
         {typing ? (
           <View style={styles.flex}>
             <TextField
@@ -209,7 +209,7 @@ export function PackPicker({ value, onChange, now = new Date() }: { value: strin
     <View style={styles.picker}>
       <View style={styles.pickerRow}>
         <View style={styles.packIcon} accessible={false}>
-          <Icon name="clock" size={30} strokeWidth={1.6} />
+          <Icon name="hourglass" size={30} strokeWidth={1.6} />
         </View>
         <View style={styles.flex}>
           <Wheel items={MONTHS} index={month - 1} onIndex={(i) => onChange(packDateOf(year, i + 1))} accessibilityLabel="Month on the pack" />
@@ -247,6 +247,7 @@ export function ExpiryRow({
   open,
   onPress,
   last = false,
+  onOpened,
   children,
 }: {
   label: string;
@@ -257,6 +258,8 @@ export function ExpiryRow({
   open: boolean;
   onPress: () => void;
   last?: boolean;
+  /** Where the opened part is on screen, once as it opens, so the page can bring it into view. */
+  onOpened?: (y: number, height: number) => void;
   children?: ReactNode;
 }) {
   return (
@@ -280,7 +283,30 @@ export function ExpiryRow({
           <Icon name="chevronRight" size={16} strokeWidth={2} color={stone[500]} />
         </View>
       </Pressable>
-      {open ? <View style={styles.rowBody}>{children}</View> : null}
+      {open ? (
+        <RowBody onOpened={onOpened}>
+          {children}
+        </RowBody>
+      ) : null}
+    </View>
+  );
+}
+
+/** Mounted only while open, so it reports its place once each time the row opens. */
+function RowBody({ onOpened, children }: { onOpened?: (y: number, height: number) => void; children: ReactNode }) {
+  const body = useRef<ViewInstance>(null);
+  const told = useRef(false);
+  return (
+    <View
+      ref={body}
+      style={styles.rowBody}
+      onLayout={() => {
+        if (told.current) return;
+        told.current = true;
+        body.current?.measureInWindow((_x, y, _w, h) => onOpened?.(y, h));
+      }}
+    >
+      {children}
     </View>
   );
 }

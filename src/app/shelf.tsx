@@ -206,6 +206,7 @@ function Editor({
       {!shelf && !firstShelf ? (
       <TextField
         label="Shelf name"
+        autoCorrect={false}
         placeholder="Bathroom, Vanity, Travel…"
         value={name}
         onChangeText={(v) => {
@@ -253,10 +254,10 @@ function Editor({
                   <NoteInput
                     value={p.note ?? ''}
                     onChangeText={(v) => setNote(i, v)}
-                    placeholder="write on the glass…"
+                    placeholder="a word or two"
                     placeholderTextColor={colors.inkMuted}
                     maxLength={SHELF_NOTE_MAX}
-                    accessibilityLabel={`Note on the glass above ${e.name}`}
+                    accessibilityLabel={`Shelf note for ${e.name}`}
                     style={[styles.noteInput, webNoOutline]}
                     returnKeyType="done"
                   />

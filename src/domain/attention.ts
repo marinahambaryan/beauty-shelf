@@ -1,5 +1,5 @@
 import type { ProductEvent } from '@/domain/events';
-import { archivePatch, dateLabel, daysUntil, expiresInLabel, expiresOn, timeLeftLabel, restorePatch, todayISO, type ItemPatch, type OwnershipStatus, type ProductCategory, type RepurchaseIntent, type UsageStatus } from '@/domain/library';
+import { archivePatch, dateLabel, daysUntil, expiresInLabel, expiresOn, monthsIn, timeLeftLabel, restorePatch, todayISO, type ItemPatch, type OwnershipStatus, type ProductCategory, type RepurchaseIntent, type UsageStatus } from '@/domain/library';
 
 /** What a card needs to know about a library entry. */
 export type AttentionEntry = {
@@ -163,7 +163,7 @@ export function attentionCards(
           short: 'lent',
           headline: e.lentTo ? `Still with ${e.lentTo}` : 'Still lent',
           ...about(e),
-          kicker: since >= 28 ? `LENT · ${Math.round(since / 30) <= 1 ? 'A MONTH' : `${Math.round(since / 30)} MONTHS`} AGO` : 'LENT',
+          kicker: since >= 28 ? `LENT · ${monthsIn(since) <= 1 ? 'A MONTH' : `${monthsIn(since)} MONTHS`} AGO` : 'LENT',
           title: `${e.lentTo ?? 'Someone'} has your ${e.name}`,
           body: 'Got it back? Or they can keep it.',
           action: { label: 'Got it back', patch: restorePatch('owned') },

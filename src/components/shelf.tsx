@@ -245,7 +245,7 @@ export function ShelfLedge({
                 <Pressable
                   onPress={p.onNotePress}
                   accessibilityRole="button"
-                  accessibilityLabel={p.note ? `Note on the glass above ${p.name}: ${p.note}. Change it` : `Add a note on the glass above ${p.name}`}
+                  accessibilityLabel={p.note ? `Note above ${p.name}: ${p.note}. Change it` : `Add a note above ${p.name}`}
                   hitSlop={6}
                   style={({ pressed }) => [styles.pill, p.note ? styles.pillWritten : styles.pillEmptyBox, pressed && styles.pressed]}
                 >
@@ -254,7 +254,8 @@ export function ShelfLedge({
                       <Text style={styles.pillNote} numberOfLines={1}>
                         {p.note}
                       </Text>
-                      <Icon name="edit" size={13} strokeWidth={2} color={colors.ink} />
+                      {/* On a full ledge the words need the room more than the pencil does. */}
+                      {pillWidth >= 120 ? <Icon name="edit" size={13} strokeWidth={2} color={colors.ink} /> : null}
                     </>
                   ) : (
                     <>

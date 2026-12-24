@@ -107,7 +107,7 @@ export function PlacesSheet({
             <Choice
               icon="minus"
               title="I never had it"
-              sub="Remove it from your products. Asks first."
+              sub="Remove it from your products."
               danger
               disabled={busy}
               onPress={() => onTakeOut('never')}
@@ -134,7 +134,7 @@ export function PlacesSheet({
           <Row
             icon="want"
             title="Want"
-            sub={inWant ? 'Turn off to remove it from your products. Asks first.' : 'Turn on to buy it again.'}
+            sub={inWant ? 'Turn off to remove it from your products.' : 'Turn on to buy it again.'}
             value={onYourList(entry)}
             disabled={busy}
             onChange={onList}

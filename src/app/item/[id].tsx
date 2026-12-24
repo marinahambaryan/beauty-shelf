@@ -433,8 +433,8 @@ function Editor({
   const [pastPhoto, setPastPhoto] = useState(false);
   const scroller = useRef<ScrollViewInstance>(null);
   const offset = useRef(0);
-  // The calendar opens at the bottom of its row: bring it above the Save bar, keeping its top in view.
-  const revealCalendar = (y: number, height: number) => {
+  // A calendar or wheel opens at the bottom of its row: bring it above the Save bar, keeping its top in view.
+  const revealOpened = (y: number, height: number) => {
     const over = y + height + space.lg - (Dimensions.get('window').height - insets.bottom - SAVE_BAR);
     const by = Math.min(over, y - insets.top - HEADER - space.lg);
     if (by > 0) scroller.current?.scrollTo({ y: offset.current + by, animated: true });
@@ -694,7 +694,7 @@ function Editor({
                       question="About when did you finish it?"
                       value={/^\d{4}-\d{2}-\d{2}$/.test(form.finishedAt) ? form.finishedAt : todayISO()}
                       onChange={(iso) => set('finishedAt', iso)}
-                      onCalendar={revealCalendar}
+                      onCalendar={revealOpened}
                     />
                   </Detail>
                 ) : null}
@@ -713,7 +713,7 @@ function Editor({
                           question="About when did you open it?"
                           value={/^\d{4}-\d{2}-\d{2}$/.test(form.openedOn) ? form.openedOn : null}
                           onChange={(iso) => set('openedOn', iso)}
-                          onCalendar={revealCalendar}
+                          onCalendar={revealOpened}
                         />
                         {form.openedOn ? (
                           // A link, like Exact date: in bold it read as a fact that contradicts the date.
@@ -730,6 +730,7 @@ function Editor({
                       jar={form.lastsMonths}
                       open={open === 'lasts'}
                       onPress={() => toggle('lasts')}
+                      onOpened={revealOpened}
                     >
                       <LastsPicker value={form.lastsMonths} onChange={(m) => set('lastsMonths', m)} usual={null} />
                     </ExpiryRow>
@@ -738,6 +739,7 @@ function Editor({
                       value={form.packExpiresOn ? packLabel(form.packExpiresOn) : 'Add'}
                       open={open === 'pack'}
                       onPress={() => toggle('pack')}
+                      onOpened={revealOpened}
                     >
                       <PackPicker value={form.packExpiresOn} onChange={(iso) => set('packExpiresOn', iso)} />
                     </ExpiryRow>

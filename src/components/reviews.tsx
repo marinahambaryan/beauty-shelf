@@ -86,10 +86,13 @@ export function YourReview({
     <Block
       title="Your rating"
       right={
-        <View style={styles.publicTag}>
-          <Icon name="globe" size={14} strokeWidth={2} />
-          <Text style={styles.publicLabel}>Public</Text>
-        </View>
+        // Not over a rating only you can see: the two would contradict each other.
+        mine.isPending || (!review && privateRating && canRate) ? null : (
+          <View style={styles.publicTag}>
+            <Icon name="globe" size={14} strokeWidth={2} />
+            <Text style={styles.publicLabel}>Public</Text>
+          </View>
+        )
       }
     >
       {mine.isPending ? null : review ? (
@@ -199,12 +202,12 @@ export function FromEveryone({
             </View>
             <View style={styles.bars} accessible accessibilityLabel={s.histogram.map((n, i) => `${5 - i} stars: ${n}`).join(', ')}>
               {s.histogram.map((n, i) => {
-                const most = Math.max(...s.histogram, 1);
+                const all = Math.max(s.histogram.reduce((sum, c) => sum + c, 0), 1);
                 return (
                   <View key={i} style={styles.barRow}>
                     <Text style={styles.barLabel}>{5 - i}</Text>
                     <View style={styles.barTrack}>
-                      <View style={[styles.barFill, { width: `${Math.round((n / most) * 100)}%` }]} />
+                      <View style={[styles.barFill, { width: `${Math.round((n / all) * 100)}%` }]} />
                     </View>
                     <Text style={styles.barCount}>{n}</Text>
                   </View>
@@ -213,7 +216,8 @@ export function FromEveryone({
             </View>
           </View>
           {mine}
-          {(reviews.data ?? []).map((r) => (
+          {/* Yours is in the card just above. */}
+          {(reviews.data ?? []).filter((r) => !(mine && r.isMine)).map((r) => (
             <ReviewRow key={r.id} review={r} />
           ))}
           {s.reviews > 3 ? (

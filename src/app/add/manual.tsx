@@ -743,6 +743,7 @@ export default function AddManuallyScreen() {
             render={({ field, fieldState }) => (
               <TextField
                 label="Brand"
+                autoCorrect={false}
                 hint={missing.has('brand') && !field.value ? 'We couldn’t read the brand.' : undefined}
                 value={field.value}
                 onChangeText={field.onChange}
@@ -760,6 +761,7 @@ export default function AddManuallyScreen() {
             render={({ field, fieldState }) => (
               <TextField
                 label="Product name"
+                autoCorrect={false}
                 hint={missing.has('name') && !field.value ? 'We couldn’t read the name.' : undefined}
                 value={field.value}
                 onChangeText={(v) => {
@@ -953,6 +955,7 @@ export default function AddManuallyScreen() {
             render={({ field, fieldState }) => (
               <TextField
                 label="Shade"
+                autoCorrect={false}
                 placeholder="Ruby Woo, 120, Light"
                 value={field.value ?? ''}
                 onChangeText={field.onChange}
@@ -989,6 +992,7 @@ export default function AddManuallyScreen() {
           render={({ field, fieldState }) => (
             <TextField
               label="Size"
+              autoCorrect={false}
               placeholder="50 ml, 30 g"
               value={field.value ?? ''}
               onChangeText={field.onChange}

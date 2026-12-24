@@ -33,6 +33,7 @@ describe('expiry from the opening date', () => {
     expect(timeLeftLabel(5)).toBe('5 days left');
     expect(timeLeftLabel(0)).toBe('expires today');
     expect(timeLeftLabel(-2)).toBe('expired 2 days ago');
+    expect(timeLeftLabel(737)).toBe('24 months left');
     expect(timeLeftLabel(150)).toBe('5 months left');
     expect(dateLabel('2026-12-02')).toBe('2 Dec 2026');
   });

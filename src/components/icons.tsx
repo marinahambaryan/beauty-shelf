@@ -18,6 +18,7 @@ export type IconName =
   | 'chevronRight'
   | 'chevronDown'
   | 'clock'
+  | 'hourglass'
   | 'settings'
   | 'more'
   | 'shelf'
@@ -123,6 +124,8 @@ export function Icon({
           <Circle {...stroke} cx={12} cy={12} r={8.5} />
           <Path {...stroke} d="M12 7.5V12l3 2" />
         </>
+      ) : name === 'hourglass' ? (
+        <Path {...stroke} d="M6 3h12M6 21h12M7.5 3v3.5c0 2.5 4.5 3.5 4.5 5.5s-4.5 3-4.5 5.5V21M16.5 3v3.5c0 2.5-4.5 3.5-4.5 5.5s4.5 3 4.5 5.5V21" />
       ) : name === 'catMakeup' ? (
         <Path {...stroke} d="M9 21h6V11H9zM10 11V6l4-3v8" />
       ) : name === 'catSkincare' ? (

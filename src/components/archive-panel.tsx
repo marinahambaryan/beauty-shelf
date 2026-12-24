@@ -17,6 +17,7 @@ import {
   todayISO,
   type ArchiveReason,
   type ItemPatch,
+  monthsIn,
 } from '@/domain/library';
 import { dismissCard, undismissCard, useDismissedCards } from '@/lib/dismissed-cards';
 import { toAppError } from '@/lib/errors';
@@ -57,7 +58,7 @@ export function ExpiredBand({ entry, bestBefore, daysLeft, ready }: { entry: Lib
   const { save, busy, error } = useSave(entry, ready);
   const cardId = `expires:${entry.id}:${bestBefore}`;
   const ago = -daysLeft;
-  const when = ago === 0 ? 'today' : ago < 14 ? `${ago} day${ago === 1 ? '' : 's'} ago` : ago < 60 ? `${Math.round(ago / 7)} weeks ago` : `${Math.round(ago / 30)} months ago`;
+  const when = ago === 0 ? 'today' : ago < 14 ? `${ago} day${ago === 1 ? '' : 's'} ago` : ago < 60 ? `${Math.round(ago / 7)} weeks ago` : `${monthsIn(ago)} months ago`;
 
   if (dismissed.has(cardId)) {
     return (
@@ -228,7 +229,7 @@ function ReasonPicker({
       />
       {lent ? (
         <>
-          <TextField label="Who has it?" value={lentTo} onChangeText={setLentTo} maxLength={60} autoCapitalize="words" />
+          <TextField label="Who has it?" autoCorrect={false} value={lentTo} onChangeText={setLentTo} maxLength={60} autoCapitalize="words" />
           <Pressable
             onPress={() => setRemind((r) => !r)}
             accessibilityRole="switch"

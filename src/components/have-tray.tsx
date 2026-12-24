@@ -78,7 +78,7 @@ export function HaveTray({
       <View style={styles.grip} />
       <View style={styles.head}>
         <Text style={styles.title} accessibilityRole="header">{`From Have · ${items.length}`}</Text>
-        <Text style={styles.hint}>Tap, or hold and drag up</Text>
+        <Text style={styles.hint}>Tap to add, or drag up</Text>
       </View>
       {categories.length > 1 ? (
         <View style={styles.chips}>

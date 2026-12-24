@@ -85,6 +85,7 @@ export default function SettingsScreen() {
       <Section label="Your name" footer="Shown on your profile and with reviews you write.">
         <TextField
           label="Your name"
+          autoCorrect={false}
           hideLabel
           placeholder="Your first name"
           value={name}

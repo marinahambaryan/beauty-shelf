@@ -58,6 +58,7 @@ export default function NewCollectionScreen() {
       <TopBar onBack={() => goBack({ pathname: '/profile', params: { tab: 'collections' } })} icon="close" backLabel="Close" title="New collection" />
       <TextField
         label="Name"
+        autoCorrect={false}
         placeholder="Travel kit, Morning routine, Minis…"
         value={name}
         onChangeText={(v) => {

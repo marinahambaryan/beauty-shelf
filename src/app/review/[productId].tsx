@@ -163,7 +163,7 @@ function ReviewForm({
   const doDelete = () => base && remove.mutate({ id: base.id, productId }, { onSuccess: leave });
   const askDelete = () => {
     if (process.env.EXPO_OS === 'web') return setConfirmDelete(true);
-    Alert.alert('Delete your review?', 'Your stars and text are removed for everyone. Your own products stay as they are.', [
+    Alert.alert('Delete your review?', 'Others won’t see your stars or text anymore. The product stays with yours.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: doDelete },
     ]);
@@ -199,6 +199,7 @@ function ReviewForm({
       {needsName ? (
         <TextField
           label="Your name"
+          autoCorrect={false}
           placeholder="Your first name"
           value={name}
           onChangeText={setName}
@@ -223,7 +224,7 @@ function ReviewForm({
         confirmDelete ? (
           <View style={styles.confirm} accessibilityRole="alert">
             <AppText variant="label">Delete your review?</AppText>
-            <AppText variant="body">Your stars and text are removed for everyone. Your own products stay as they are.</AppText>
+            <AppText variant="body">Others won’t see your stars or text anymore. The product stays with yours.</AppText>
             <Button label="Delete" variant="danger" onPress={doDelete} loading={remove.isPending} />
             <Button label="Cancel" variant="plain" onPress={() => setConfirmDelete(false)} />
           </View>

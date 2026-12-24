@@ -198,8 +198,13 @@ export function DraggableShelf({
   const drop = (commit: boolean) => {
     const d = dragRef.current;
     if (!d) return;
-    const finish = () => {
+    if (!commit && d.to !== d.from) {
+      // The others go back to their places while the product does.
       if (!reduceMotion) LayoutAnimation.configureNext({ duration: REFLOW_MS, update: { type: 'easeInEaseOut' } });
+      update({ ...d, to: d.from });
+    }
+    const finish = () => {
+      // Nothing to animate: the copy you saw while dragging already stands in the new order.
       update(null);
       pan.setValue({ x: 0, y: 0 });
       lift.setValue(1);
@@ -216,9 +221,7 @@ export function DraggableShelf({
     ]).start(finish);
   };
 
-  // Once a product is lifted, the shelf takes the touch over from its cell. The cell can move to
-  // another ledge as the others make room, and a touch owned by a cell that goes away is
-  // cancelled: that dropped the product back where it started.
+  // Once a product is lifted, the shelf takes the touch over from its cell.
   const handlers = useRef({ hover, drop });
   useLayoutEffect(() => {
     handlers.current = { hover, drop };
@@ -249,51 +252,64 @@ export function DraggableShelf({
     }),
   );
 
-  // While dragging, the shelf shows the order it would have if you let go now.
-  const shown = drag ? moveId(keys, drag.from, drag.to) : keys;
-  const preview = shown.flatMap((k) => {
-    const p = byKey.get(k);
-    if (!p) return [];
-    // Tags step aside in edit mode, like badges on a jiggling home screen.
-    return [{ ...p, noteHidden: drag?.key === k, tag: editing ? undefined : p.tag }];
-  });
+  // A touch belongs to the exact view it started on, and stops arriving when that view goes away.
+  // So while you drag, the shelf you touched stays as it was, out of sight, and a copy on top
+  // shows the order it would have if you let go now.
+  // Tags step aside in edit mode, like badges on a jiggling home screen.
+  const dressed = products.map((p) => ({ ...p, tag: editing ? undefined : p.tag }));
+  const preview = drag
+    ? moveId(keys, drag.from, drag.to).flatMap((k) => {
+        const p = dressed.find((d) => d.key === k);
+        return p ? [{ ...p, noteHidden: drag.key === k }] : [];
+      })
+    : null;
   const lifted = drag ? byKey.get(drag.key) : undefined;
   const start = drag ? drag.rects.get(drag.key) : undefined;
 
+  const ledges = (items: ShelfProduct[], copy: boolean) =>
+    ledgesOf(items).map((ledge, i) => (
+      <ShelfLedge
+        key={i}
+        products={ledge}
+        renderItem={(p, photoHeight) => {
+          const index = keys.indexOf(p.key);
+          return (
+            <DragCell
+              product={p}
+              index={index}
+              count={keys.length}
+              photoHeight={photoHeight}
+              placeholder={copy && drag?.key === p.key}
+              editing={editing}
+              wiggle={wiggle}
+              mirrored={index % 2 === 1}
+              container={container}
+              onMeasure={(r) => {
+                if (!copy) rects.current.set(p.key, r);
+              }}
+              onLift={() => pickUp(p.key, photoHeight)}
+              isHandedOver={() => handedOver.current}
+              onHover={hover}
+              onDrop={drop}
+              onRemove={onRemove ? () => onRemove(p.key) : undefined}
+              onStep={(by) => {
+                const to = index + by;
+                if (to >= 0 && to < keys.length) onMove(index, to);
+              }}
+            />
+          );
+        }}
+      />
+    ));
+
   return (
-    <View ref={container} style={styles.shelves} {...shelfResponder.panHandlers}>
-      {ledgesOf(preview).map((ledge, i) => (
-        <ShelfLedge
-          key={i}
-          products={ledge}
-          renderItem={(p, photoHeight) => {
-            const index = keys.indexOf(p.key);
-            return (
-              <DragCell
-                product={p}
-                index={index}
-                count={keys.length}
-                photoHeight={photoHeight}
-                placeholder={drag?.key === p.key}
-                editing={editing}
-                wiggle={wiggle}
-                mirrored={index % 2 === 1}
-                container={container}
-                onMeasure={(r) => rects.current.set(p.key, r)}
-                onLift={() => pickUp(p.key, photoHeight)}
-                isHandedOver={() => handedOver.current}
-                onHover={hover}
-                onDrop={drop}
-                onRemove={onRemove ? () => onRemove(p.key) : undefined}
-                onStep={(by) => {
-                  const to = index + by;
-                  if (to >= 0 && to < keys.length) onMove(index, to);
-                }}
-              />
-            );
-          }}
-        />
-      ))}
+    <View ref={container} {...shelfResponder.panHandlers}>
+      <View style={[styles.shelves, drag && styles.outOfSight]}>{ledges(dressed, false)}</View>
+      {preview ? (
+        <View style={[styles.shelves, styles.copy]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {ledges(preview, true)}
+        </View>
+      ) : null}
       {lifted && start && drag ? (
         <Animated.View
           pointerEvents="none"
@@ -463,6 +479,8 @@ function DragCell({
 
 const styles = StyleSheet.create({
   shelves: { gap: space.sm },
+  outOfSight: { opacity: 0 },
+  copy: { position: 'absolute', top: 0, left: 0, right: 0 },
   cell: { alignSelf: 'stretch', flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
   product: { alignItems: 'center', justifyContent: 'flex-end' },
   slot: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.ink, borderRadius: 10 },

@@ -39,7 +39,7 @@ function NoteBody({ product, onDone }: { product: { name: string; note: string |
         {product.name}
       </Text>
       <Text style={styles.title} accessibilityRole="header">
-        Note on the glass
+        Shelf note
       </Text>
       <TextInput
         value={value}
@@ -50,7 +50,7 @@ function NoteBody({ product, onDone }: { product: { name: string; note: string |
         autoFocus
         returnKeyType="done"
         onSubmitEditing={() => onDone(trimmed || null)}
-        accessibilityLabel={`Note on the glass above ${product.name}`}
+        accessibilityLabel={`Shelf note for ${product.name}`}
         style={[styles.input, webNoOutline]}
       />
       <Text style={styles.count}>{`Handwritten above it on your shelf · ${value.length} of ${GLASS_NOTE_MAX}`}</Text>

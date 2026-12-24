@@ -220,7 +220,7 @@ function RenamePanel({ name, saving, onSave, onCancel }: { name: string; saving:
   };
   return (
     <View style={styles.panel}>
-      <TextField label="Name" value={value} onChangeText={setValue} error={error} maxLength={80} autoFocus returnKeyType="done" onSubmitEditing={save} />
+      <TextField label="Name" autoCorrect={false} value={value} onChangeText={setValue} error={error} maxLength={80} autoFocus returnKeyType="done" onSubmitEditing={save} />
       <Button label="Save name" onPress={save} loading={saving} />
       <Button label="Cancel" variant="plain" onPress={onCancel} disabled={saving} />
     </View>

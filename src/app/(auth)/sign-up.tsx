@@ -64,6 +64,7 @@ export default function SignUpScreen() {
         render={({ field, fieldState }) => (
           <TextField
             label="Your name"
+            autoCorrect={false}
             hint="Optional. Shown on your profile and with reviews you write."
             placeholder="Your first name"
             value={field.value}
