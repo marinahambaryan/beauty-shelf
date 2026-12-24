@@ -1,13 +1,15 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { FunctionsFetchError } from '@supabase/supabase-js';
 
 import { Icon } from '@/components/icons';
 import { AppText, Button, Notice, Screen, TextField, TopBar } from '@/components/ui';
 import { catalogImageUrl } from '@/data/images';
 import { linkErrorMessage, LinkLookupError, lookupLink, type LinkLookup } from '@/data/links';
-import { siteOf } from '../../../supabase/functions/_shared/product-page';
+import { normaliseLink, siteOf } from '../../../supabase/functions/_shared/product-page';
 import { requireSupabase } from '@/lib/supabase';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
@@ -20,14 +22,17 @@ type State =
   | { phase: 'error'; message: string; canAddByHand: boolean };
 
 /** Opens the manual form, filled in with what the page gave (or just the link). */
-function openForm(result: LinkLookup | null, link: string) {
+function openForm(result: LinkLookup | null, typed: string, checked = false) {
+  // "shop.com/x" or text around the link: the address on its own, or it can't be saved.
+  const link = normaliseLink(typed)?.toString() ?? '';
   const p = result?.product;
   router.replace({
     pathname: '/add/manual',
     params: {
       from: 'link',
-      source: result?.sourceUrl ?? link,
-      site: p?.site ?? siteOf(link),
+      ...(result?.sourceUrl || link ? { source: result?.sourceUrl ?? link, site: p?.site ?? siteOf(link) } : {}),
+      // They've already said it isn't the one in the catalogue (D69).
+      ...(checked ? { checked: '1' } : {}),
       ...(p?.brand ? { brand: p.brand } : {}),
       ...(p?.name ? { name: p.name } : {}),
       ...(p?.variant ? { variant: p.variant } : {}),
@@ -51,17 +56,31 @@ export default function AddFromLinkScreen() {
   const [state, setState] = useState<State>({ phase: 'idle' });
   const looking = state.phase === 'looking';
 
+  // Goes up when the page is closed or the link is changed: an answer for before that opens nothing.
+  const turn = useRef(0);
+  useEffect(
+    () => () => {
+      turn.current += 1;
+    },
+    [],
+  );
+
   const lookUp = async () => {
     const url = link.trim();
     if (!url || looking) return;
+    const mine = ++turn.current;
     setState({ phase: 'looking', site: siteOf(/^https?:\/\//i.test(url) ? url : `https://${url}`) || 'the shop' });
     try {
       const result = await lookupLink(requireSupabase(), url);
+      if (mine !== turn.current) return;
       if (result.match) setState({ phase: 'match', result });
       else openForm(result, url);
     } catch (e) {
+      if (mine !== turn.current) return;
       if (e instanceof LinkLookupError) {
         setState({ phase: 'error', message: linkErrorMessage(e.code), canAddByHand: e.code !== 'bad_link' });
+      } else if (e instanceof FunctionsFetchError) {
+        setState({ phase: 'error', message: 'We couldn’t reach Beauty Shelf. Check your connection and try again, or type it in.', canAddByHand: true });
       } else {
         setState({ phase: 'error', message: toAppError(e).message, canAddByHand: false });
       }
@@ -69,7 +88,7 @@ export default function AddFromLinkScreen() {
   };
 
   return (
-    <Screen bottomInset>
+    <Screen card bottomInset>
       <TopBar onBack={() => goBack('/search')} icon="close" backLabel="Close" title="Add from a link" />
       <AppText variant="bodySoft">Paste a product page from any shop or brand site.</AppText>
 
@@ -80,7 +99,7 @@ export default function AddFromLinkScreen() {
         value={link}
         onChangeText={(t) => {
           setLink(t);
-          if (state.phase === 'error') setState({ phase: 'idle' });
+          if (state.phase !== 'idle') setState({ phase: 'idle' });
         }}
         leading={<Icon name="link" size={18} />}
         autoFocus={!params.url}
@@ -138,11 +157,11 @@ export default function AddFromLinkScreen() {
             label="Add this one"
             onPress={() => {
               const m = state.result.match!;
-              router.replace({ pathname: '/add/[productId]', params: { productId: m.productId } });
+              router.replace({ pathname: '/add/[productId]', params: { productId: m.productId, ...(m.variantId ? { variantId: m.variantId } : {}) } });
             }}
           />
           <Pressable
-            onPress={() => openForm(state.result, link.trim())}
+            onPress={() => openForm(state.result, link.trim(), true)}
             accessibilityRole="button"
             style={({ pressed }) => [styles.textButton, pressed && styles.pressed]}
           >

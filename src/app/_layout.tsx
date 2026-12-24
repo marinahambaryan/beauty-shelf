@@ -1,6 +1,6 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
-import { DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
+import { DefaultTheme, router, Stack, ThemeProvider, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
@@ -88,6 +88,8 @@ function RootNavigator() {
   const { session, ready } = useAuth();
   const userId = session?.user.id ?? null;
   const cacheReady = useAccountCache(userId);
+  // The link in the Forgot password email signs you in just to set a new password: stay there.
+  const resetting = usePathname() === '/reset-password';
 
   // undefined until auth is ready; the first value is the sign-in restored at launch.
   const lastUser = useRef<string | null | undefined>(undefined);
@@ -96,13 +98,14 @@ function RootNavigator() {
     const before = lastUser.current;
     lastUser.current = userId;
     if (before === undefined || !userId || before === userId) return;
-    void landAfterSignIn();
-  }, [ready, userId]);
+    if (!resetting) void landAfterSignIn();
+  }, [ready, userId, resetting]);
 
   useEffect(() => {
     if (ready && cacheReady) SplashScreen.hideAsync().catch(() => {});
   }, [ready, cacheReady]);
-  if (!ready || !cacheReady) return null;
+  // That page doesn't use the saved copy, and closing it here would open its link a second time.
+  if (!ready || (!cacheReady && !resetting)) return null;
 
   const signedIn = Boolean(session);
   return (

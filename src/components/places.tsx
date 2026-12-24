@@ -80,10 +80,13 @@ export function PlacesSheet({
   const have = entry.ownershipStatus === 'owned';
   const inWant = entry.ownershipStatus === 'wishlist';
   const times = usedUpCount(entry);
+  const lastOn = entry.finishedAt ? dateLabel(entry.finishedAt.slice(0, 10)) : null;
   const usedLine =
     times === 0
       ? 'Not yet'
-      : `${times === 1 ? 'Once' : `${times} times`}${entry.finishedAt ? ` · last on ${dateLabel(entry.finishedAt.slice(0, 10))}` : ''}`;
+      : times === 1
+        ? `Used up ${lastOn ? `on ${lastOn}` : 'once'}`
+        : `Used up ${times} times${lastOn ? `, last on ${lastOn}` : ''}`;
   return (
     <Sheet
       visible={visible}
@@ -131,9 +134,9 @@ export function PlacesSheet({
           <Row
             icon="want"
             title="Want"
-            sub={inWant ? 'Delete it from ⋯ if you changed your mind.' : 'Turn on to buy it again.'}
+            sub={inWant ? 'Turn off to remove it from your products. Asks first.' : 'Turn on to buy it again.'}
             value={onYourList(entry)}
-            disabled={busy || inWant}
+            disabled={busy}
             onChange={onList}
           />
           <View style={styles.row}>
@@ -234,17 +237,20 @@ function Row({
         trackColor={{ false: colors.ledge, true: colors.ink }}
         thumbColor={colors.ground}
         ios_backgroundColor={colors.ledge}
+        // React Native puts it at the top of its row otherwise.
+        style={styles.switch}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  outlined: { height: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1.5, borderColor: colors.ink, justifyContent: 'center' },
+  outlined: { minHeight: 44, paddingHorizontal: 14, borderRadius: 22, borderWidth: 1.5, borderColor: colors.ink, justifyContent: 'center' },
   outlinedPressed: { opacity: 0.55 },
   outlinedLabel: { fontFamily: fonts.semibold, fontSize: 14, color: colors.ink },
   pressed: { opacity: 0.6 },
   flex: { flex: 1 },
+  switch: { alignSelf: 'center' },
   stickers: { position: 'absolute', left: 14, bottom: 14, alignItems: 'flex-start', gap: 6 },
   sticker: { height: 24, paddingHorizontal: 9, borderRadius: 7, flexDirection: 'row', alignItems: 'center', gap: 5 },
   have: { backgroundColor: colors.ink },

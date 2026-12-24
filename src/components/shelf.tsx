@@ -33,8 +33,8 @@ export function Bottle({
   category,
   name,
   sub,
-  scale = 1,
-  photoHeight = 96,
+  scale: wanted = 1,
+  photoHeight: room,
   own = false,
 }: {
   uri: string | null;
@@ -42,10 +42,12 @@ export function Bottle({
   name: string;
   sub?: string | null;
   scale?: number;
+  /** The height there is for it; a drawn container also shrinks to fit. */
   photoHeight?: number;
   /** The photo is the person's own: it stands as a Polaroid (D63). */
   own?: boolean;
 }) {
+  const photoHeight = room ?? 96;
   if (uri && own) return <Polaroid uri={uri} name={name} height={photoHeight} />;
   if (uri) {
     return (
@@ -56,6 +58,7 @@ export function Bottle({
     );
   }
   const s = SHAPES[category];
+  const scale = room ? Math.min(wanted, room / (s.h + s.capH)) : wanted;
   const k = (n: number) => Math.round(n * scale);
   const labelW = Math.max(k(s.w) - k(8), k(14));
   // Print only what fits whole, like a real label: the first word of the name, then the shade or size.
@@ -392,7 +395,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 4,
   },
-  pillNote: { fontFamily: fonts.hand, fontSize: 20, lineHeight: 24, color: colors.inkHand, flexShrink: 1 },
+  pillNote: { fontFamily: fonts.hand, fontSize: 20, lineHeight: 24, color: colors.inkHand, flexShrink: 1, paddingRight: 4 },
   // Written: your handwriting, dark, in a solid outline. Empty: a small printed "Add note" in a dashed outline (30 Nov).
   pillWritten: { borderWidth: 1.5, borderColor: colors.ink, backgroundColor: colors.ground },
   pillEmptyBox: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: stone[500], backgroundColor: colors.wash },
@@ -401,6 +404,6 @@ const styles = StyleSheet.create({
   noNotes: { height: space.lg },
   note: { position: 'absolute', alignItems: 'center' },
   // Tilted handwriting: let tall letters rise past the line box instead of being clipped.
-  noteText: { ...type.hand, textAlign: 'center', alignSelf: 'stretch', overflow: 'visible', paddingVertical: 4 },
+  noteText: { ...type.hand, textAlign: 'center', alignSelf: 'stretch', overflow: 'visible', paddingVertical: 4, paddingHorizontal: 5 },
   noteTextLong: { fontSize: 19, lineHeight: 20, paddingVertical: 2 },
 });

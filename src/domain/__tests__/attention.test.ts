@@ -33,7 +33,16 @@ describe('attentionCards', () => {
     expect(cards[0]?.short).toBe('4 days');
     expect(cards[1]?.short).toBe('3 wks');
     expect(cards[0]?.body).toBe('Best before 15 Nov 2026 · 4 days left');
-    expect(cards[0]?.action.patch).toEqual({ ownership_status: 'finished', usage_status: null });
+    expect(cards[0]?.action.patch).toEqual({ ownership_status: 'finished', usage_status: null, finished_at: '2026-11-11' });
+  });
+
+  test('Later before the date does not hide the card once it is past its date', () => {
+    const cream = entry({ openedOn: '2026-05-15', lastsMonths: 6 });
+    const soon = attentionCards([cream], [], none, now)[0]!;
+    expect(attentionCards([cream], [], new Set([soon.id]), now)).toEqual([]);
+    const past = attentionCards([cream], [], new Set([soon.id]), new Date(2026, 10, 18))[0];
+    expect(past?.headline).toBe('Past its date');
+    expect(past?.id).toBe('expires:x:2026-11-15');
   });
 
   test('says when something has already expired', () => {
@@ -150,7 +159,7 @@ describe('the short card (picture, headline, short name)', () => {
       none,
       now,
     );
-    expect(cards.map((c) => c.headline)).toEqual(['3 weeks left', 'Used up. Buy again?', 'Opened yet?']);
+    expect(cards.map((c) => c.headline)).toEqual(['Expires in 3 weeks', 'Used up. Buy again?', 'Opened yet?']);
     expect(cards[0]).toMatchObject({ name: 'Cloud Cream', imageUrl: 'https://x.test/a.jpg', category: 'skincare' });
     expect(cards[1]).toMatchObject({ imageUrl: null, category: 'other' });
   });
@@ -190,9 +199,21 @@ describe('two of the same (D84)', () => {
     );
     const twice = cards.find((c) => c.kind === 'twice');
     expect(twice?.itemId).toBe('h');
-    expect(twice?.action.combine).toEqual({ dropId: 'w' });
+    expect(twice?.action.combine).toMatchObject({ dropId: 'w' });
+    expect(twice?.action.combine?.loses).not.toContain('used-up count');
     expect(twice?.body).toContain('in Want as “toner”');
     expect(twice?.laterLabel).toBe('Keep both');
+  });
+  test('Make it one says when a used-up count goes with the other one', () => {
+    const cards = attentionCards(
+      [
+        { ...base, id: 'h', name: 'X', ownershipStatus: 'owned', catalogueVariantId: 'v1' },
+        { ...base, id: 'f', name: 'X', ownershipStatus: 'finished', timesUsedUp: 2, catalogueVariantId: 'v1' },
+      ],
+      [],
+      new Set(),
+    );
+    expect(cards.find((c) => c.kind === 'twice')?.action.combine?.loses).toContain('its used-up count (2 times)');
   });
   test('archived or different shades are not two of the same', () => {
     const cards = attentionCards(

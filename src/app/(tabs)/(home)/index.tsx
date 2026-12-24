@@ -1,8 +1,9 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Alert, Animated, LayoutAnimation, Pressable, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ActionToast } from '@/components/action-toast';
 import { DraggableShelf, type ShelfDropTarget } from '@/components/draggable-shelf';
 import { HaveTray, TRAY_HEIGHT, TrayGhost, type TrayItem } from '@/components/have-tray';
 import { KindFilter } from '@/components/kind-filter';
@@ -12,11 +13,11 @@ import { openItem } from '@/components/ProductRow';
 import { EmptyShelf, EmptyWords, HOME_SPOTS, PillButton } from '@/components/empty-shelf';
 import { Bottle, type ShelfProduct } from '@/components/shelf';
 import { ErrorState, IconButton, LoadingState, Notice, Screen } from '@/components/ui';
-import { SHELF_CAPACITY } from '@/data/collections';
+import { SHELF_CAPACITY, type ShelfPlacement } from '@/data/collections';
 import type { LibraryEntry } from '@/data/library';
-import { useSaveShelf } from '@/data/mutations';
+import { undoneMessage, useSaveShelf, useShelfSpots, useUndoLeftHave } from '@/data/mutations';
 import { useLibrary, useRecentEvents, useShelf } from '@/data/queries';
-import { attentionCards } from '@/domain/attention';
+import { attentionCards, type AttentionCard } from '@/domain/attention';
 import { CATEGORIES, categoryLabel, type ProductCategory } from '@/domain/library';
 import { moveId } from '@/domain/profile';
 import { useDismissedCards } from '@/lib/dismissed-cards';
@@ -46,8 +47,9 @@ export default function HomeScreen() {
   // Archived products (D37) are off the routine and out of Have.
   const owned = useMemo(() => data.filter((e) => e.ownershipStatus === 'owned' && !e.archivedAt), [data]);
 
-  // Your routine's order while a drag is being saved, so the shelf doesn't jump back.
-  const [moved, setMoved] = useState<{ version: number; ids: string[] } | null>(null);
+  // Your routine as you just made it while that saves, so the shelf doesn't jump back. `waiting`:
+  // it's queued behind another save, so it holds even when that one moves the version on.
+  const [moved, setMoved] = useState<{ version: number; placements: ShelfPlacement[]; waiting?: boolean } | null>(null);
   const [dragging, setDragging] = useState(false);
   // The product whose note on the glass is being written (D73).
   const [noteFor, setNoteFor] = useState<string | null>(null);
@@ -79,11 +81,12 @@ export default function HomeScreen() {
     // The routine holds products in Have (D72); one moved to Want or used up leaves it at once.
     const byId = new Map(data.filter((e) => !e.archivedAt && e.ownershipStatus === 'owned').map((e) => [e.id, e]));
     const items = shelf.shelf?.items ?? [];
-    const notes = new Map(items.map((ref) => [ref.libraryItemId, ref.note]));
-    // While a change saves, show the order you made (including a product just added from the tray).
-    const pending = moved && moved.version === (shelf.shelf?.version ?? -1);
-    const ids = pending ? moved.ids : items.flatMap((ref) => (ref.libraryItemId ? [ref.libraryItemId] : []));
-    const list = ids.flatMap((id): ShelfProduct[] => {
+    // While a change saves, show what you made (a new order, a note, a product just added from the tray).
+    const pending = moved && (moved.waiting || moved.version === (shelf.shelf?.version ?? -1));
+    const placements: ShelfPlacement[] = pending
+      ? moved.placements
+      : items.flatMap((ref) => (ref.libraryItemId ? [{ libraryItemId: ref.libraryItemId, note: ref.note }] : []));
+    const list = placements.flatMap(({ libraryItemId: id, note }): ShelfProduct[] => {
       const e = byId.get(id);
       return e
         ? [
@@ -94,7 +97,7 @@ export default function HomeScreen() {
               category: e.category,
               name: e.name,
               sub: e.variant,
-              note: notes.get(id) ?? null,
+              note,
               label: describeEntry(e),
               onPress: () => openItem(e.id),
               onNotePress: editing ? () => setNoteFor(e.id) : undefined,
@@ -126,54 +129,52 @@ export default function HomeScreen() {
   const routine = shelf.shelf;
   // Saves run one at a time: quick taps in the tray queue up, and each save builds on the
   // version the last one returned, so they never conflict with each other.
-  const queue = useRef<{ running: boolean; next: string[] | null }>({ running: false, next: null });
-  const runSave = (ids: string[], base: { id: string; version: number; name: string } | null) => {
-    const notes = new Map((routine?.items ?? []).map((ref) => [ref.libraryItemId, ref.note]));
+  // The order and the notes travel together, so a note never undoes a move or the other way round.
+  const queue = useRef<{ running: boolean; next: ShelfPlacement[] | null }>({ running: false, next: null });
+  // A sheet or a question hands its answer over after it closes: read the shelf as it is by then.
+  const latest = useRef({ routine, products });
+  useLayoutEffect(() => {
+    latest.current = { routine, products };
+  });
+  const runSave = (placements: ShelfPlacement[], base: { id: string; version: number; name: string } | null) => {
     const name = base?.name ?? 'My shelf';
-    saveRoutine.mutate(
-      {
-        // The first product from the tray creates the routine.
-        shelf: base,
-        placements: ids.map((id) => ({ libraryItemId: id, note: notes.get(id) ?? null })),
-        name,
+    // Waits on the save itself: mutate's own callbacks are dropped when you leave Home meanwhile.
+    // The first product from the tray creates the routine.
+    saveRoutine.mutateAsync({ shelf: base, placements, name }).then(
+      (saved) => {
+        const next = queue.current.next;
+        queue.current.next = null;
+        if (next && saved.version !== null) {
+          setMoved({ version: saved.version, placements: next });
+          runSave(next, { id: saved.id, version: saved.version, name });
+        } else {
+          queue.current.running = false;
+        }
       },
-      {
-        onSuccess: (saved) => {
-          const next = queue.current.next;
-          queue.current.next = null;
-          if (next && saved.version !== null) {
-            setMoved({ version: saved.version, ids: next });
-            runSave(next, { id: saved.id, version: saved.version, name });
-          } else {
-            queue.current.running = false;
-          }
-        },
-        onError: () => {
-          queue.current = { running: false, next: null };
-          setMoved(null);
-        },
+      () => {
+        queue.current = { running: false, next: null };
+        setMoved(null);
       },
     );
   };
-  const saveOrder = (ids: string[]) => {
+  const saveShelf = (placements: ShelfPlacement[]) => {
+    const now = latest.current.routine;
     if (queue.current.running) {
-      queue.current.next = ids;
-      setMoved((m) => ({ version: m?.version ?? routine?.version ?? -1, ids }));
+      queue.current.next = placements;
+      setMoved({ version: now?.version ?? -1, placements, waiting: true });
       return;
     }
     queue.current.running = true;
-    setMoved({ version: routine?.version ?? -1, ids });
-    runSave(ids, routine ? { id: routine.id, version: routine.version, name: routine.name } : null);
+    setMoved({ version: now?.version ?? -1, placements });
+    runSave(placements, now ? { id: now.id, version: now.version, name: now.name } : null);
+  };
+  const saveOrder = (ids: string[]) => {
+    const notes = new Map(latest.current.products.map((p) => [p.key, p.note ?? null]));
+    saveShelf(ids.map((id) => ({ libraryItemId: id, note: notes.get(id) ?? null })));
   };
   // A note on the glass (D73): the routine as it stands, with that one note changed.
-  const saveNote = (id: string, note: string | null) => {
-    if (!routine) return;
-    saveRoutine.mutate({
-      shelf: { id: routine.id, version: routine.version, name: routine.name },
-      placements: products.map((p) => ({ libraryItemId: p.key, note: p.key === id ? note : (p.note ?? null) })),
-      name: routine.name,
-    });
-  };
+  const saveNote = (id: string, note: string | null) =>
+    saveShelf(latest.current.products.map((p) => ({ libraryItemId: p.key, note: p.key === id ? note : (p.note ?? null) })));
   const noteProduct = noteFor ? products.find((p) => p.key === noteFor) : undefined;
   // From the Have tray: into the next spot, or the spot it was dropped on.
   const addToRoutine = (key: string, at?: number) => {
@@ -200,12 +201,32 @@ export default function HomeScreen() {
 
   const removeFromRoutine = (key: string) => {
     const product = products.find((p) => p.key === key);
-    const rest = products.map((p) => p.key).filter((k) => k !== key);
-    if (!product?.note || process.env.EXPO_OS === 'web') return saveOrder(rest);
+    const takeOff = () => saveOrder(latest.current.products.map((p) => p.key).filter((k) => k !== key));
+    if (!product?.note || process.env.EXPO_OS === 'web') return takeOff();
     Alert.alert(`Remove ${product.name} from your routine?`, 'It stays in Have. Its note on the glass goes.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: () => saveOrder(rest) },
+      { text: 'Remove', style: 'destructive', onPress: takeOff },
     ]);
+  };
+
+  // Mark used up and Toss it take the product out of Have, and off the shelf: offer Undo.
+  const undo = useUndoLeftHave();
+  const spotsOf = useShelfSpots();
+  const [toast, setToast] = useState<{ key: number; message: string; undo?: () => void } | null>(null);
+  const dismissToast = useCallback(() => setToast(null), []);
+  const beforeAnswer = (card: AttentionCard) => {
+    const before = data.find((e) => e.id === card.itemId);
+    if (card.kind !== 'expires' || !before) return undefined;
+    const spots = spotsOf(before.id);
+    const did = card.action.patch.archived_at ? 'tossed' : 'usedUp';
+    const show = (message: string, takeBack?: () => void) => setToast({ key: Date.now(), message, undo: takeBack });
+    return (version: number) =>
+      show(did === 'tossed' ? 'Archived as expired' : 'Marked as used up', () =>
+        undo.mutateAsync({ before, version, did, spots }).then(
+          (r) => show(undoneMessage(r)),
+          (e) => show(toAppError(e).message),
+        ),
+      );
   };
 
   return (
@@ -225,7 +246,7 @@ export default function HomeScreen() {
               >
                 <Text style={styles.doneLabel}>Done</Text>
               </Pressable>
-            ) : arranged || owned.length ? (
+            ) : shelf.data && (arranged || owned.length) ? (
               <IconButton icon="edit" iconSize={20} onPress={() => changeEditing(true)} accessibilityLabel="Edit routine" />
             ) : null}
           </View>
@@ -233,6 +254,8 @@ export default function HomeScreen() {
       </View>
       <Screen
         ref={scroller}
+        // Under its own header, which covers the status bar already.
+        topStrip={false}
         scrollEnabled={!dragging}
         contentStyle={[styles.content, trayOpen && { paddingBottom: TRAY_HEIGHT + insets.bottom + space.xl }]}
       >
@@ -244,10 +267,15 @@ export default function HomeScreen() {
           </Text>
         ) : null}
 
+        {/* Above the shelf in every state of it, so a save that failed is never silent. */}
+        {saveRoutine.isError ? <Notice>{toAppError(saveRoutine.error).message}</Notice> : null}
+
         {library.isPending || shelf.isPending ? (
           <LoadingState label="Loading your routine" />
         ) : library.isError ? (
           <ErrorState message={toAppError(library.error).message} onRetry={() => library.refetch()} />
+        ) : shelf.isError && !shelf.data ? (
+          <ErrorState message={toAppError(shelf.error).message} onRetry={() => shelf.refetch()} />
         ) : !arranged && editing ? (
           // Starting a routine with the tray open: the empty shelf, waiting for the first product.
           <>
@@ -288,7 +316,7 @@ export default function HomeScreen() {
                 action={<PillButton label="Find products" onPress={() => router.push('/search')} />}
               />
             )}
-            <NeedsCard cards={cards} />
+            <NeedsCard cards={cards} beforeAnswer={beforeAnswer} />
           </>
         ) : (
           <>
@@ -297,7 +325,7 @@ export default function HomeScreen() {
             ) : (
               // Option E: what needs you, one at a time, above the shelf (DECISIONS.md D36).
               <View style={styles.needs}>
-                <NeedsCard cards={cards} />
+                <NeedsCard cards={cards} beforeAnswer={beforeAnswer} />
               </View>
             )}
             {!editing && kinds.length > 1 ? (
@@ -317,7 +345,6 @@ export default function HomeScreen() {
                 dropTarget={dropTarget}
               />
             </View>
-            {saveRoutine.isError ? <Notice>{toAppError(saveRoutine.error).message}</Notice> : null}
           </>
         )}
       </Screen>
@@ -350,6 +377,7 @@ export default function HomeScreen() {
         onClose={() => setNoteFor(null)}
         onSave={(note) => noteFor && saveNote(noteFor, note)}
       />
+      {toast && !trayOpen ? <ActionToast key={toast.key} message={toast.message} undo={toast.undo} busy={undo.isPending} onDismiss={dismissToast} /> : null}
       {ghost ? (
         <Animated.View pointerEvents="none" style={[styles.ghost, { transform: ghostAt.getTranslateTransform() }]}>
           <TrayGhost item={ghost} />

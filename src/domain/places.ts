@@ -24,6 +24,22 @@ export function isIn(e: Placed, place: OwnershipStatus): boolean {
   return usedUpCount(e) > 0;
 }
 
+/**
+ * What "Remove from your products?" says goes with it. A product you used up leaves Empties too:
+ * it's one product in several places (D42), not a copy in each.
+ */
+export function removeBody(e: Placed & { notes: string | null; rating: number | null }): string {
+  const used = usedUpCount(e) > 0;
+  const leaves = [used ? 'Empties' : null, e.ownershipStatus === 'owned' ? 'your shelf' : null].filter(Boolean).join(' and ');
+  return [
+    e.notes || e.rating ? 'Your notes and rating go too.' : null,
+    leaves ? `It leaves ${leaves} too${used ? ', and its used-up count goes' : ''}.` : null,
+    'It stays in Beauty Shelf, and a review you shared stays.',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
 export type Sticker = { kind: 'have' | 'list' | 'usedUp' | 'archived'; label: string };
 
 /** The stickers on the product's photo, in that order: HAVE, WANT, USED UP ×2 (D59). */

@@ -1,8 +1,19 @@
-import { catalogueQueries, closestFit, findSame, nameFits, normalize, sameBrand, sameName, sameProduct } from '../duplicates';
+import { catalogueQueries, closestFit, entryByProduct, findSame, nameFits, normalize, sameBrand, sameName, sameProduct } from '../duplicates';
 
 describe('same product (D69)', () => {
   test('normalize', () => {
     expect(normalize('  Dr. Althéa  345 ')).toBe('dr althea 345');
+  });
+  test('normalize keeps other alphabets, and plain letters for accented ones', () => {
+    expect(normalize('라운드랩 자작나무 토너')).toBe('라운드랩 자작나무 토너');
+    expect(normalize('Նուռ Կրեմ')).toBe('նուռ կրեմ');
+    expect(normalize('L’Oréal Crème')).toBe('l oreal creme');
+    expect(normalize('Bjørk & Łucja')).toBe('bjork lucja');
+  });
+  test('two different names in another alphabet are not the same product', () => {
+    expect(sameProduct({ brand: '라운드랩', name: '자작나무 토너' }, { brand: '라운드랩', name: '자작나무 토너' })).toBe(true);
+    expect(sameProduct({ brand: '라운드랩', name: '자작나무 토너' }, { brand: '라운드랩', name: '독도 클렌저' })).toBe(false);
+    expect(sameBrand('L’Oréal', 'Loreal')).toBe(true);
   });
   test('brands match without punctuation or spaces', () => {
     expect(sameBrand('Dr. Althea', 'dr althea')).toBe(true);
@@ -41,6 +52,16 @@ describe('same product (D69)', () => {
     expect(catalogueQueries({ brand: 'Anua', name: null })).toEqual(['anua']);
     expect(catalogueQueries({ brand: null, name: null })).toEqual([]);
   });
+});
+
+test('several shades of one product: Have first, then Want, then Empties, archived last', () => {
+  const e = (id: string, ownershipStatus: 'owned' | 'wishlist' | 'finished', archivedAt: string | null = null, productId: string | null = 'blush') => ({ id, productId, ownershipStatus, archivedAt });
+  const pick = (...list: ReturnType<typeof e>[]) => entryByProduct(list).get('blush')?.id;
+  expect(pick(e('grateful', 'wishlist'), e('hope', 'owned'))).toBe('hope');
+  expect(pick(e('empty', 'finished'), e('grateful', 'wishlist'))).toBe('grateful');
+  expect(pick(e('old', 'owned', '2026-11-01'), e('empty', 'finished'))).toBe('empty');
+  expect(pick(e('old', 'owned', '2026-11-01'))).toBe('old');
+  expect(entryByProduct([e('mine', 'owned', null, null)]).size).toBe(0);
 });
 
 describe('forgiving matches (D81)', () => {

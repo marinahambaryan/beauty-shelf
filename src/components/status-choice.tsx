@@ -24,7 +24,7 @@ export function StatusChoice({ value, onChange }: { value: OwnershipStatus; onCh
               key={c.value}
               onPress={() => onChange(c.value)}
               accessibilityRole="radio"
-              accessibilityState={{ selected: on }}
+              accessibilityState={{ selected: on, checked: on }}
               accessibilityLabel={c.label}
               style={({ pressed }) => [styles.option, on && styles.on, pressed && !on && styles.pressed]}
             >
@@ -42,7 +42,7 @@ const styles = StyleSheet.create({
   wrap: { gap: space.sm },
   kicker: { ...text.caption, fontFamily: fonts.semibold, letterSpacing: 1, color: colors.inkSoft },
   track: { flexDirection: 'row', gap: space.xs + 2, padding: space.xs, borderRadius: radius.full, backgroundColor: colors.chip },
-  option: { flex: 1, minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs + 2, borderRadius: radius.full },
+  option: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs + 2, borderRadius: radius.full },
   on: { backgroundColor: colors.ink },
   pressed: { opacity: 0.6 },
   label: { ...text.strong, color: colors.ink },

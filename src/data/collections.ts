@@ -192,6 +192,41 @@ export type ShelfPlacement = { libraryItemId: string; note: string | null };
 /** A shelf holds up to 18 products (`shelf_capacity()` in the database). */
 export const SHELF_CAPACITY = 18;
 
+/** Where a product stands on one of your shelves, with its note on the glass. */
+export type ShelfSpot = { shelfId: string; index: number; note: string | null };
+
+export const shelfSpots = (collections: readonly CollectionSummary[], libraryItemId: string): ShelfSpot[] =>
+  collections.flatMap((c) => {
+    const index = c.type === 'shelf' ? c.items.findIndex((i) => i.libraryItemId === libraryItemId) : -1;
+    return index < 0 ? [] : [{ shelfId: c.id, index, note: c.items[index]!.note }];
+  });
+
+/** The shelf's products with this one back in its old place; null when it's full or there already. */
+export function withSpot(shelf: CollectionSummary, libraryItemId: string, spot: ShelfSpot): ShelfPlacement[] | null {
+  const now = shelf.items.flatMap((i): ShelfPlacement[] => (i.libraryItemId ? [{ libraryItemId: i.libraryItemId, note: i.note }] : []));
+  if (now.length >= SHELF_CAPACITY || now.some((p) => p.libraryItemId === libraryItemId)) return null;
+  return [...now.slice(0, spot.index), { libraryItemId, note: spot.note }, ...now.slice(spot.index)];
+}
+
+/**
+ * Undo for a product that left Have: the database took it off your shelves, and its note on the
+ * glass with it. False when a shelf had no room, or is gone.
+ */
+export async function putBackOnShelves(db: Supabase, libraryItemId: string, spots: readonly ShelfSpot[]): Promise<boolean> {
+  if (!spots.length) return true;
+  // Read now: taking it off moved each shelf's version on.
+  const collections = await listCollections(db);
+  let all = true;
+  for (const spot of spots) {
+    const shelf = collections.find((c) => c.id === spot.shelfId);
+    if (shelf?.items.some((i) => i.libraryItemId === libraryItemId)) continue;
+    const placements = shelf ? withSpot(shelf, libraryItemId, spot) : null;
+    if (shelf && placements) await saveShelfLayout(db, shelf, placements, shelf.name);
+    else all = false;
+  }
+  return all;
+}
+
 /**
  * Saves the whole shelf — which products, their order and the note on each — in one
  * version-checked call. Saving a shelf that doesn't exist yet creates it with `name`.

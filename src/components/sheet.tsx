@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Animated, Easing, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useReduceMotion } from '@/lib/reduce-motion';
@@ -14,17 +14,28 @@ import { colors, space, stone } from '@/theme/tokens';
  */
 export function Sheet({
   visible,
+  onClosing,
   onClose,
   children,
 }: {
   visible: boolean;
+  /** As soon as it starts to close, before the motion; `onClose` comes after it. */
+  onClosing?: () => void;
   onClose: () => void;
   children: (close: (after?: () => void) => void) => ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const reduce = useReduceMotion();
   // A field in a sheet keeps the sheet above the keyboard.
   const keyboard = useKeyboardHeight();
+  // Fields sit at the end, by their button: a tall sheet scrolls there when the keyboard opens.
+  const scroller = useRef<ScrollViewInstance>(null);
+  useEffect(() => {
+    if (!keyboard) return;
+    const timer = setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 50);
+    return () => clearTimeout(timer);
+  }, [keyboard]);
   const [progress] = useState(() => new Animated.Value(0));
   const [height, setHeight] = useState(480);
   const [leaving, setLeaving] = useState(false);
@@ -43,6 +54,7 @@ export function Sheet({
   const close = (after?: () => void) => {
     if (leaving) return;
     setLeaving(true);
+    onClosing?.();
     Animated.timing(progress, {
       toValue: 0,
       duration: reduce ? 0 : 200,
@@ -65,6 +77,8 @@ export function Sheet({
         style={[
           styles.sheet,
           keyboard ? { bottom: keyboard, paddingBottom: space.lg } : { paddingBottom: insets.bottom + space.lg },
+          // Never taller than the screen (or what the keyboard leaves of it): the content scrolls instead.
+          { maxHeight: windowHeight - insets.top - space.lg - keyboard },
           {
             transform: [
               {
@@ -79,7 +93,9 @@ export function Sheet({
         accessibilityViewIsModal
       >
         <View style={styles.grip} />
-        {children(close)}
+        <ScrollView ref={scroller} style={styles.content} bounces={false} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          {children(close)}
+        </ScrollView>
       </Animated.View>
     </Modal>
   );
@@ -99,6 +115,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.xl,
     boxShadow: '0 -10px 30px rgba(0, 0, 0, 0.12)',
   },
+  // Only as tall as what's in it, and it shrinks before the sheet leaves the screen.
+  content: { flexGrow: 0, flexShrink: 1 },
   grip: {
     alignSelf: 'center',
     width: 40,

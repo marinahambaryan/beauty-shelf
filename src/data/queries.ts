@@ -138,12 +138,22 @@ export const useShopLinks = (productId: string | null | undefined) =>
     queryFn: () => listShopLinks(requireSupabase(), productId as string),
     enabled: Boolean(productId),
   });
-/** The three newest written reviews for the product page; "See all" pages through the rest. */
+/** The three newest written reviews for the product page. */
 export const useReviews = (productId: string | null | undefined, limit = 3) =>
   useQuery({
     queryKey: [...keys.reviewList(productId ?? ''), limit],
     queryFn: () => listReviews(requireSupabase(), productId as string, limit),
     enabled: Boolean(productId),
+  });
+
+/** "See all": every written review, newest first, 20 at a time. */
+const REVIEW_PAGE = 20;
+export const useReviewPages = (productId: string) =>
+  useInfiniteQuery({
+    queryKey: [...keys.reviewList(productId), 'pages'] as const,
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => listReviews(requireSupabase(), productId, REVIEW_PAGE, pageParam),
+    getNextPageParam: (last, all) => (last.length < REVIEW_PAGE ? undefined : all.length * REVIEW_PAGE),
   });
 
 /** Search's "Top rated": public ratings only, never what people keep in their libraries. */

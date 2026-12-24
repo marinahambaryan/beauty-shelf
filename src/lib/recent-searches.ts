@@ -7,6 +7,9 @@ import { useAuth } from './auth';
 const keyFor = (userId: string) => `beauty-shelf/recent-searches/${userId}`;
 const MAX = 8;
 
+/** Drops an account's recent searches, when the account is deleted. */
+export const forgetRecentSearches = (userId: string) => AsyncStorage.removeItem(keyFor(userId)).catch(() => undefined);
+
 /** Adds a search to the front of the list, without duplicates (ignoring case), keeping the newest few. */
 export function pushRecent(list: readonly string[], query: string, max = MAX): string[] {
   const q = query.trim();

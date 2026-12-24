@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { imageSource } from '@/lib/image-source';
-import { ActivityIndicator, Animated, Easing, LayoutAnimation, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Alert, Animated, Easing, LayoutAnimation, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useCombineEntries, useUpdateItem } from '@/data/mutations';
 import type { AttentionCard } from '@/domain/attention';
@@ -14,6 +14,10 @@ import { openItem } from './ProductRow';
 import { Bottle } from './shelf';
 import { Notice } from './ui';
 
+/** A sideways move this long, or a flick, goes to the next reminder. */
+const PAGE_AT = 56;
+const native = process.env.EXPO_OS !== 'web';
+
 /** The product's tile on the card. */
 const PICTURE = { w: 56, h: 72 };
 
@@ -24,21 +28,100 @@ const ICON: Record<AttentionCard['kind'], IconName> = { expires: 'clock', openIt
  * pressing reminder, its one-tap answer and Later. The product's picture says which one,
  * a small badge on it what kind of reminder, and two short lines what's happening. Answering saves at once; Later hides
  * it on this device until its situation changes. The next one takes its place; after
- * the last, "All caught up" shows until you leave Home. Tapping the words opens the product.
+ * the last, "All caught up" shows until you leave Home. Tapping the words opens the product;
+ * swiping sideways looks through the others.
  */
-export function NeedsCard({ cards }: { cards: readonly AttentionCard[] }) {
+export function NeedsCard({
+  cards,
+  beforeAnswer,
+}: {
+  cards: readonly AttentionCard[];
+  /** Called as an answer starts to save; what it returns runs once saved, with the new version (Undo). */
+  beforeAnswer?: (card: AttentionCard) => ((version: number) => void) | undefined;
+}) {
   const update = useUpdateItem();
   const combine = useCombineEntries();
   // Whether something was cleared on this visit, so "All caught up" only follows real work.
   const [cleared, setCleared] = useState(false);
-  const card = cards[0];
+  // Answering or putting one off brings the next into its place; after the last, back to the first.
+  const [at, setAt] = useState(0);
+  const index = at < cards.length ? at : 0;
+  const card = cards[index];
+  const reduceMotion = useReduceMotion();
+  const [x] = useState(() => new Animated.Value(0));
+  const width = useRef(0);
+
+  const goTo = (to: number) => {
+    const next = cards[to];
+    if (!next) return;
+    setAt(to);
+    AccessibilityInfo.announceForAccessibility(`${to + 1} of ${cards.length}. ${next.title}`);
+  };
+  const letGo = (dx: number, vx: number) => {
+    const by = dx < -PAGE_AT || (vx < -0.5 && dx < 0) ? 1 : dx > PAGE_AT || (vx > 0.5 && dx > 0) ? -1 : 0;
+    if (!by || !cards[index + by]) {
+      Animated.spring(x, { toValue: 0, useNativeDriver: native, bounciness: 0, speed: 18 }).start();
+      return;
+    }
+    if (reduceMotion) {
+      x.setValue(0);
+      goTo(index + by);
+      return;
+    }
+    Animated.timing(x, { toValue: -by * width.current, duration: 140, useNativeDriver: native }).start(() => {
+      goTo(index + by);
+      x.setValue(by * width.current);
+      Animated.timing(x, { toValue: 0, duration: 200, easing: Easing.out(Easing.quad), useNativeDriver: native }).start();
+    });
+  };
+  const slide = (dx: number) => {
+    if (reduceMotion) return;
+    // Nothing that way: it gives a little and comes back.
+    x.setValue(cards[index + (dx < 0 ? 1 : -1)] ? dx : dx / 5);
+  };
+  const latest = useRef({ slide, letGo });
+  useLayoutEffect(() => {
+    latest.current = { slide, letGo };
+  });
+  // Taken from the buttons under it as soon as a move is sideways, so a swipe never counts as a
+  // tap; up and down still scroll the page. The handlers only read the refs during a touch.
+  // eslint-disable-next-line react-hooks/refs
+  const [pan] = useState(() =>
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_e, g) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (_e, g) => latest.current.slide(g.dx),
+      onPanResponderRelease: (_e, g) => latest.current.letGo(g.dx, g.vx),
+      onPanResponderTerminate: () => latest.current.letGo(0, 0),
+    }),
+  );
 
   if (!card) {
     return cleared ? <CaughtUp onGone={() => setCleared(false)} /> : null;
   }
 
-  const save = (patch: AttentionCard['action']['patch']) =>
-    update.mutate({ id: card.itemId, version: card.itemVersion, patch }, { onSuccess: () => setCleared(true) });
+  // These wait on the save itself: the card can be gone from Home before mutate's own callbacks run.
+  const save = (patch: AttentionCard['action']['patch']) => {
+    const saved = beforeAnswer?.(card);
+    update.mutateAsync({ id: card.itemId, version: card.itemVersion, patch }).then(
+      (version) => {
+        setCleared(true);
+        saved?.(version);
+      },
+      () => undefined,
+    );
+  };
+  const askCombine = ({ dropId, loses }: { dropId: string; loses: string }) => {
+    const go = () => combine.mutateAsync({ keepId: card.itemId, dropId }).then(() => setCleared(true), () => undefined);
+    if (process.env.EXPO_OS === 'web') {
+      if (globalThis.confirm?.(`Make them one? ${loses}`)) go();
+      return;
+    }
+    Alert.alert('Make them one?', loses, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Make it one', style: 'destructive', onPress: go },
+    ]);
+  };
   const act = () => {
     if (card.action.open) {
       dismissCard(card.id);
@@ -47,7 +130,7 @@ export function NeedsCard({ cards }: { cards: readonly AttentionCard[] }) {
       return;
     }
     if (card.action.combine) {
-      combine.mutate({ keepId: card.itemId, dropId: card.action.combine.dropId }, { onSuccess: () => setCleared(true) });
+      askCombine(card.action.combine);
       return;
     }
     save(card.action.patch);
@@ -57,14 +140,33 @@ export function NeedsCard({ cards }: { cards: readonly AttentionCard[] }) {
     setCleared(true);
   };
   const busy = (update.isPending && update.variables?.id === card.itemId) || (combine.isPending && combine.variables?.keepId === card.itemId);
+  // Only under the card it's about, not under the one you swiped to.
+  const error =
+    update.isError && update.variables?.id === card.itemId
+      ? update.error
+      : combine.isError && combine.variables?.keepId === card.itemId
+        ? combine.error
+        : null;
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.card} accessibilityLabel={`Needs you, ${cards.length === 1 ? 'one thing' : `1 of ${cards.length}`}`}>
+      <Animated.View
+        style={[styles.card, { transform: [{ translateX: x }] }]}
+        onLayout={(e) => {
+          width.current = e.nativeEvent.layout.width;
+        }}
+        accessibilityLabel={`Needs you, ${cards.length === 1 ? 'one thing' : `${index + 1} of ${cards.length}`}`}
+        {...pan.panHandlers}
+      >
         <Pressable
           onPress={() => openItem(card.itemId)}
           accessibilityRole="button"
-          accessibilityLabel={`${card.title}. ${card.body}. Opens the product.`}
+          accessibilityLabel={`${card.title}. ${card.body}. Opens the product.${cards.length > 1 ? ` ${index + 1} of ${cards.length}.` : ''}`}
+          accessibilityActions={[
+            ...(index < cards.length - 1 ? [{ name: 'next', label: 'Next reminder' }] : []),
+            ...(index > 0 ? [{ name: 'previous', label: 'Previous reminder' }] : []),
+          ]}
+          onAccessibilityAction={(e) => goTo(index + (e.nativeEvent.actionName === 'next' ? 1 : -1))}
           style={({ pressed }) => [styles.top, pressed && styles.pressed]}
         >
           <View style={styles.picture} accessible={false} importantForAccessibility="no-hide-descendants">
@@ -84,14 +186,14 @@ export function NeedsCard({ cards }: { cards: readonly AttentionCard[] }) {
               <Text style={styles.headline} numberOfLines={2}>
                 {card.headline}
               </Text>
-              {cards.length > 1 ? <Text style={styles.pager}>{`1 of ${cards.length}`}</Text> : null}
+              {cards.length > 1 ? <Text style={styles.pager}>{`${index + 1} of ${cards.length}`}</Text> : null}
             </View>
             <Text style={styles.name} numberOfLines={1}>
               {card.name}
             </Text>
           </View>
         </Pressable>
-        <View style={styles.actions}>
+        <View style={[styles.actions, card.second ? styles.actionsWide : null]}>
             <Pressable
               onPress={act}
               disabled={busy}
@@ -105,7 +207,7 @@ export function NeedsCard({ cards }: { cards: readonly AttentionCard[] }) {
                 onPress={() => save(card.second!.patch)}
                 disabled={busy}
                 accessibilityRole="button"
-                style={({ pressed }) => [styles.later, pressed && styles.pressed]}
+                style={({ pressed }) => [styles.later, card.second ? styles.laterClose : null, pressed && styles.pressed]}
               >
                 <Text style={styles.laterLabel}>{card.second.label}</Text>
               </Pressable>
@@ -114,20 +216,20 @@ export function NeedsCard({ cards }: { cards: readonly AttentionCard[] }) {
               onPress={later}
               accessibilityRole="button"
               accessibilityLabel={`${card.laterLabel}: ${card.title}`}
-              style={({ pressed }) => [styles.later, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.later, card.second ? styles.laterClose : null, pressed && styles.pressed]}
             >
               <Text style={styles.laterLabel}>{card.laterLabel}</Text>
             </Pressable>
         </View>
-      </View>
+      </Animated.View>
       {cards.length > 1 ? (
         <View style={styles.dots} accessible={false} importantForAccessibility="no-hide-descendants">
           {cards.map((c, i) => (
-            <View key={c.id} style={[styles.dot, i === 0 && styles.dotOn]} />
+            <View key={c.id} style={[styles.dot, i === index && styles.dotOn]} />
           ))}
         </View>
       ) : null}
-      {update.isError ? <Notice>{toAppError(update.error).message}</Notice> : null}
+      {error ? <Notice>{toAppError(error).message}</Notice> : null}
     </View>
   );
 }
@@ -190,7 +292,10 @@ const styles = StyleSheet.create({
   pager: { ...text.small, color: colors.onInkSoft, marginTop: 3 },
   name: { ...text.caption, color: colors.onInkSoft, marginTop: 2 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 12, marginLeft: PICTURE.w + 14 },
-  primary: { minHeight: 38, paddingHorizontal: space.lg, borderRadius: 19, backgroundColor: colors.ground, justifyContent: 'center' },
+  // Three answers: from the card's edge and closer together, so they stay on one row and every card is as tall.
+  actionsWide: { marginLeft: 0, gap: 2 },
+  laterClose: { paddingHorizontal: 8 },
+  primary: { minHeight: 44, paddingHorizontal: space.lg, borderRadius: 22, backgroundColor: colors.ground, justifyContent: 'center' },
   primaryLabel: { ...text.name, color: colors.ink },
   later: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center' },
   laterLabel: { ...text.caption, color: colors.ground },

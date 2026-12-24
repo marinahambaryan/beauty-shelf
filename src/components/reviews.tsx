@@ -1,21 +1,32 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { useMyReview, useRatingSummary, useReviews } from '@/data/queries';
 import type { PublicReview } from '@/data/reviews';
 import { whenLabel } from '@/domain/events';
+import { starFill } from '@/domain/rating';
 import { colors, fonts, space, text } from '@/theme/tokens';
 import { Icon } from './icons';
 import { AppText, Button, TextAction } from './ui';
 
-/** Five small stars, filled up to the rating; read as one value. */
+/** Five small stars, filled up to the rating (an average can end on a half); read as one value. */
 export function Stars({ value, size = 14 }: { value: number; size?: number }) {
   return (
     <View style={styles.stars} accessible accessibilityRole="image" accessibilityLabel={`${value} out of 5 stars`}>
-      {[1, 2, 3, 4, 5].map((n) => (
-        <Icon key={n} name="star" size={size} filled={n <= Math.round(value)} />
-      ))}
+      {[1, 2, 3, 4, 5].map((n) => {
+        const fill = starFill(value, n);
+        return (
+          <View key={n}>
+            <Icon name="star" size={size} filled={fill === 'full'} />
+            {fill === 'half' ? (
+              <View style={[styles.half, { width: size / 2 }]}>
+                <Icon name="star" size={size} filled />
+              </View>
+            ) : null}
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -50,6 +61,7 @@ export function YourReview({
   entryId,
   privateRating,
   canRate,
+  unsaved = false,
 }: {
   productId: string;
   productName: string;
@@ -57,10 +69,18 @@ export function YourReview({
   privateRating: number | null;
   /** In Have or Empties (D100). Without it you can still edit or delete a review you posted. */
   canRate: boolean;
+  /** The page has unsaved changes. Posting updates your private rating, and the page starts fresh from that. */
+  unsaved?: boolean;
 }) {
   const mine = useMyReview(productId);
   const review = mine.data;
-  const open = () => router.push(reviewHref(productId, productName, entryId, review?.rating ?? privateRating));
+  const open = () => {
+    if (unsaved) {
+      if (process.env.EXPO_OS !== 'web') Alert.alert('Save or discard your changes first');
+      return;
+    }
+    router.push(reviewHref(productId, productName, entryId, review?.rating ?? privateRating));
+  };
 
   return (
     <Block
@@ -127,7 +147,7 @@ export function ReviewRow({ review }: { review: PublicReview }) {
   return (
     <View style={styles.review}>
       <View style={styles.reviewHead}>
-        <View style={styles.avatar} accessible={false}>
+        <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Text style={styles.avatarLetter}>{review.authorName.trim().charAt(0).toUpperCase() || '·'}</Text>
         </View>
         <View style={styles.flex}>
@@ -213,6 +233,7 @@ export function FromEveryone({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   stars: { flexDirection: 'row', gap: 1 },
+  half: { position: 'absolute', left: 0, top: 0, overflow: 'hidden' },
   line: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   lineValue: { ...text.strongSm, color: colors.ink },
   lineCount: { ...text.bodySm, color: colors.inkSoft },
@@ -225,14 +246,14 @@ const styles = StyleSheet.create({
   mineHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   prompt: { gap: space.md },
   summary: { flexDirection: 'row', gap: space.xl, alignItems: 'center', padding: 18, borderRadius: 18, borderWidth: 1, borderColor: colors.border },
-  average: { width: 96, gap: 4 },
+  average: { minWidth: 96, gap: 4 },
   averageValue: { fontFamily: fonts.semibold, fontSize: 40, lineHeight: 44, letterSpacing: -1, color: colors.ink },
   bars: { flex: 1, gap: 5 },
   barRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  barLabel: { width: 10, ...text.small, color: colors.inkSoft },
+  barLabel: { minWidth: 10, ...text.small, color: colors.inkSoft },
   barTrack: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.chip, overflow: 'hidden' },
   barFill: { height: 6, backgroundColor: colors.ink },
-  barCount: { width: 26, textAlign: 'right', ...text.small, color: colors.inkSoft },
+  barCount: { minWidth: 26, textAlign: 'right', ...text.small, color: colors.inkSoft },
   review: { gap: space.sm, paddingVertical: space.md, borderBottomWidth: 1, borderColor: colors.rule },
   reviewHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   avatar: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.tile, alignItems: 'center', justifyContent: 'center' },

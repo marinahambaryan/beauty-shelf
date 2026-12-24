@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import type { ItemPatch, OwnershipStatus } from '@/domain/library';
+import { restorePatch, type ItemPatch, type OwnershipStatus } from '@/domain/library';
+import { undoUsedUp } from '@/domain/swipe';
 import type { PersonalProductInput } from '@/domain/validation';
 import { useUserId } from '@/lib/auth';
 import { requireSupabase } from '@/lib/supabase';
@@ -20,22 +21,25 @@ import {
   createCollection,
   deleteCollection,
   markPurchased,
+  putBackOnShelves,
   removeFromCollection,
   saveShelfLayout,
   setCollectionOrder,
+  shelfSpots,
   updateCollection,
   updateShoppingItem,
   type CollectionLook,
   type CollectionSummary,
   type NewItem,
   type ShelfPlacement,
+  type ShelfSpot,
 } from './collections';
 import { cutOutLater, saveCutout } from './cutout';
 import { removePhotos, uploadPhoto } from './photos';
 import { keys } from './queries';
 import { deleteReview, saveReview, type MyReview } from './reviews';
 import { updateDisplayName } from './profile';
-import { sendToCatalogue } from './submissions';
+import { addNewToCatalogue, sendToCatalogue } from './submissions';
 
 /** Anything that changes the library refreshes the lists, counts and shelf that show it. */
 /** Reloads the library and collections, e.g. after a product added yourself joins the catalogue. */
@@ -46,6 +50,16 @@ export function useRefreshLibrary() {
       queryClient.invalidateQueries({ queryKey: keys.library }),
       queryClient.invalidateQueries({ queryKey: keys.collections }),
     ]);
+}
+
+/** After an add: the library, and Search, where a new product should turn up straight away. */
+function useRefreshAfterAdd() {
+  const queryClient = useQueryClient();
+  const refresh = useRefreshLibrary();
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: ['catalog', 'search'] });
+    return refresh();
+  };
 }
 
 export function useAddVariant() {
@@ -122,12 +136,14 @@ export function useCombineEntries() {
 
 export function useAddManually() {
   const userId = useUserId();
-  const refresh = useRefreshLibrary();
+  const refresh = useRefreshAfterAdd();
   return useMutation({
     /**
      * Creates the product, then applies what else the form asked (D49): the "Yours" answers,
      * and a place on the routine shelf. The product is added either way; `partial` says if
-     * one of those follow-ups didn't save, so the product page can say so.
+     * one of those follow-ups didn't save, so the product page can say so. Joining the catalogue
+     * (D81) is part of it, so it still happens when the form is left meanwhile; it's best
+     * effort, and the product page offers it again.
      */
     mutationFn: async (
       input: PersonalProductInput & {
@@ -136,6 +152,7 @@ export function useAddManually() {
         imageFromShop?: boolean;
         cutoutBase64?: string | null;
         patch?: ItemPatch;
+        catalogue: Parameters<typeof addNewToCatalogue>[2];
         routine?: { shelf: { id: string; version: number } | null; placements: ShelfPlacement[]; name: string };
       },
     ): Promise<{ id: string; partial: boolean }> => {
@@ -152,6 +169,7 @@ export function useAddManually() {
       } catch {
         partial = true;
       }
+      await addNewToCatalogue(db, id, input.catalogue).catch(() => false);
       return { id, partial };
     },
     onSuccess: () => refresh(),
@@ -166,6 +184,44 @@ export function useUpdateItem() {
     onSuccess: () => refresh(),
   });
 }
+
+/** Where a product stands on your shelves now. Read it before a change that takes it off them, for Undo. */
+export function useShelfSpots() {
+  const queryClient = useQueryClient();
+  return (libraryItemId: string) => shelfSpots(queryClient.getQueryData<CollectionSummary[]>(keys.collections) ?? [], libraryItemId);
+}
+
+/**
+ * Undo for Used up and Toss it: back in Have as it was, with its dates, Want, its place on the
+ * shelf and its note on the glass. `whole` is false when it's back in Have but some of that
+ * didn't save. When it arrived in Have (for Recently added) is the database's own, and stays new.
+ */
+export function useUndoLeftHave() {
+  const refresh = useRefreshLibrary();
+  return useMutation({
+    mutationFn: async (input: { before: LibraryEntry; version: number; did: 'usedUp' | 'tossed'; spots: ShelfSpot[] }): Promise<{ whole: boolean }> => {
+      const db = requireSupabase();
+      const { first, then } = input.did === 'usedUp' ? undoUsedUp(input.before) : { first: restorePatch(), then: null };
+      const version = await updateLibraryItem(db, { id: input.before.id, version: input.version, patch: first });
+      let whole = true;
+      try {
+        if (then) await updateLibraryItem(db, { id: input.before.id, version, patch: then });
+      } catch {
+        whole = false;
+      }
+      try {
+        if (!(await putBackOnShelves(db, input.before.id, input.spots))) whole = false;
+      } catch {
+        whole = false;
+      }
+      return { whole };
+    },
+    onSettled: () => refresh(),
+  });
+}
+
+/** What the message says after that Undo. */
+export const undoneMessage = ({ whole }: { whole: boolean }) => (whole ? 'Back in Have' : 'Back in Have. Check its dates and your shelf, not everything came back.');
 
 export function useSetPhoto() {
   const userId = useUserId();
@@ -189,7 +245,8 @@ export function useDeleteItem() {
     },
     onSuccess: (_data, entry) => {
       queryClient.setQueryData<LibraryEntry[]>(keys.library, (old) => old?.filter((e) => e.id !== entry.id));
-      return refresh();
+      // Not waited for: it's gone from the list already, and the page it was on goes back at once.
+      void refresh();
     },
   });
 }
@@ -337,7 +394,8 @@ export function useSendToCatalogue(personalProductId: string) {
 
 /**
  * Posts or edits your public review. Sets the name reviews show first when you didn't
- * have one, so posting is one step.
+ * have one, so posting is one step. It doesn't wait for the refetch, so the page can close at
+ * once; after a failure your review isn't read again, so what you typed stays put.
  */
 export function useSaveReview() {
   const queryClient = useQueryClient();
@@ -354,11 +412,9 @@ export function useSaveReview() {
       if (input.displayName) await updateDisplayName(db, userId, input.displayName);
       await saveReview(db, input);
     },
-    onSettled: (_d, _e, input) =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: keys.reviews(input.productId) }),
-        queryClient.invalidateQueries({ queryKey: keys.profile }),
-      ]),
+    onSuccess: (_d, input) => void queryClient.invalidateQueries({ queryKey: keys.reviews(input.productId) }),
+    // The name may be saved even if the review wasn't.
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: keys.profile }),
   });
 }
 
@@ -366,7 +422,7 @@ export function useDeleteReview() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: { id: string; productId: string }) => deleteReview(requireSupabase(), input.id),
-    onSettled: (_d, _e, input) => queryClient.invalidateQueries({ queryKey: keys.reviews(input.productId) }),
+    onSuccess: (_d, input) => void queryClient.invalidateQueries({ queryKey: keys.reviews(input.productId) }),
   });
 }
 

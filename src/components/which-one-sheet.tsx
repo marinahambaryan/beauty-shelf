@@ -29,19 +29,22 @@ export type WhichOne = {
  */
 export function WhichOneSheet({
   which,
+  onClosing,
   onClose,
   onPickClose,
   onPickName,
   onKeep,
 }: {
   which: WhichOne | null;
+  /** Something was tapped, or it's being closed: before the closing motion. */
+  onClosing?: () => void;
   onClose: () => void;
   onPickClose: (close: Existing) => void;
   onPickName: (name: NameCandidate) => void;
   onKeep: () => void;
 }) {
   return (
-    <Sheet visible={which !== null} onClose={onClose}>
+    <Sheet visible={which !== null} onClosing={onClosing} onClose={onClose}>
       {(close) =>
         which ? (
           <View style={styles.body}>
@@ -49,7 +52,7 @@ export function WhichOneSheet({
             <Text style={styles.title} accessibilityRole="header">
               Which one is it?
             </Text>
-            <Text style={styles.small}>{`Tap yours and it’s added to ${which.where}.`}</Text>
+            <Text style={styles.small}>{`Tap one to add it to ${which.where}.${which.closes.some((c) => c.kind === 'library') ? ' One you already have opens instead.' : ''}`}</Text>
             <View style={styles.list}>
               {which.closes.map((c) => (
                 <CloseRow
@@ -85,8 +88,8 @@ export function WhichOneSheet({
             </View>
             {which.names?.length ? (
               <View style={styles.privacy}>
-                <Icon name="lock" size={14} color={colors.inkSoft} />
-                <Text style={[styles.small, styles.flex]}>Names, photos and shops come from shop pages. A photo from the web stays on your shelf only.</Text>
+                <Icon name="info" size={14} color={colors.inkSoft} />
+                <Text style={[styles.small, styles.flex]}>Names, photos and shops come from shop pages. If the product has no photo in Beauty Shelf yet, others may see the one you pick.</Text>
               </View>
             ) : null}
           </View>
@@ -113,7 +116,7 @@ function CloseRow({ existing, onPress }: { existing: Existing; onPress: () => vo
         />
       }
       name={name}
-      sub={mine ? `You have it in ${mine.archivedAt ? 'Archived' : ownershipLabel[mine.ownershipStatus]}` : 'In Beauty Shelf'}
+      sub={mine ? `Opens yours, in ${mine.archivedAt ? 'Archived' : ownershipLabel[mine.ownershipStatus]}` : 'In Beauty Shelf'}
       tag={mine ? 'Yours' : 'In Beauty Shelf'}
       onPress={onPress}
     />

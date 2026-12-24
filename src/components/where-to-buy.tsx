@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
   item: { alignSelf: 'flex-end' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   label: {
-    height: 30,
+    minHeight: 30,
     maxWidth: 200,
     paddingHorizontal: 12,
     borderRadius: 15,

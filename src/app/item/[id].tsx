@@ -1,13 +1,13 @@
 import { Image } from 'expo-image';
 import { imageSource } from '@/lib/image-source';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Alert, Dimensions, Linking, Pressable, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ArchivedPanel, ExpiredBand } from '@/components/archive-panel';
 import { Icon } from '@/components/icons';
-import { ExpiryRow, LastsPicker, monthsLabel, PackPicker, packLabel, startingPackDate } from '@/components/expiry';
+import { ExpiryRow, LastsPicker, monthsLabel, PackPicker, packLabel } from '@/components/expiry';
 import { RatingInput } from '@/components/rating';
 import { canRate } from '@/domain/rating';
 import { FromEveryone, RatingLine, YourReview } from '@/components/reviews';
@@ -15,7 +15,7 @@ import { CreditBadge } from '@/components/photo-credit';
 import { ShopStack } from '@/components/where-to-buy';
 import { PhotoSoon } from '@/components/photo-soon';
 import { PlacesSheet, Stickers, type TakeOut } from '@/components/places';
-import { onYourList } from '@/domain/places';
+import { onYourList, removeBody } from '@/domain/places';
 import { CatalogueStatus, SendToCatalogue } from '@/components/send-to-catalogue';
 import { Bottle, Polaroid } from '@/components/shelf';
 import { StandChoice } from '@/components/stand-choice';
@@ -44,6 +44,7 @@ import {
   daysUntil,
   expiresOn,
   itemPatch,
+  newOnePatch,
   ownershipLabel,
   REPURCHASE_INTENTS,
   repurchaseLabel,
@@ -75,17 +76,34 @@ const toForm = (e: LibraryEntry): Form => ({
 });
 const savedDraft = (e: LibraryEntry): ItemDraft => ({ ...toForm(e), finishedAt: e.finishedAt, openedOn: e.openedOn, notes: e.notes });
 
+/** Below the status bar: the photo, the bar with Back and ⋯, and the room the Save bar takes. */
+const PHOTO = 270;
+const HEADER = 52;
+const SAVE_BAR = 140;
+
+/** A change made outside the editor starts it fresh, which would lose what's typed in it. */
+const saveFirst = () => {
+  if (process.env.EXPO_OS === 'web') globalThis.alert?.('Save or discard your changes first');
+  else Alert.alert('Save or discard your changes first');
+};
+
 export default function ItemScreen() {
   const params = useLocalSearchParams<{ id: string; added?: string; existing?: string; partial?: string }>();
   const item = useLibraryItem(params.id);
-  const entry = item.entry;
+  // Being removed: it leaves the list before the page has gone back, so the page keeps showing it
+  // instead of "This isn't in your products" on the way out.
+  const [removed, setRemoved] = useState<LibraryEntry | null>(null);
+  const entry = item.entry ?? removed ?? undefined;
   // Lives here, not in the editor, so it survives the editor starting fresh after a save.
   const [notice, setNotice] = useState<string | null>(() =>
     params.added === '1' && params.partial === '1' ? 'Added. Some details didn’t save — add them below.' : null,
   );
   // Just added from the catalogue or a form: "Added to Want" with Undo, until you change something (D79).
   const [justAdded, setJustAdded] = useState(params.added === '1' && params.partial !== '1');
-  const undo = useDeleteItem();
+  // "Added to…" is only true of the entry as it arrived: any change after that ends it.
+  const [firstVersion, setFirstVersion] = useState<number | null>(null);
+  if (entry && firstVersion === null) setFirstVersion(entry.version);
+  const remove = useDeleteItem();
   // Outside the Editor, which starts fresh after each save, so "Where is it?" stays open (D42).
   const [placesOpen, setPlacesOpen] = useState(false);
   // The editor says whether it has unsaved changes: "Where is it?" waits for them to be saved.
@@ -121,6 +139,20 @@ export default function ItemScreen() {
       </Screen>
     );
   }
+  // Back where you came from, with a message (D115). One way out for ⋯, "Where is it?" and Undo;
+  // when it fails the page stays, and says why.
+  const removeIt = (message?: string) => {
+    setRemoved(entry);
+    remove.mutateAsync(entry).then(
+      () => {
+        goBack('/profile');
+        if (message) showToast(message);
+      },
+      () => setRemoved(null),
+    );
+  };
+  const removeError = remove.isError ? toAppError(remove.error).message : null;
+  const asArrived = entry.version === firstVersion;
   // Keyed by version: a save (here or elsewhere) starts the editor fresh from what was stored.
   // "Where is it?" sits beside the editor, not in it: the editor starts fresh after every save,
   // and a sheet inside it went away and slid up again on each switch.
@@ -132,66 +164,81 @@ export default function ItemScreen() {
       onDirtyChange={setEditorDirty}
       notice={
         notice ??
-        (justAdded
+        (justAdded && asArrived
           ? `Added to ${ownershipLabel[entry.ownershipStatus]}${entry.source === 'personal' && entry.productId && entry.productIsPublic ? ' and the catalogue' : ''}`
           : null) ??
-        (params.existing === '1' ? `Already in ${ownershipLabel[entry.ownershipStatus]}.` : null)
+        (params.existing === '1' && asArrived ? `Already in ${ownershipLabel[entry.ownershipStatus]}.` : null)
       }
-      onUndo={justAdded && !notice ? () => undo.mutate(entry, { onSuccess: () => goBack() }) : undefined}
-      undoing={undo.isPending}
-      onPlacesOpen={setPlacesOpen}
+      onUndo={justAdded && asArrived && !notice ? () => removeIt() : undefined}
+      onRemove={() => removeIt(`Removed ${entry.name}`)}
+      removing={remove.isPending || removed !== null}
+      removeError={removeError}
+      onPlacesOpen={(open) => {
+        remove.reset();
+        setPlacesOpen(open);
+      }}
       tab={tab}
       onTab={setTab}
       onSaved={() => {
         setJustAdded(false);
-        setNotice('Changes saved');
+        setNotice(null);
+        // Over the page, not in it: it goes by itself and nothing jumps.
+        showToast('Changes saved');
       }}
       onReload={() => {
         setNotice(null);
         void item.refetch();
       }}
       />
-      <ItemPlaces entry={entry} visible={placesOpen && !entry.archivedAt} dirty={editorDirty} onClose={() => setPlacesOpen(false)} />
+      {/* Gone with the product, before the page goes back: a sheet can't stay over it. */}
+      {item.entry ? (
+        <ItemPlaces
+          entry={entry}
+          visible={placesOpen && !entry.archivedAt}
+          dirty={editorDirty}
+          onRemove={() => removeIt(`Removed ${entry.name}`)}
+          removing={remove.isPending}
+          removeError={removeError}
+          onClose={() => setPlacesOpen(false)}
+        />
+      ) : null}
     </>
   );
 }
 
 /** "Where is it?" for one library entry (D42, D71): Have and Want save at once. */
-function ItemPlaces({ entry, visible, dirty, onClose }: { entry: LibraryEntry; visible: boolean; dirty: boolean; onClose: () => void }) {
+function ItemPlaces({
+  entry,
+  visible,
+  dirty,
+  onRemove,
+  removing,
+  removeError,
+  onClose,
+}: {
+  entry: LibraryEntry;
+  visible: boolean;
+  dirty: boolean;
+  onRemove: () => void;
+  removing: boolean;
+  removeError: string | null;
+  onClose: () => void;
+}) {
   const placed = useUpdateItem();
-  const remove = useDeleteItem();
   const place = (patch: ItemPatch) => {
-    if (dirty) {
-      if (process.env.EXPO_OS !== 'web') Alert.alert('Save or discard your changes first');
-      return;
-    }
+    if (dirty) return saveFirst();
     placed.mutate({ id: entry.id, version: entry.version, patch });
   };
   const askDelete = () => {
-    // Back where you came from, with a message (D115). It waits on the save itself: this sheet
-    // is gone as soon as the product leaves your list, and with it any onSuccess.
-    const removeIt = () =>
-      remove.mutateAsync(entry).then(
-        () => {
-          goBack('/profile');
-          showToast(`Removed ${entry.name}`);
-        },
-        () => undefined,
-      );
+    const title = `Remove ${entry.name} from your products?`;
     if (process.env.EXPO_OS === 'web') {
-      if (globalThis.confirm?.(`Remove ${entry.name} from your products?`)) removeIt();
+      if (globalThis.confirm?.(`${title} ${removeBody(entry)}`)) onRemove();
       return;
     }
-    Alert.alert(
-      `Remove ${entry.name} from your products?`,
-      entry.notes || entry.rating
-        ? 'Your notes and rating go too, and it leaves your shelf. It stays in Beauty Shelf, and a review you shared stays.'
-        : 'It leaves your shelf too. It stays in Beauty Shelf, and a review you shared stays.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Remove', style: 'destructive', onPress: removeIt },
-      ],
-    );
+    Alert.alert(title, removeBody(entry), [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: onRemove },
+    ]);
   };
   // Have off (D71): used it up, or never had it? Only a used-up product goes in Empties.
   const usedUp = () =>
@@ -222,11 +269,12 @@ function ItemPlaces({ entry, visible, dirty, onClose }: { entry: LibraryEntry; v
     <PlacesSheet
       entry={entry}
       visible={visible}
-      busy={placed.isPending}
-      error={placed.isError ? toAppError(placed.error).message : null}
+      busy={placed.isPending || removing}
+      error={placed.isError ? toAppError(placed.error).message : removeError}
       onClose={onClose}
-      onHave={(have) => (have ? place({ ownership_status: 'owned' }) : turnHaveOff())}
-      onList={(on) => place({ on_list: on })}
+      onHave={(have) => (have ? place({ ownership_status: 'owned', ...(entry.ownershipStatus === 'finished' ? newOnePatch : {}) }) : turnHaveOff())}
+      // Only in Want: out of it means out of your products, so it asks.
+      onList={(on) => (!on && entry.ownershipStatus === 'wishlist' ? askDelete() : place({ on_list: on }))}
       onTakeOut={takeOut}
     />
   );
@@ -244,7 +292,9 @@ function Editor({
   onTab,
   notice,
   onUndo,
-  undoing = false,
+  onRemove,
+  removing,
+  removeError,
   onSaved,
   onReload,
 }: {
@@ -256,7 +306,10 @@ function Editor({
   notice: string | null;
   /** Takes back an add that just happened: the product leaves your products again. */
   onUndo?: () => void;
-  undoing?: boolean;
+  /** Removes it from your products, once asked, and goes back. */
+  onRemove: () => void;
+  removing: boolean;
+  removeError: string | null;
   onSaved: () => void;
   onReload: () => void;
 }) {
@@ -268,7 +321,6 @@ function Editor({
   const [menuInline, setMenuInline] = useState(false);
   const insets = useSafeAreaInsets();
   const update = useUpdateItem();
-  const remove = useDeleteItem();
   const archiver = useUpdateItem();
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }));
@@ -296,27 +348,27 @@ function Editor({
     };
     setErrors(nextErrors);
     if (nextErrors.notes || nextErrors.finishedAt || nextErrors.openedOn) return;
-    update.mutate({ id: entry.id, version: entry.version, patch }, { onSuccess: onSaved });
+    // Waits on the save itself: this editor is replaced by a fresh one as soon as it's stored.
+    // Left meanwhile, a failure still has to reach you.
+    update.mutateAsync({ id: entry.id, version: entry.version, patch }).then(onSaved, (e) => {
+      if (!here.current) showToast(toAppError(e).message);
+    });
   };
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
 
-  const hasExperience = Boolean(entry.notes || entry.rating);
   const deleteTitle = `Remove ${entry.name} from your products?`;
-  const deleteBody = hasExperience
-    ? 'Your notes and rating go too, and it leaves your shelf. It stays in Beauty Shelf, and a review you shared stays.'
-    : 'It leaves your shelf too. It stays in Beauty Shelf, and a review you shared stays.';
-  const doDelete = () =>
-    remove.mutateAsync(entry).then(
-      () => {
-        goBack('/profile');
-        showToast(`Removed ${entry.name}`);
-      },
-      () => undefined,
-    );
+  const deleteBody = removeBody(entry);
   const askDelete = () => {
     if (process.env.EXPO_OS === 'web') return setConfirmInline(true);
     Alert.alert(deleteTitle, deleteBody, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: doDelete },
+      { text: 'Remove', style: 'destructive', onPress: onRemove },
     ]);
   };
 
@@ -329,15 +381,16 @@ function Editor({
   const archived = Boolean(entry.archivedAt);
   const toggleArchive = () => {
     setMenuInline(false);
-    if (dirty) {
-      if (process.env.EXPO_OS !== 'web') Alert.alert('Save or discard your changes first');
-      return;
-    }
-    archiver.mutate({ id: entry.id, version: entry.version, patch: archived ? restorePatch() : archivePatch() });
+    if (dirty) return saveFirst();
+    archiver.mutateAsync({ id: entry.id, version: entry.version, patch: archived ? restorePatch() : archivePatch() }).then(
+      () => (archived ? showToast(`Back in ${ownershipLabel[entry.ownershipStatus]}`) : undefined),
+      () => undefined,
+    );
   };
   const openMore = () => {
     if (process.env.EXPO_OS === 'web') return setMenuInline((v) => !v);
     Alert.alert(entry.name, undefined, [
+      ...(archived ? [] : [{ text: 'Where is it?', onPress: () => setPlacesOpen(true) }]),
       { text: archived ? 'Bring it back' : 'Archive', onPress: toggleArchive },
       { text: 'Remove from my products', style: 'destructive', onPress: askDelete },
       { text: 'Cancel', style: 'cancel' },
@@ -352,6 +405,40 @@ function Editor({
     setErrors({});
     setOpen(null);
   };
+  // Leaving with unsaved changes, by Back or a swipe, asks first; not while they save, or when
+  // the product itself is being removed.
+  usePreventRemove(dirty && !update.isPending && !removing, ({ repeat }) => {
+    const leave = () => {
+      discard();
+      repeat();
+    };
+    if (process.env.EXPO_OS === 'web') {
+      if (globalThis.confirm?.('Discard your changes? They aren’t saved yet.')) leave();
+      return;
+    }
+    Alert.alert('Discard your changes?', 'They aren’t saved yet.', [
+      { text: 'Keep editing', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: leave },
+    ]);
+  });
+  // For the choices on this page that save at once (photo, archive, past its date).
+  const ready = () => {
+    if (dirty) saveFirst();
+    return !dirty;
+  };
+  // The shops fanned out on the photo fold back when you do something else: starting them afresh closes them.
+  const [shopsKey, setShopsKey] = useState(0);
+  const foldShops = () => setShopsKey((k) => k + 1);
+  // Once the photo has scrolled away, Back and ⋯ sit on a white bar, so the page doesn't run under the clock.
+  const [pastPhoto, setPastPhoto] = useState(false);
+  const scroller = useRef<ScrollViewInstance>(null);
+  const offset = useRef(0);
+  // The calendar opens at the bottom of its row: bring it above the Save bar, keeping its top in view.
+  const revealCalendar = (y: number, height: number) => {
+    const over = y + height + space.lg - (Dimensions.get('window').height - insets.bottom - SAVE_BAR);
+    const by = Math.min(over, y - insets.top - HEADER - space.lg);
+    if (by > 0) scroller.current?.scrollTo({ y: offset.current + by, animated: true });
+  };
   const summary = useRatingSummary(entry.productId);
   const library = useLibrary();
   const reviewCount = summary.data?.reviews ?? 0;
@@ -360,11 +447,25 @@ function Editor({
 
   return (
     <View style={styles.root}>
+      {/* Stays put while the page scrolls. First here, so a screen reader starts with Back. */}
+      <View style={[styles.header, { height: insets.top + HEADER }, pastPhoto && styles.headerSolid]} pointerEvents="box-none">
+        <IconButton icon="back" tone="white" size={44} iconSize={20} onPress={() => goBack()} accessibilityLabel="Back" />
+        <IconButton icon="more" tone="white" size={44} iconSize={20} onPress={openMore} accessibilityLabel="More" />
+      </View>
       <Screen
+        ref={scroller}
+        // The bar above does this here.
+        topStrip={false}
+        onScroll={(e) => {
+          offset.current = e.nativeEvent.contentOffset.y;
+          setPastPhoto(offset.current > PHOTO - HEADER);
+        }}
+        onScrollBeginDrag={foldShops}
         bottomInset
-        contentStyle={[styles.content, { paddingTop: 0, paddingBottom: insets.bottom + (dirty || update.isError ? 140 : space.xxxl) }]}
+        contentStyle={[styles.content, { paddingTop: 0, paddingBottom: insets.bottom + (dirty || update.isError ? SAVE_BAR : space.xxxl) }]}
       >
-        <View style={[styles.hero, { height: insets.top + 270 }]}>
+        {/* A tap on the photo that nothing on it takes folds the shops back. */}
+        <View style={[styles.hero, { height: insets.top + PHOTO }]} onStartShouldSetResponder={() => true} onResponderRelease={foldShops}>
           <View
             accessible={false}
             importantForAccessibility="no-hide-descendants"
@@ -379,19 +480,13 @@ function Editor({
               <Bottle uri={null} category={entry.category} name={entry.name} sub={entry.variant} scale={2} />
             )}
           </View>
-          <View style={[styles.heroButton, styles.heroLeft, { top: insets.top + 4 }]}>
-            <IconButton icon="back" tone="white" size={44} iconSize={20} onPress={() => goBack()} accessibilityLabel="Back" />
-          </View>
-          <View style={[styles.heroButton, styles.heroRight, { top: insets.top + 4 }]}>
-            <IconButton icon="more" tone="white" size={44} iconSize={20} onPress={openMore} accessibilityLabel="More" />
-          </View>
           <Stickers entry={entry} onPress={() => setPlacesOpen(true)} />
           {/* Your own photo needs no credit; a catalogue photo does (D43), now as an ⓘ on the photo. */}
           <CreditBadge credit={entry.ownPhoto || entry.ownCutout ? null : entry.imageCredit} sourceUrl={entry.catalogSourceUrl} />
           {entry.productId ? (
-            <ShopStack productId={entry.productId} productName={entry.name} top={insets.top + 60} />
+            <ShopStack key={shopsKey} productId={entry.productId} productName={entry.name} top={insets.top + 60} />
           ) : entry.sourceUrl ? (
-            <ShopStack productId={null} own={entry.sourceUrl} productName={entry.name} top={insets.top + 60} />
+            <ShopStack key={shopsKey} productId={null} own={entry.sourceUrl} productName={entry.name} top={insets.top + 60} />
           ) : null}
         </View>
 
@@ -445,7 +540,7 @@ function Editor({
           {/* Only a Polaroid or a drawing so far: look for a cleaner photo online, for your shelf only (D81). */}
           {(entry.ownPhoto || entry.ownCutout || !entry.imageUrl) && !entry.archivedAt ? (
             <TextAction
-              label="Find a better photo"
+              label={entry.imageUrl ? 'Find a better photo' : 'Find a photo'}
               onPress={() =>
                 router.push({
                   pathname: '/add/find-online',
@@ -465,7 +560,7 @@ function Editor({
                 name={entry.name}
                 category={entry.category}
                 value={entry.ownCutout ? 'cut' : 'polaroid'}
-                onChange={(look) => update.mutate({ id: entry.id, version: entry.version, patch: { show_polaroid: look === 'polaroid' } })}
+                onChange={(look) => ready() && update.mutate({ id: entry.id, version: entry.version, patch: { show_polaroid: look === 'polaroid' } })}
                 disabled={update.isPending}
               />
             </View>
@@ -477,7 +572,7 @@ function Editor({
               <Text style={styles.meta}>{entry.keepOwnPhoto ? (entry.hasCutout ? 'Your photo' : 'Your Polaroid') : 'Catalogue photo'}</Text>
               <TextAction
                 label={entry.keepOwnPhoto ? 'Use the catalogue photo' : entry.hasCutout ? 'Use my photo' : 'Use my Polaroid'}
-                onPress={() => update.mutate({ id: entry.id, version: entry.version, patch: { keep_own_photo: !entry.keepOwnPhoto } })}
+                onPress={() => ready() && update.mutate({ id: entry.id, version: entry.version, patch: { keep_own_photo: !entry.keepOwnPhoto } })}
                 disabled={update.isPending}
               />
             </View>
@@ -496,7 +591,10 @@ function Editor({
               return (
                 <Pressable
                   key={value}
-                  onPress={() => onTab(value)}
+                  onPress={() => {
+                    foldShops();
+                    onTab(value);
+                  }}
                   accessibilityRole="tab"
                   accessibilityState={{ selected }}
                   style={[styles.tab, selected && styles.tabSelected]}
@@ -514,42 +612,43 @@ function Editor({
             <View style={styles.flex}>
               <Notice tone="info">{notice}</Notice>
             </View>
-            {onUndo ? <TextAction label="Undo" onPress={onUndo} disabled={undoing} /> : null}
+            {onUndo ? <TextAction label="Undo" onPress={onUndo} disabled={removing} /> : null}
           </View>
         ) : null}
         {confirmInline ? (
           <View style={styles.confirm} accessibilityRole="alert">
             <AppText variant="label">{deleteTitle}</AppText>
             <AppText variant="body">{deleteBody}</AppText>
-            <Button label="Remove" variant="danger" onPress={doDelete} loading={remove.isPending} />
-            <Button label="Cancel" variant="plain" onPress={() => setConfirmInline(false)} disabled={remove.isPending} />
+            <Button label="Remove" variant="danger" onPress={onRemove} loading={removing} />
+            <Button label="Cancel" variant="plain" onPress={() => setConfirmInline(false)} disabled={removing} />
           </View>
         ) : null}
         {menuInline ? (
           <View style={styles.confirm}>
+            {archived ? null : <Button label="Where is it?" variant="secondary" onPress={() => { setMenuInline(false); setPlacesOpen(true); }} />}
             <Button label={archived ? 'Bring it back' : 'Archive'} variant="secondary" onPress={toggleArchive} />
             <Button label="Remove from my products" variant="danger" onPress={() => { setMenuInline(false); askDelete(); }} />
             <Button label="Cancel" variant="plain" onPress={() => setMenuInline(false)} />
           </View>
         ) : null}
         {archiver.isError ? <Notice>{toAppError(archiver.error).message}</Notice> : null}
-        {remove.isError ? <Notice>{toAppError(remove.error).message}</Notice> : null}
+        {removeError ? <Notice>{removeError}</Notice> : null}
 
         {onReviews && entry.productId ? (
           <FromEveryone
             bare
             productId={entry.productId}
             productName={entry.name}
-            mine={<YourReview productId={entry.productId} productName={entry.name} entryId={entry.id} privateRating={entry.rating} canRate={canRate(library.data ?? [entry], entry.productId)} />}
+            mine={<YourReview productId={entry.productId} productName={entry.name} entryId={entry.id} privateRating={entry.rating} unsaved={dirty} canRate={canRate(library.data ?? [entry], entry.productId)} />}
           />
         ) : (
           <>
             <View style={styles.section}>
               {archived ? (
-                <ArchivedPanel entry={entry} />
+                <ArchivedPanel entry={entry} ready={ready} />
               ) : (
                 <>
-                  {expired && savedBest && savedLeft !== null ? <ExpiredBand entry={entry} bestBefore={savedBest} daysLeft={savedLeft} /> : null}
+                  {expired && savedBest && savedLeft !== null ? <ExpiredBand entry={entry} bestBefore={savedBest} daysLeft={savedLeft} ready={ready} /> : null}
                 </>
               )}
 
@@ -595,6 +694,7 @@ function Editor({
                       question="About when did you finish it?"
                       value={/^\d{4}-\d{2}-\d{2}$/.test(form.finishedAt) ? form.finishedAt : todayISO()}
                       onChange={(iso) => set('finishedAt', iso)}
+                      onCalendar={revealCalendar}
                     />
                   </Detail>
                 ) : null}
@@ -613,8 +713,14 @@ function Editor({
                           question="About when did you open it?"
                           value={/^\d{4}-\d{2}-\d{2}$/.test(form.openedOn) ? form.openedOn : null}
                           onChange={(iso) => set('openedOn', iso)}
+                          onCalendar={revealCalendar}
                         />
-                        {form.openedOn ? <TextAction label="Not opened yet" onPress={() => set('openedOn', '')} /> : null}
+                        {form.openedOn ? (
+                          // A link, like Exact date: in bold it read as a fact that contradicts the date.
+                          <Pressable onPress={() => set('openedOn', '')} accessibilityRole="button" hitSlop={8} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+                            <Text style={styles.linkText}>I haven’t opened it yet</Text>
+                          </Pressable>
+                        ) : null}
                       </View>
                     </Detail>
                     {/* How long it lasts and the date on the pack, each opening in place (D50). */}
@@ -623,23 +729,17 @@ function Editor({
                       value={form.lastsMonths ? monthsLabel(form.lastsMonths) : 'Add'}
                       jar={form.lastsMonths}
                       open={open === 'lasts'}
-                      onPress={() => {
-                        if (!form.lastsMonths && open !== 'lasts') set('lastsMonths', 12);
-                        toggle('lasts');
-                      }}
+                      onPress={() => toggle('lasts')}
                     >
-                      <LastsPicker value={form.lastsMonths ?? 12} onChange={(m) => set('lastsMonths', m)} usual={null} />
+                      <LastsPicker value={form.lastsMonths} onChange={(m) => set('lastsMonths', m)} usual={null} />
                     </ExpiryRow>
                     <ExpiryRow
                       label="Date on the pack"
                       value={form.packExpiresOn ? packLabel(form.packExpiresOn) : 'Add'}
                       open={open === 'pack'}
-                      onPress={() => {
-                        if (!form.packExpiresOn && open !== 'pack') set('packExpiresOn', startingPackDate());
-                        toggle('pack');
-                      }}
+                      onPress={() => toggle('pack')}
                     >
-                      <PackPicker value={form.packExpiresOn ?? startingPackDate()} onChange={(iso) => set('packExpiresOn', iso)} />
+                      <PackPicker value={form.packExpiresOn} onChange={(iso) => set('packExpiresOn', iso)} />
                     </ExpiryRow>
                     {bestBefore && left !== null ? <Detail label="Best before" value={dateLabel(bestBefore)} sub={timeLeftLabel(left)} /> : null}
                   </>
@@ -800,9 +900,21 @@ const styles = StyleSheet.create({
   },
   inCatalogueLabel: { ...text.caption, color: colors.ink, fontFamily: fonts.semibold },
   heroArt: { position: 'absolute', left: 48, right: 48, bottom: 20, alignItems: 'center', justifyContent: 'center' },
-  heroButton: { position: 'absolute' },
-  heroLeft: { left: 12 },
-  heroRight: { right: 12 },
+  header: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 2,
+    paddingHorizontal: 12,
+    paddingBottom: 4,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+  },
+  headerSolid: { backgroundColor: colors.ground, borderBottomWidth: 1, borderColor: colors.rule },
+  link: { alignSelf: 'flex-start', paddingVertical: space.xs },
+  linkText: { ...text.strong, fontSize: 13, color: colors.ink, textDecorationLine: 'underline' },
   // Brand, then the name large, then shade · category · rating.
   titleBlock: { gap: 2, marginTop: -space.xs },
   brand: { ...text.bodySm, color: colors.inkSoft },
@@ -827,7 +939,8 @@ const styles = StyleSheet.create({
   chevronSpace: { width: 16 },
   detailEditor: { gap: space.md, paddingBottom: space.lg },
   noteRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, minHeight: 44 },
-  note: { flex: 1, fontFamily: fonts.hand, fontSize: 24, lineHeight: 26, color: colors.inkHand, transform: [{ rotate: '-1.5deg' }] },
+  // Handwriting draws a little past its measured width: room for the last letter.
+  note: { flex: 1, paddingRight: 8, fontFamily: fonts.hand, fontSize: 24, lineHeight: 26, color: colors.inkHand, transform: [{ rotate: '-1.5deg' }] },
   noteEmpty: { flex: 1, ...text.bodySm, color: colors.inkSoft },
   cardSub: { ...text.caption, color: colors.inkSoft },
   saveBar: {

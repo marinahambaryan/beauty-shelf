@@ -10,6 +10,7 @@ import { useAddVariant } from '@/data/mutations';
 import { useCatalogCount, useCatalogSearchPages, useLibrary, useTopRated } from '@/data/queries';
 import type { TopRated } from '@/data/reviews';
 import { CATEGORIES, categoryLabel, ownershipLabel, type ProductCategory } from '@/domain/library';
+import { entryByProduct, normalize } from '@/domain/duplicates';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
 import { useRecentSearches } from '@/lib/recent-searches';
@@ -19,7 +20,7 @@ import { colors, fonts, radius, space, text } from '@/theme/tokens';
 import { Icon } from './icons';
 import { AddSheet } from './add-sheet';
 import { Bottle } from './shelf';
-import { Chips, ErrorState, LoadingState, Notice, Screen, TextAction, TopBar } from './ui';
+import { Chips, ErrorState, LoadingState, Notice, Screen, TextAction, TopBar, TopStrip } from './ui';
 
 /** The categories Search lets you browse, with what each holds. */
 const BROWSE: readonly { category: ProductCategory; hint: string }[] = [
@@ -65,19 +66,17 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
   const typing = query.trim() !== settled;
 
   // Which catalogue products are already in the library, and how.
-  const inLibrary = useMemo(() => {
-    const byProduct = new Map<string, LibraryEntry>();
-    for (const e of library.data ?? []) if (e.productId && !byProduct.has(e.productId)) byProduct.set(e.productId, e);
-    return byProduct;
-  }, [library.data]);
+  const inLibrary = useMemo(() => entryByProduct(library.data ?? []), [library.data]);
 
   // Brands whose name matches what you typed, with how many of their products came up.
   const brands = useMemo(() => {
-    const q = settled.toLowerCase();
+    // "loreal" finds L'Oréal: no accents, no punctuation.
+    const plain = (t: string) => normalize(t).replace(/ /g, '');
+    const q = plain(settled);
     if (!q) return [];
     const counts = new Map<string, number>();
-    for (const r of results) if (r.brand.toLowerCase().includes(q)) counts.set(r.brand, (counts.get(r.brand) ?? 0) + 1);
-    return [...counts].filter(([b]) => b.toLowerCase() !== q).slice(0, 3);
+    for (const r of results) if (plain(r.brand).includes(q)) counts.set(r.brand, (counts.get(r.brand) ?? 0) + 1);
+    return [...counts].filter(([b]) => plain(b) !== q).slice(0, 3);
   }, [results, settled]);
 
   const quickAdd = useAddVariant();
@@ -260,7 +259,6 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
                   {`${(category ? categoryLabel[category] : 'Products').toUpperCase()}${total !== null ? ` · ${total}` : ''}`}
                 </Text>
               ) : null}
-              {quickAdd.isError ? <Notice>{toAppError(quickAdd.error).message}</Notice> : null}
             </View>
           }
           ListEmptyComponent={
@@ -289,7 +287,14 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
           }
         />
       )}
+      {showResults ? <TopStrip /> : null}
 
+      {/* By the search bar, in sight however far down the list the + was. */}
+      {showAdd && quickAdd.isError ? (
+        <View style={[styles.addError, { bottom: addBottom + ADD_HEIGHT }]}>
+          <Notice>{toAppError(quickAdd.error).message}</Notice>
+        </View>
+      ) : null}
       {showAdd ? (
         <View style={[styles.addStrip, { bottom: addBottom }]}>
           <View style={styles.addNote} accessible={false} importantForAccessibility="no-hide-descendants">
@@ -334,13 +339,16 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
           <TextInput
             ref={input}
             value={query}
-            onChangeText={setQuery}
+            onChangeText={(t) => {
+              setQuery(t);
+              if (quickAdd.isError) quickAdd.reset();
+            }}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             onSubmitEditing={() => remember(query)}
-            placeholder={category ? `Search in ${categoryLabel[category].toLowerCase()}` : 'Products, brands, shades'}
+            placeholder={category ? 'Search' : 'Products and brands'}
             placeholderTextColor={colors.inkMuted}
-            accessibilityLabel="Search products, brands and shades"
+            accessibilityLabel="Search products and brands"
             autoFocus={modal}
             autoCorrect={false}
             autoCapitalize="none"
@@ -408,7 +416,7 @@ function ResultRow({
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={[result.brand, result.name, where ? `in your library, ${where}` : null].filter(Boolean).join(', ')}
-        accessibilityHint={existing ? 'Opens it in your library' : 'Opens the product'}
+        accessibilityHint={existing ? 'Opens the one you already have' : 'Opens the product'}
         style={({ pressed }) => [styles.row, styles.flex, pressed && styles.pressed]}
       >
         <Thumb uri={result.imageUrl} category={result.category} name={result.name} />
@@ -482,8 +490,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.xl,
     backgroundColor: colors.ground,
   },
+  addError: { position: 'absolute', left: 0, right: 0, paddingHorizontal: space.xl, paddingVertical: space.sm, backgroundColor: colors.ground },
   addNote: { alignItems: 'flex-start', transform: [{ rotate: '-2deg' }] },
-  addHand: { fontFamily: fonts.hand, fontSize: 22, lineHeight: 22, color: colors.inkHand },
+  // Caveat draws past its measured width: without the padding the last letter is cut off.
+  addHand: { paddingRight: 8, fontFamily: fonts.hand, fontSize: 22, lineHeight: 22, color: colors.inkHand },
   addHandSecond: { marginLeft: space.lg },
   addButton: {
     width: 48,
@@ -517,7 +527,7 @@ const styles = StyleSheet.create({
   kicker: { ...text.kicker, color: colors.inkSoft },
   recentChips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   recentChip: {
-    minHeight: 40,
+    minHeight: 44,
     maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',

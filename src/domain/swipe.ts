@@ -1,4 +1,4 @@
-import { todayISO, type ItemPatch, type OwnershipStatus } from './library';
+import { newOnePatch, todayISO, type ItemPatch, type OwnershipStatus, type UsageStatus } from './library';
 import { onYourList, type Placed } from './places';
 
 /**
@@ -51,21 +51,39 @@ export function swipePatch(e: Swipeable, key: SwipeKey, now = new Date()): ItemP
       return { on_list: true };
     case 'gotIt':
       // From Want or Empties into Have. Coming from Empties keeps the used-up date and count,
-      // and the database takes it off the list (bought again).
-      return e.ownershipStatus === 'wishlist' || e.ownershipStatus === 'finished' ? { ownership_status: 'owned' } : { on_list: false };
+      // and the database takes it off the list (bought again). The old one's opening and pack
+      // dates go, or the new one would count as open, or even expired.
+      if (e.ownershipStatus === 'finished') return { ownership_status: 'owned', ...newOnePatch };
+      return e.ownershipStatus === 'wishlist' ? { ownership_status: 'owned' } : { on_list: false };
     case 'removeFromWant':
       return e.ownershipStatus === 'wishlist' ? 'delete' : { on_list: false };
   }
 }
 
-/** Undo "Used up": back in Have with its used-up date cleared, so the count goes down again (D71). */
-export const undoUsedUpPatch: ItemPatch = { ownership_status: 'owned', finished_at: null };
+/**
+ * Undo "Used up", in two saves. First back to Have with its used-up date cleared, so the count
+ * goes down again (D71). Then what "Used up" replaced: the date it was used up before, and its
+ * place in Want, which the database clears on the way back to Have. Null when there's nothing more.
+ */
+export function undoUsedUp(before: { usageStatus: UsageStatus | null; finishedAt: string | null; onList: boolean }): {
+  first: ItemPatch;
+  then: ItemPatch | null;
+} {
+  const then: ItemPatch = {
+    ...(before.finishedAt ? { finished_at: before.finishedAt } : {}),
+    ...(before.onList ? { on_list: true } : {}),
+  };
+  return {
+    first: { ownership_status: 'owned', finished_at: null, ...(before.usageStatus ? { usage_status: before.usageStatus } : {}) },
+    then: Object.keys(then).length ? then : null,
+  };
+}
 
 /**
  * "I have another one", straight after Used up: the empty stays counted and dated, and the
  * new one is in Have, not opened yet.
  */
-export const anotherOnePatch: ItemPatch = { ownership_status: 'owned', opened_on: null };
+export const anotherOnePatch: ItemPatch = { ownership_status: 'owned', ...newOnePatch };
 
 /** What the message says after each action. */
 export const swipeDone: Record<SwipeKey, string> = {

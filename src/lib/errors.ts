@@ -4,6 +4,7 @@
  */
 export type AppErrorKind =
   | 'network'
+  | 'server'
   | 'conflict'
   | 'shelf_full'
   | 'auth'
@@ -21,7 +22,16 @@ export function toAppError(error: unknown): AppError {
   const message = typeof e.message === 'string' ? e.message : '';
   const code = typeof e.code === 'string' ? e.code : '';
 
-  if (/network request failed|failed to fetch|fetch failed|networkerror|timed? ?out/i.test(message) || e.name === 'AuthRetryableFetchError') {
+  // The server answered, but is struggling: a 5xx, or a query it gave up on (57014, "statement
+  // timeout"). Checked first, so it never reads as the phone being offline.
+  if ((typeof e.status === 'number' && e.status >= 500) || code === '57014') {
+    return { kind: 'server', message: 'Beauty Shelf isn’t answering right now. Try again in a minute.' };
+  }
+  if (
+    /network request failed|failed to fetch|fetch failed|networkerror|timed? ?out/i.test(message) ||
+    e.name === 'AuthRetryableFetchError' ||
+    e.name === 'FunctionsFetchError'
+  ) {
     return { kind: 'network', message: 'You appear to be offline. Nothing was saved — try again when you’re connected.' };
   }
   if (message === 'version_conflict') {
@@ -46,7 +56,7 @@ export function toAppError(error: unknown): AppError {
     return { kind: 'validation', message: 'You can rate it once it’s in Have or Empties.' };
   }
   if (message === 'display_name_required') {
-    return { kind: 'validation', message: 'Add the name your reviews show first.' };
+    return { kind: 'validation', message: 'Add your name first. It shows with your review.' };
   }
   if (/product_reviews_one_per_person/.test(message)) {
     return { kind: 'conflict', message: 'You’ve already reviewed this product. Reload to edit your review.' };
@@ -66,9 +76,21 @@ export function toAppError(error: unknown): AppError {
   if (/email not confirmed/i.test(message)) {
     return { kind: 'auth', message: 'Confirm your email first — check your inbox for the link.' };
   }
+  if (code === 'weak_password') {
+    return { kind: 'auth', message: 'That password is too easy to guess, or has been in a leak. Choose a different one.' };
+  }
+  if (code === 'same_password') {
+    return { kind: 'auth', message: 'That’s already your password. Choose a different one.' };
+  }
+  if (code === 'user_banned' || /user is banned/i.test(message)) {
+    return { kind: 'auth', message: 'This account is suspended.' };
+  }
+  if (e.status === 429) {
+    return { kind: 'auth', message: 'Too many tries. Wait a minute, then try again.' };
+  }
   // A saved sign-in whose account no longer exists (e.g. after a local database reset).
   if (code === '23503' && /_user_id_fkey/.test(message)) {
-    return { kind: 'auth', message: 'Your sign-in is out of date. Sign out and sign in again.' };
+    return { kind: 'auth', message: 'Your sign-in is out of date. Log out and sign in again.' };
   }
   if (code === 'P0002' || code === 'PGRST116') {
     return { kind: 'not_found', message: 'We couldn’t find that product. It may have been deleted.' };
@@ -83,4 +105,29 @@ export function toAppError(error: unknown): AppError {
     if (detail) return { kind: 'unknown', message: `Something went wrong. Try again.\n\nDetails: ${detail}` };
   }
   return { kind: 'unknown', message: 'Something went wrong. Try again.' };
+}
+
+/** For the signed-out screens, where there is nothing to save: the same messages, without "Nothing was saved". */
+export function authMessage(error: unknown): string {
+  const e = toAppError(error);
+  return e.kind === 'network' ? 'You appear to be offline. Try again when you’re connected.' : e.message;
+}
+
+/** supabase-js couldn't refresh the sign-in for now (offline, or the server is down): it's still good. */
+export const isPassingAuthError = (error: unknown) =>
+  (error as Raw | null)?.name === 'AuthRetryableFetchError' || toAppError(error).kind === 'network';
+
+export const isUnconfirmedEmail = (error: unknown) => /email not confirmed/i.test(String((error as Raw | null)?.message ?? ''));
+
+/**
+ * What to say when a Forgot password email didn't go, or null to answer "on its way". An
+ * unknown address is never said. "…only request this after 40 seconds" comes back just for
+ * addresses with an account, and a link went out moments ago, so it counts as sent (D35).
+ */
+export function resetLinkProblem(error: unknown): string | null {
+  if (!error) return null;
+  const { status, message } = error as Raw;
+  if (status === 429) return /after \d+ seconds?/i.test(String(message)) ? null : authMessage(error);
+  const { kind } = toAppError(error);
+  return kind === 'network' || kind === 'server' ? authMessage(error) : null;
 }

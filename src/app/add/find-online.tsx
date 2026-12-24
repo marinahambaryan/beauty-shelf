@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icons';
 import { Bottle, GlassShelf, Polaroid } from '@/components/shelf';
@@ -31,6 +32,9 @@ type Params = {
   itemId?: string;
 };
 
+/** The bar with the next step: the button and the space around it, above the home indicator. */
+const BAR_HEIGHT = 52 + space.md * 2;
+
 type Step = 'pick' | 'preview' | 'shops';
 
 /** Cut-outs already made on this screen, by photo address, so going back and forth doesn't redo them. */
@@ -46,7 +50,7 @@ const cutoutOf = (url: string) => {
 
 /**
  * Find it online (D81): photos of this product from the web, and shops that sell it. A photo
- * chosen here is only ever the person's own Polaroid: it never becomes the catalogue's photo.
+ * chosen here is the person's own; for a new product it may become the catalogue's too (D87).
  * Shops they keep become links under Where to buy.
  */
 export default function FindOnlineScreen() {
@@ -57,6 +61,7 @@ export default function FindOnlineScreen() {
   const category: ProductCategory = (CATEGORIES as readonly string[]).includes(params.category ?? '') ? (params.category as ProductCategory) : 'other';
   const forItem = Boolean(params.itemId);
   const library = useLibrary();
+  const insets = useSafeAreaInsets();
   const entry = forItem ? library.data?.find((e) => e.id === params.itemId) : undefined;
   const setPhoto = useSetPhoto();
 
@@ -128,6 +133,7 @@ export default function FindOnlineScreen() {
     }
     handOnlineChoice({
       photo: chosen ? chosen.full : null,
+      own: picked === 'mine' ? (params.mine ? 'keep' : 'none') : undefined,
       photoThumb: chosen ? chosen.thumb : null,
       shops: shopsToOffer.filter((s) => kept.has(s.url)).map((s) => ({ url: s.url, shop: shopName(s.host) })),
       polaroid: Boolean(chosen && cutUriNow && look === 'polaroid'),
@@ -183,10 +189,11 @@ export default function FindOnlineScreen() {
           </Text>
         )}
         <View style={styles.privacy}>
-          <Icon name="lock" size={18} />
+          <Icon name={forItem ? 'lock' : 'info'} size={18} />
           <Text style={styles.privacyText}>
-            This photo is only on your shelf. In the catalogue, others see your own photo if you share it, or a drawing until
-            there’s a photo.
+            {forItem
+              ? 'This photo is only on your shelf.'
+              : 'If this product has no photo in Beauty Shelf yet, others may see this one too. Photos you take are only shared if you say so.'}
           </Text>
         </View>
         {photoError ? <Notice>{photoError}</Notice> : null}
@@ -235,6 +242,7 @@ export default function FindOnlineScreen() {
                   trackColor={{ false: colors.ledge, true: colors.ink }}
                   thumbColor={colors.ground}
                   ios_backgroundColor={colors.ledge}
+                  style={{ alignSelf: 'center' }}
                 />
               </View>
             );
@@ -245,92 +253,109 @@ export default function FindOnlineScreen() {
     );
   }
 
+  // Fixed at the bottom, in sight however many photos there are.
+  const showNext = Boolean(found && (picked || shopsToOffer.length));
   return (
-    <Screen bottomInset>
-      <TopBar onBack={back} title={forItem ? 'Find a better photo' : 'Find it online'} titleAlign="left" />
-      <AppText variant="bodySoft">{summary}</AppText>
-      {!brand || !name ? <Notice tone="info">Add the brand and name first.</Notice> : null}
-      {error ? (
-        <View style={styles.gap}>
-          <Notice>{error}</Notice>
-          <Button label="Try again" variant="secondary" onPress={() => {
-              setError(null);
-              setFound(null);
-              setAttempt((a) => a + 1);
-            }} />
-        </View>
-      ) : null}
-      {!found && !error && brand && name ? (
-        <View style={styles.loading} accessibilityLiveRegion="polite">
-          <ActivityIndicator color={colors.ink} />
-          <Text style={styles.small}>Looking online…</Text>
-        </View>
-      ) : null}
-      {found ? (
-        <>
-          <Text style={styles.kicker}>PHOTOS</Text>
-          {!found.photos.length ? <AppText variant="bodySoft">No photos found for this one.</AppText> : null}
-          <View style={styles.grid} accessibilityRole="radiogroup">
-            {found.photos.slice(0, 8).map((p) => {
-              const sel = chosen?.full === p.full;
-              return (
+    <View style={styles.root}>
+      <Screen bottomInset contentStyle={showNext ? { paddingBottom: insets.bottom + BAR_HEIGHT + space.xl } : undefined}>
+        <TopBar onBack={back} title={!forItem ? 'Find it online' : entry && !entry.imageUrl ? 'Find a photo' : 'Find a better photo'} titleAlign="left" />
+        <AppText variant="bodySoft">{summary}</AppText>
+        {!brand || !name ? <Notice tone="info">Add the brand and name first.</Notice> : null}
+        {error ? (
+          <View style={styles.gap}>
+            <Notice>{error}</Notice>
+            <Button label="Try again" variant="secondary" onPress={() => {
+                setError(null);
+                setFound(null);
+                setAttempt((a) => a + 1);
+              }} />
+          </View>
+        ) : null}
+        {!found && !error && brand && name ? (
+          <View style={styles.loading} accessibilityLiveRegion="polite">
+            <ActivityIndicator color={colors.ink} />
+            <Text style={styles.small}>Looking online…</Text>
+          </View>
+        ) : null}
+        {found ? (
+          <>
+            <Text style={styles.kicker}>PHOTOS</Text>
+            {!found.photos.length ? <AppText variant="bodySoft">No photos found for this one.</AppText> : null}
+            <View style={styles.grid} accessibilityRole="radiogroup">
+              {found.photos.slice(0, 8).map((p) => {
+                const sel = chosen?.full === p.full;
+                return (
+                  <Pressable
+                    key={p.full}
+                    onPress={() => setPicked(p)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: sel, checked: sel }}
+                    accessibilityLabel={`Photo from ${p.host}`}
+                    style={styles.cell}
+                  >
+                    <View style={[styles.tile, sel && styles.tileOn]}>
+                      <Image source={{ uri: p.thumb }} style={styles.tileImage} contentFit="contain" transition={120} />
+                      {sel ? (
+                        <View style={styles.check}>
+                          <Icon name="check" size={14} color={colors.ground} strokeWidth={2.6} />
+                        </View>
+                      ) : null}
+                    </View>
+                    <Text style={styles.small} numberOfLines={1}>{`from ${p.host}`}</Text>
+                  </Pressable>
+                );
+              })}
+              {params.mine || !forItem ? (
                 <Pressable
-                  key={p.full}
-                  onPress={() => setPicked(p)}
+                  onPress={() => setPicked('mine')}
                   accessibilityRole="radio"
-                  accessibilityState={{ selected: sel }}
-                  accessibilityLabel={`Photo from ${p.host}`}
+                  accessibilityState={{ selected: picked === 'mine', checked: picked === 'mine' }}
+                  accessibilityLabel={params.mine ? 'Keep my photo' : 'No photo for now'}
                   style={styles.cell}
                 >
-                  <View style={[styles.tile, sel && styles.tileOn]}>
-                    <Image source={{ uri: p.thumb }} style={styles.tileImage} contentFit="contain" transition={120} />
-                    {sel ? (
-                      <View style={styles.check}>
-                        <Icon name="check" size={14} color={colors.ground} strokeWidth={2.6} />
-                      </View>
-                    ) : null}
+                  <View style={[styles.tile, styles.mine, picked === 'mine' && styles.tileOn]}>
+                    {params.mine ? (
+                      <Polaroid uri={params.mine} name={name} height={104} />
+                    ) : (
+                      <Bottle uri={null} category={category} name={name || 'Product'} scale={0.8} />
+                    )}
                   </View>
-                  <Text style={styles.small} numberOfLines={1}>{`from ${p.host}`}</Text>
+                  <Text style={styles.small}>{params.mine ? 'Keep my photo' : 'No photo for now'}</Text>
                 </Pressable>
-              );
-            })}
-            {params.mine || !forItem ? (
-              <Pressable
-                onPress={() => setPicked('mine')}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: picked === 'mine' }}
-                accessibilityLabel={params.mine ? 'Keep my photo' : 'No photo for now'}
-                style={styles.cell}
-              >
-                <View style={[styles.tile, styles.mine, picked === 'mine' && styles.tileOn]}>
-                  {params.mine ? (
-                    <Polaroid uri={params.mine} name={name} height={104} />
-                  ) : (
-                    <Bottle uri={null} category={category} name={name || 'Product'} scale={0.8} />
-                  )}
-                </View>
-                <Text style={styles.small}>{params.mine ? 'Keep my photo' : 'No photo for now'}</Text>
-              </Pressable>
-            ) : null}
-          </View>
-          <Button
-            label={chosen ? 'See it on my shelf' : shopsToOffer.length ? 'Next' : 'Done'}
-            onPress={next}
-            disabled={!picked && !shopsToOffer.length}
-          />
-        </>
+              ) : null}
+            </View>
+          </>
+        ) : null}
+      </Screen>
+      {showNext ? (
+        <View style={[styles.bar, { paddingBottom: insets.bottom + space.md }]}>
+          <Button label={chosen ? 'Preview this photo' : shopsToOffer.length ? 'Next' : 'Done'} onPress={next} />
+        </View>
       ) : null}
-    </Screen>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.ground },
+  bar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: space.xl,
+    paddingTop: space.md,
+    backgroundColor: colors.ground,
+    borderTopWidth: 1,
+    borderColor: colors.rule,
+  },
   flex: { flex: 1 },
   gap: { gap: space.md },
   loading: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.xl },
   kicker: { ...text.kicker, color: colors.inkSoft },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
-  cell: { width: '47%', gap: space.xs + 2 },
+  // Two to a row, edge to edge: half the gap is on each side of a cell.
+  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.md, marginHorizontal: -space.md / 2 },
+  cell: { width: '50%', paddingHorizontal: space.md / 2, gap: space.xs + 2 },
   tile: {
     height: 150,
     borderRadius: radius.lg,

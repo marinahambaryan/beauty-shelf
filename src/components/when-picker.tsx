@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { daysAgo, daysAgoISO, monthGrid, WHEN_STOPS } from '@/domain/dates';
@@ -18,7 +18,20 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
  * between stops fills the line up to where it falls. "Exact date" opens a small month
  * calendar for the actual day. No future dates.
  */
-export function WhenPicker({ value, onChange, question }: { value: string | null; onChange: (iso: string) => void; question: string }) {
+export function WhenPicker({
+  value,
+  onChange,
+  question,
+  onCalendar,
+}: {
+  value: string | null;
+  onChange: (iso: string) => void;
+  question: string;
+  /** Where the calendar is in the window once it has opened, so the page can scroll it into view. */
+  onCalendar?: (y: number, height: number) => void;
+}) {
+  const calendar = useRef<ComponentRef<typeof View>>(null);
+  const shown = useRef(false);
   const [exact, setExact] = useState(false);
   const ago = value ? daysAgo(value) : null;
   return (
@@ -50,10 +63,25 @@ export function WhenPicker({ value, onChange, question }: { value: string | null
           );
         })}
       </View>
-      <Pressable onPress={() => setExact((v) => !v)} accessibilityRole="button" hitSlop={8} style={styles.exactLink}>
-        <Text style={styles.exactText}>{exact ? 'Back to “about when”' : 'Exact date'}</Text>
+      <Pressable onPress={() => {
+          shown.current = false;
+          setExact((v) => !v);
+        }} accessibilityRole="button" hitSlop={8} style={styles.exactLink}>
+        <Text style={styles.exactText}>{exact ? 'Close calendar' : 'Exact date'}</Text>
       </Pressable>
-      {exact ? <MonthCalendar value={value} onChange={onChange} /> : null}
+      {exact ? (
+        <View
+          ref={calendar}
+          onLayout={() => {
+            // Once, as it opens: not again when a month has a row more.
+            if (shown.current) return;
+            shown.current = true;
+            calendar.current?.measureInWindow((_x, y, _w, h) => onCalendar?.(y, h));
+          }}
+        >
+          <MonthCalendar value={value} onChange={onChange} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -135,11 +163,11 @@ const styles = StyleSheet.create({
   calHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.sm },
   calTitle: { ...text.strong, color: colors.ink },
   calNav: { flexDirection: 'row', gap: space.sm },
-  navBtn: { width: 36, height: 36, borderRadius: radius.full, backgroundColor: colors.tile, alignItems: 'center', justifyContent: 'center' },
+  navBtn: { width: 44, height: 44, borderRadius: radius.full, backgroundColor: colors.tile, alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.35 },
   week: { flexDirection: 'row' },
-  weekday: { flex: 1, textAlign: 'center', fontFamily: fonts.semibold, fontSize: 11, color: stone[500], paddingBottom: space.xs },
-  cell: { flex: 1, height: 40, alignItems: 'center', justifyContent: 'center' },
+  weekday: { flex: 1, textAlign: 'center', fontFamily: fonts.semibold, fontSize: 11, color: colors.inkSoft, paddingBottom: space.xs },
+  cell: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'center' },
   day: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   dayToday: { borderWidth: 1.5, borderColor: colors.ink },
   dayOn: { backgroundColor: colors.ink, borderColor: colors.ink },

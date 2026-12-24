@@ -1,4 +1,4 @@
-import { catalogueQueries, closestFit, findSame, nameFits, sameBrand, sameProduct, type BrandAndName } from '@/domain/duplicates';
+import { catalogueQueries, closestFit, entryByProduct, findSame, nameFits, sameBrand, sameProduct, type BrandAndName } from '@/domain/duplicates';
 import { isShortName } from '@/domain/product-names';
 import type { ProductCategory } from '@/domain/library';
 import type { Supabase } from '@/lib/supabase';
@@ -72,7 +72,7 @@ export async function findExisting(db: Supabase, library: readonly LibraryEntry[
       findSame(
         library.filter((e) => e.productId === hit.productId),
         { brand: hit.brand, name: hit.name },
-      ) ?? library.find((e) => e.productId === hit.productId);
+      ) ?? entryByProduct(library).get(hit.productId);
     return owned ? { kind: 'library', entry: owned } : { kind: 'catalogue', product: hit };
   }
 
@@ -80,7 +80,7 @@ export async function findExisting(db: Supabase, library: readonly LibraryEntry[
   const mineClose = closestFit(library, q);
   if (mineClose) return { kind: 'library', entry: mineClose, loose: true };
   if (close) {
-    const owned = library.find((e) => e.productId === close.productId);
+    const owned = entryByProduct(library).get(close.productId);
     return owned ? { kind: 'library', entry: owned, loose: true } : { kind: 'catalogue', product: close, loose: true };
   }
   return null;

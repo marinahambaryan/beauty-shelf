@@ -57,7 +57,7 @@ export default function AddToCollectionScreen() {
 
   if (collections.isPending || library.isPending) {
     return (
-      <Screen bottomInset>
+      <Screen card bottomInset>
         <TopBar onBack={back} icon="close" backLabel="Close" title="Add products" />
         <LoadingState />
       </Screen>
@@ -65,7 +65,7 @@ export default function AddToCollectionScreen() {
   }
   if (!collection) {
     return (
-      <Screen bottomInset>
+      <Screen card bottomInset>
         <TopBar onBack={back} icon="close" backLabel="Close" title="Add products" />
         <EmptyState title="This collection isn’t here" body="It may have been deleted on another device." />
       </Screen>
@@ -74,7 +74,7 @@ export default function AddToCollectionScreen() {
 
   return (
     <View style={styles.flex}>
-      <Screen bottomInset contentStyle={{ paddingBottom: insets.bottom + 110 }}>
+      <Screen card bottomInset contentStyle={{ paddingBottom: insets.bottom + 110 }}>
         <TopBar onBack={back} icon="close" backLabel="Close" title={`Add to ${collection.name}`} />
         <SearchField label="Search your products" placeholder="Search your products" value={query} onChangeText={setQuery} />
         <Chips

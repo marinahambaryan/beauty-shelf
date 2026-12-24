@@ -47,8 +47,8 @@ export function SendToCatalogue({
       {canSend(latest) ? (
         <View style={{ gap: space.md }}>
           <AppText variant="bodySoft">
-            Only you have it for now. Add it to the catalogue so others can find and rate it. They see its brand, name, shade
-            and size; your notes and rating stay private.
+            Only you have it for now. Add it to the catalogue: once we’ve checked it, others can find and rate it. They see its
+            brand, name, shade and size, and its photo if that came from a shop or online. Your notes and rating stay private.
           </AppText>
           {hasPhoto ? (
             <View style={styles.row}>
@@ -64,6 +64,7 @@ export function SendToCatalogue({
                 trackColor={{ false: colors.ledge, true: colors.ink }}
                 thumbColor={colors.ground}
                 ios_backgroundColor={colors.ledge}
+                style={{ alignSelf: 'center' }}
               />
             </View>
           ) : null}

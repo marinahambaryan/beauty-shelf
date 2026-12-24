@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import * as Linking from 'expo-linking';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -10,9 +9,8 @@ import { AuthFrame, AuthMasthead, canOpenMail, openMail } from '@/components/aut
 import { Envelope } from '@/components/envelope';
 import { Button, IconButton, Notice, TextField } from '@/components/ui';
 import { signInSchema } from '@/domain/validation';
-import { toAppError } from '@/lib/errors';
+import { sendResetLink } from '@/lib/auth-email';
 import { goBack } from '@/lib/navigation';
-import { requireSupabase } from '@/lib/supabase';
 import { colors, fonts } from '@/theme/tokens';
 
 const forgotSchema = signInSchema.pick({ email: true });
@@ -34,11 +32,9 @@ export default function ForgotPasswordScreen() {
 
   const onSubmit = handleSubmit(async ({ email }) => {
     setFormError(null);
-    const { error } = await requireSupabase().auth.resetPasswordForEmail(email, {
-      redirectTo: Linking.createURL('/reset-password'),
-    });
-    // Only a network or rate-limit problem is worth showing; "no such user" is never revealed.
-    if (error && (error.status === 429 || /network|fetch/i.test(error.message))) return setFormError(toAppError(error).message);
+    // "No such user" is never revealed: that counts as sent.
+    const problem = await sendResetLink(email);
+    if (problem) return setFormError(problem);
     setSentTo(email);
   });
 
@@ -76,6 +72,8 @@ export default function ForgotPasswordScreen() {
                 onBlur={field.onBlur}
                 error={fieldState.error?.message}
                 autoCapitalize="none"
+                autoCorrect={false}
+                spellCheck={false}
                 autoComplete="email"
                 keyboardType="email-address"
                 textContentType="username"

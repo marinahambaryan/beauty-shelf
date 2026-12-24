@@ -1,4 +1,4 @@
-import { daysUntil, expiresOn, sortLibrary, timeLeftLabel, type OwnershipStatus, type ProductCategory } from '@/domain/library';
+import { daysUntil, expiresInLabel, expiresOn, sortLibrary, timeLeftLabel, type OwnershipStatus, type ProductCategory } from '@/domain/library';
 
 /** How a Profile tab can be sorted. Your own order lives on the routine shelf on Home (D30). */
 export type ProfileSort = 'added' | 'expiring' | 'name' | 'brand' | 'rating';
@@ -119,8 +119,7 @@ export function listLine(item: ProfileItem, now: Date = new Date(), tab: Ownersh
   if (best) {
     const days = daysUntil(best, now);
     if (days <= 30) {
-      const left = timeLeftLabel(days);
-      return { text: left.startsWith('expired') ? `E${left.slice(1)}` : `Expires in ${left.replace(' left', '')}`, warn: true };
+      return { text: days < 0 ? `E${timeLeftLabel(days).slice(1)}` : expiresInLabel(days), warn: true };
     }
   }
   if (item.openedOn) {

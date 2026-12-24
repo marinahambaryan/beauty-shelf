@@ -1,5 +1,5 @@
 import type { ProductEvent } from '@/domain/events';
-import { archivePatch, dateLabel, daysUntil, expiresOn, timeLeftLabel, restorePatch, todayISO, type ItemPatch, type OwnershipStatus, type ProductCategory, type RepurchaseIntent, type UsageStatus } from '@/domain/library';
+import { archivePatch, dateLabel, daysUntil, expiresInLabel, expiresOn, timeLeftLabel, restorePatch, todayISO, type ItemPatch, type OwnershipStatus, type ProductCategory, type RepurchaseIntent, type UsageStatus } from '@/domain/library';
 
 /** What a card needs to know about a library entry. */
 export type AttentionEntry = {
@@ -12,6 +12,8 @@ export type AttentionEntry = {
   /** Already on your list to buy again (D42). */
   onList?: boolean;
   finishedAt: string | null;
+  /** How many times it's been used up, to say what "Make it one" loses. */
+  timesUsedUp?: number;
   openedOn: string | null;
   lastsMonths: number | null;
   packExpiresOn?: string | null;
@@ -42,14 +44,14 @@ export type AttentionCard = {
   /** The full sentence, for screen readers and anywhere there's room. */
   title: string;
   body: string;
-  /** What's happening in two or three words, shown big on Home: "3 weeks left", "Opened yet?". */
+  /** What's happening in two or three words, shown big on Home: "Expires in 3 weeks", "Opened yet?". */
   headline: string;
   /** The product's short name for the line under the headline (shortName). */
   name: string;
   imageUrl: string | null;
   category: ProductCategory;
   /** What the main button does: save a patch, or (open) go to the product. */
-  action: { label: string; patch: ItemPatch; open?: boolean; combine?: { dropId: string } };
+  action: { label: string; patch: ItemPatch; open?: boolean; combine?: { dropId: string; loses: string } };
   /** A second answer that also saves (lent: "They can keep it"); otherwise Later only hides the card. */
   second?: { label: string; patch: ItemPatch };
   laterLabel: string;
@@ -84,9 +86,6 @@ export function shortName(name: string): string {
     .trim();
   return short || full;
 }
-
-/** "3 weeks left" with a capital, for a headline. */
-const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** How long is left, in as few characters as fit on a tag. */
 export function tagFor(days: number): string {
@@ -182,12 +181,14 @@ export function attentionCards(
           expiring.push({
             days,
             card: {
-              id: `expires:${e.id}:${best}`,
+              // Its own id before the date: Later then mustn't count as "Still using it" once it's
+              // past its date (that answer shares `expires:` with the product page's black band).
+              id: `${days < 0 ? 'expires' : 'expiresSoon'}:${e.id}:${best}`,
               kind: 'expires',
               itemId: e.id,
               itemVersion: e.version,
               short: tagFor(days),
-              headline: days < 0 ? 'Past its date' : sentence(timeLeftLabel(days)),
+              headline: days < 0 ? 'Past its date' : expiresInLabel(days),
               ...about(e),
               kicker: days < 0 ? 'EXPIRED' : 'EXPIRES SOON',
               title: days < 0 ? `${e.name} is past its date` : `${e.name} expires soon`,
@@ -196,7 +197,7 @@ export function attentionCards(
               action:
                 days < 0
                   ? { label: 'Toss it', patch: archivePatch('expired', {}, now) }
-                  : { label: 'Mark used up', patch: { ownership_status: 'finished', usage_status: null } },
+                  : { label: 'Mark used up', patch: { ownership_status: 'finished', usage_status: null, finished_at: today } },
               laterLabel: days < 0 ? 'Still using it' : 'Later',
             },
           });
@@ -258,6 +259,7 @@ export function attentionCards(
       keep.ownershipStatus === drop.ownershipStatus
         ? `Both in ${where[keep.ownershipStatus]}${as(drop)}`
         : `In ${where[keep.ownershipStatus]}${as(keep)}, and in ${where[drop.ownershipStatus]}${as(drop)}`;
+    const used = Math.max(drop.timesUsedUp ?? 0, drop.ownershipStatus === 'finished' ? 1 : 0);
     twice.push({
       id: `twice:${variant}:${[keep.id, drop.id].sort().join(':')}`,
       kind: 'twice',
@@ -269,7 +271,14 @@ export function attentionCards(
       ...about(keep),
       title: `${keep.name}, twice`,
       body: `${places}. Make them one, or keep both if you have a spare or want another.`,
-      action: { label: 'Make it one', patch: {}, combine: { dropId: drop.id } },
+      action: {
+        label: 'Make it one',
+        patch: {},
+        combine: {
+          dropId: drop.id,
+          loses: `One stays in ${where[keep.ownershipStatus]}, with the notes of both. The other leaves your products, shelf and collections, with its Diary lines${used ? ` and its used-up count (${used === 1 ? 'once' : `${used} times`})` : ''}. You can’t undo this.`,
+        },
+      },
       laterLabel: 'Keep both',
     });
   }

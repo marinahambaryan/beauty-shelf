@@ -11,19 +11,21 @@ import { Bottle, ledgesOf, ShelfLedge, type ShelfProduct } from '@/components/sh
 import { EmptyWords, PillButton } from '@/components/empty-shelf';
 import { SwipeRow } from '@/components/swipe-row';
 import { ErrorState, LoadingState, Screen } from '@/components/ui';
+import type { ShelfSpot } from '@/data/collections';
 import type { LibraryEntry } from '@/data/library';
-import { useDeleteItem, useUpdateItem } from '@/data/mutations';
+import { undoneMessage, useDeleteItem, useShelfSpots, useUndoLeftHave, useUpdateItem } from '@/data/mutations';
 import { useLibrary, useProfile, useRecentEvents, useShelf } from '@/data/queries';
 import { OWNERSHIP_STATUSES, ownershipLabel, type ItemPatch, type OwnershipStatus } from '@/domain/library';
 import { hasNewSince } from '@/domain/events';
-import { isIn, onYourList } from '@/domain/places';
-import { anotherOnePatch, swipeActions, swipeDone, swipePatch, undoUsedUpPatch, type SwipeAction, type SwipeKey } from '@/domain/swipe';
+import { isIn, onYourList, removeBody } from '@/domain/places';
+import { anotherOnePatch, swipeActions, swipeDone, swipePatch, type SwipeAction, type SwipeKey } from '@/domain/swipe';
 import { listLine, PROFILE_SORTS, profileSortHint, profileSortLabel, shelfNote, sortProfile } from '@/domain/profile';
 import { useAuth } from '@/lib/auth';
 import { useDiarySeen } from '@/lib/diary-seen';
 import { toAppError } from '@/lib/errors';
 import { setProfileSort, setProfileView, useProfilePrefs, type ProfileView } from '@/lib/profile-prefs';
 import { markSwipeHintSeen, useSwipeHintSeen } from '@/lib/swipe-hint';
+import { useToast } from '@/lib/toast';
 import { colors, fonts, space, text } from '@/theme/tokens';
 
 const ROW_HEIGHT = 72;
@@ -80,6 +82,8 @@ export default function ProfileScreen() {
   const name = profile.data?.displayName?.trim() || signUpName || session?.user.email?.split('@')[0] || 'You';
   // Empties · Have · Want hold what isn't archived; archived products have their own list (D37).
   const data = useMemo(() => (library.data ?? []).filter((e) => !e.archivedAt), [library.data]);
+  // Until your products have loaded there's nothing to count: no "No products yet", no zeros.
+  const loaded = library.data !== undefined;
   const archivedCount = useMemo(() => (library.data ?? []).filter((e) => e.archivedAt).length, [library.data]);
   // A product shows on every tab it's in (D42): have one, on your list, used up before.
   const counts = useMemo(() => {
@@ -115,6 +119,7 @@ export default function ProfileScreen() {
   const diaryNew = hasNewSince(events.data?.[0]?.at, diarySeen);
   const [menuOpen, setMenuOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const message = useToast();
   const emptyAction = EMPTY[status].action;
 
   // Swipe a row left for its actions (D110); one row open at a time.
@@ -148,7 +153,7 @@ export default function ProfileScreen() {
             <Text style={styles.name} numberOfLines={1}>
               {name}
             </Text>
-            <Text style={styles.meta}>{data.length ? `${data.length} ${data.length === 1 ? 'product' : 'products'}` : 'No products yet'}</Text>
+            <Text style={styles.meta}>{!loaded ? ' ' : data.length ? `${data.length} ${data.length === 1 ? 'product' : 'products'}` : 'No products yet'}</Text>
           </View>
         </Pressable>
         {/* One menu: Diary, Archived, Settings (D61); a dot while the Diary has something new (D60). */}
@@ -181,13 +186,13 @@ export default function ProfileScreen() {
               }}
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
-              accessibilityLabel={`${ownershipLabel[s]}, ${counts[s]}`}
+              accessibilityLabel={loaded ? `${ownershipLabel[s]}, ${counts[s]}` : ownershipLabel[s]}
               style={[styles.tab, on && styles.tabOn]}
             >
               <View style={styles.tabInner}>
                 <Icon name={STATUS_ICON[s]} size={18} color={on ? colors.ink : colors.inkSoft} strokeWidth={on ? 2 : 1.8} />
                 <Text style={[styles.tabLabel, on && styles.tabLabelOn]}>
-                  {ownershipLabel[s]} <Text style={[styles.tabCount, on && styles.tabCountOn]}>{counts[s]}</Text>
+                  {ownershipLabel[s]} <Text style={[styles.tabCount, on && styles.tabCountOn]}>{loaded ? counts[s] : ''}</Text>
                 </Text>
               </View>
             </Pressable>
@@ -264,7 +269,7 @@ export default function ProfileScreen() {
             center
             title={EMPTY[status].title}
             body={EMPTY[status].body}
-            action={emptyAction ? <PillButton label={emptyAction.label} onPress={() => router.navigate('/search')} /> : undefined}
+            action={emptyAction ? <PillButton label={emptyAction.label} onPress={() => (status === 'owned' ? setAddOpen(true) : router.navigate('/search'))} /> : undefined}
           />
         </View>
       ) : prefs.view === 'shelf' ? (
@@ -294,7 +299,8 @@ export default function ProfileScreen() {
       )}
     </Screen>
     {/* + in the bottom-right corner, above the tab bar: photo, link or by hand (D69). */}
-    <AddButton onPress={() => setAddOpen(true)} />
+    {/* Out of the way while a message shows: both are black, and it stuck out behind the message. */}
+    {swipe.toast || message ? null : <AddButton onPress={() => setAddOpen(true)} />}
     <AddSheet visible={addOpen} onClose={() => setAddOpen(false)} />
     {swipe.toast ? (
       <ActionToast
@@ -320,18 +326,20 @@ type Toast = { key: number; message: string; undo?: () => void; buttons?: ToastB
 function useSwipeActions() {
   const update = useUpdateItem();
   const remove = useDeleteItem();
+  const undo = useUndoLeftHave();
+  const spotsOf = useShelfSpots();
   const [openId, setOpenId] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const show = (t: Omit<Toast, 'key'>) => setToast({ ...t, key: Date.now() });
   const failed = (e: unknown) => show({ message: toAppError(e).message });
   const save = (id: string, version: number, patch: ItemPatch) => update.mutateAsync({ id, version, patch });
 
-  const afterUsedUp = (entry: LibraryEntry, version: number, did: { want?: boolean; another?: boolean } = {}) => {
+  const afterUsedUp = (entry: LibraryEntry, version: number, spots: ShelfSpot[], did: { want?: boolean; another?: boolean } = {}) => {
     const buttons: ToastButton[] = [];
     if (!did.want && !did.another && !onYourList(entry)) {
       buttons.push({
         label: 'Buy again',
-        onPress: () => save(entry.id, version, { on_list: true }).then((v) => afterUsedUp(entry, v, { ...did, want: true }), failed),
+        onPress: () => save(entry.id, version, { on_list: true }).then((v) => afterUsedUp(entry, v, spots, { ...did, want: true }), failed),
       });
     }
     if (!did.another) {
@@ -341,7 +349,7 @@ function useSwipeActions() {
         onPress: () =>
           save(entry.id, version, anotherOnePatch)
             .then((v) => (did.want ? save(entry.id, v, { on_list: true }) : v))
-            .then((v) => afterUsedUp(entry, v, { ...did, another: true }), failed),
+            .then((v) => afterUsedUp(entry, v, spots, { ...did, another: true }), failed),
       });
     }
     const message = did.another
@@ -351,7 +359,10 @@ function useSwipeActions() {
         : 'Marked as used up';
     show({
       message,
-      undo: did.want || did.another ? undefined : () => save(entry.id, version, undoUsedUpPatch).then(() => show({ message: 'Back in Have' }), failed),
+      undo:
+        did.want || did.another
+          ? undefined
+          : () => undo.mutateAsync({ before: entry, version, did: 'usedUp', spots }).then((r) => show({ message: undoneMessage(r) }), failed),
       buttons,
     });
   };
@@ -362,14 +373,12 @@ function useSwipeActions() {
     if (patch === 'delete') {
       const go = () => remove.mutate(entry, { onSuccess: () => show({ message: `Removed ${entry.name}` }), onError: failed });
       if (process.env.EXPO_OS === 'web') {
-        if (globalThis.confirm?.(`Remove ${entry.name} from your products?`)) go();
+        if (globalThis.confirm?.(`Remove ${entry.name} from your products? ${removeBody(entry)}`)) go();
         return;
       }
       Alert.alert(
         `Remove ${entry.name} from your products?`,
-        entry.notes || entry.rating
-          ? 'Your notes and rating go too. It stays in Beauty Shelf, and a review you shared stays.'
-          : 'It stays in Beauty Shelf, and a review you shared stays.',
+        removeBody(entry),
         [
           { text: 'Cancel', style: 'cancel' },
           { text: 'Remove', style: 'destructive', onPress: go },
@@ -377,14 +386,16 @@ function useSwipeActions() {
       );
       return;
     }
+    // Used up takes it off your shelf: remember where it stood, for Undo.
+    const spots = spotsOf(entry.id);
     save(entry.id, entry.version, patch).then((v) => {
-      if (key === 'usedUp') return afterUsedUp(entry, v);
+      if (key === 'usedUp') return afterUsedUp(entry, v, spots);
       show({ message: swipeDone[key] });
     }, failed);
   };
 
   const dismiss = useCallback(() => setToast(null), []);
-  return { openId, setOpenId, run, toast, dismiss, busy: update.isPending || remove.isPending };
+  return { openId, setOpenId, run, toast, dismiss, busy: update.isPending || remove.isPending || undo.isPending };
 }
 
 function ViewButton({ view, icon, label, current }: { view: ProfileView; icon: IconName; label: string; current: ProfileView }) {
@@ -395,6 +406,7 @@ function ViewButton({ view, icon, label, current }: { view: ProfileView; icon: I
       accessibilityRole="radio"
       accessibilityLabel={label}
       accessibilityState={{ checked: on }}
+      hitSlop={4}
       style={({ pressed }) => [styles.viewButton, on && styles.viewButtonOn, pressed && styles.pressed]}
     >
       <Icon name={icon} size={18} strokeWidth={1.75} color={on ? colors.ground : colors.ink} />
@@ -431,7 +443,8 @@ function ListRow({
       </View>
       <View style={styles.flex}>
         <Text style={styles.brand} numberOfLines={1}>
-          {entry.brand}
+          {/* With its shade or size, so two shades of one product can be told apart. */}
+          {[entry.brand, entry.variant].filter(Boolean).join(' · ')}
         </Text>
         <View style={styles.nameRow}>
           <Text style={[styles.product, styles.flexShrink]} numberOfLines={1}>

@@ -1,5 +1,6 @@
 // The page reader that runs in the product-from-link server function, tested on made-up pages.
 import {
+  charsetOf,
   decodeEntities,
   fromShopifyJson,
   guessCategory,
@@ -243,5 +244,14 @@ describe('page photos for the reviewer (D38)', () => {
   it('reads Shopify’s image list', () => {
     const p = fromShopifyJson({ title: 'Balm', vendor: 'Haro', images: ['//cdn.shop.example/a.jpg', '//cdn.shop.example/a.jpg', '//cdn.shop.example/b.jpg'], variants: [] }, 'https://haro.example/products/balm');
     expect(p?.images).toEqual(['https://cdn.shop.example/a.jpg', 'https://cdn.shop.example/b.jpg']);
+  });
+});
+
+describe('charsetOf', () => {
+  it('goes by the server, then the page, then UTF-8', () => {
+    expect(charsetOf('text/html; charset=windows-1251', '<meta charset="utf-8">')).toBe('windows-1251');
+    expect(charsetOf('text/html', '<html><meta charset="EUC-KR">')).toBe('euc-kr');
+    expect(charsetOf('text/html', '<meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">')).toBe('iso-8859-1');
+    expect(charsetOf('text/html', '<title>Toner</title>')).toBe('utf-8');
   });
 });

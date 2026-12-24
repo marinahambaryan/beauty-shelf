@@ -1,4 +1,4 @@
-import { anotherOnePatch, swipeActions, swipePatch, undoUsedUpPatch } from '../swipe';
+import { anotherOnePatch, swipeActions, swipePatch, undoUsedUp } from '../swipe';
 import type { Placed } from '../places';
 
 const at = (o: Partial<Placed> = {}): Placed => ({ ownershipStatus: 'owned', onList: false, timesUsedUp: 0, ...o });
@@ -31,7 +31,7 @@ describe('what each action changes', () => {
   });
   it('Got it moves to Have; for one you have already it just takes it off the list', () => {
     expect(swipePatch(at({ ownershipStatus: 'wishlist' }), 'gotIt')).toEqual({ ownership_status: 'owned' });
-    expect(swipePatch(at({ ownershipStatus: 'finished' }), 'gotIt')).toEqual({ ownership_status: 'owned' });
+    expect(swipePatch(at({ ownershipStatus: 'finished' }), 'gotIt')).toEqual({ ownership_status: 'owned', opened_on: null, pack_expires_on: null });
     expect(swipePatch(at({ onList: true }), 'gotIt')).toEqual({ on_list: false });
   });
   it('Remove from Want asks to delete a product that is only in Want', () => {
@@ -42,8 +42,17 @@ describe('what each action changes', () => {
     expect(swipePatch(at(), 'want')).toEqual({ on_list: true });
     expect(swipePatch(at({ ownershipStatus: 'finished' }), 'buyAgain')).toEqual({ on_list: true });
   });
-  it('Undo clears the used-up date; another one keeps it and resets the opening date', () => {
-    expect(undoUsedUpPatch).toEqual({ ownership_status: 'owned', finished_at: null });
-    expect(anotherOnePatch).toEqual({ ownership_status: 'owned', opened_on: null });
+  it('another one keeps the used-up date and starts with no opening or pack date', () => {
+    expect(anotherOnePatch).toEqual({ ownership_status: 'owned', opened_on: null, pack_expires_on: null });
+  });
+  it('Undo clears the used-up date first, so the count goes down, then puts back what was there', () => {
+    expect(undoUsedUp({ usageStatus: null, finishedAt: null, onList: false })).toEqual({
+      first: { ownership_status: 'owned', finished_at: null },
+      then: null,
+    });
+    expect(undoUsedUp({ usageStatus: 'using', finishedAt: '2026-05-01', onList: true })).toEqual({
+      first: { ownership_status: 'owned', finished_at: null, usage_status: 'using' },
+      then: { finished_at: '2026-05-01', on_list: true },
+    });
   });
 });

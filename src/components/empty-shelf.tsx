@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { colors, space, stone, text } from '@/theme/tokens';
+import { colors, space, text } from '@/theme/tokens';
 import { Glass } from './shelf';
 
 /** Width × height of an empty spot, in points, drawn as a dashed outline. */
@@ -117,14 +117,15 @@ export function PillButton({ label, onPress }: { label: string; onPress: () => v
 const styles = StyleSheet.create({
   wrap: { gap: space.sm },
   note: { alignSelf: 'flex-start', marginLeft: 16, transform: [{ rotate: '-3deg' }] },
-  noteText: { ...text.hand, color: colors.ink },
+  // Handwriting draws a little past its measured width, so the last letter needs room.
+  noteText: { ...text.hand, color: colors.ink, paddingRight: 8 },
   arrow: { marginLeft: 18, marginTop: 2 },
   row: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', paddingHorizontal: 2, minHeight: 96 },
   rowShort: { justifyContent: 'flex-start', gap: 10, paddingLeft: 6, minHeight: 0 },
   spot: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.ledge },
   spotFilled: { borderWidth: 1, borderStyle: 'solid', backgroundColor: colors.tile },
   notes: { height: 24, flexDirection: 'row', justifyContent: 'space-around', paddingHorizontal: 2 },
-  faintNote: { ...text.handSmall, color: stone[400], paddingTop: 5, transform: [{ rotate: '2deg' }] },
+  faintNote: { ...text.handSmall, color: colors.inkSoft, paddingTop: 5, paddingHorizontal: 5, transform: [{ rotate: '2deg' }] },
   // Wider than its spot and centred under it, so a short note isn't cut to "your no…".
   noteUnder: { width: 140, textAlign: 'center' },
   words: { gap: 6 },

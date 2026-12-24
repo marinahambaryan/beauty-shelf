@@ -46,7 +46,7 @@ export function StandChoice({
             onPress={() => !on && onChange(c.look)}
             disabled={disabled}
             accessibilityRole="radio"
-            accessibilityState={{ selected: on, disabled }}
+            accessibilityState={{ selected: on, checked: on, disabled }}
             accessibilityLabel={c.label}
             style={({ pressed }) => [styles.card, on ? styles.cardOn : null, pressed && !on ? styles.pressed : null]}
           >

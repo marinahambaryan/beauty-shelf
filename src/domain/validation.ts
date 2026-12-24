@@ -10,14 +10,25 @@ export const signInSchema = z.object({
 });
 export type SignInInput = z.infer<typeof signInSchema>;
 
+/** Length in bytes as the server counts it: Armenian and Cyrillic letters are two, emoji four. */
+const utf8Length = (v: string) => {
+  let n = 0;
+  for (const ch of v) {
+    const c = ch.codePointAt(0) ?? 0;
+    n += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+  }
+  return n;
+};
+
 export const signUpSchema = z.object({
-  /** What to call you on Profile: private, optional (your public review name is asked separately). */
+  /** Your name: optional, shown on Profile and with reviews you write. */
   name: z.string().trim().max(60, 'Keep it under 60 characters.'),
   email: emailSchema,
   password: z
     .string()
     .min(8, 'Use at least 8 characters.')
-    .max(72, 'Use 72 characters or fewer.'),
+    // The server takes at most 72 bytes.
+    .refine((v) => utf8Length(v) <= 72, 'That’s too long. Use a shorter password.'),
 });
 export type SignUpInput = z.infer<typeof signUpSchema>;
 

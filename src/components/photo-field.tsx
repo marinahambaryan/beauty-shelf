@@ -190,6 +190,8 @@ export function PhotoThumb({
       <Pressable onPress={menu} disabled={working} accessible={false} hitSlop={6} style={[thumb.camera, { top: height - 30 }]}>
         <Icon name="camera" size={18} />
       </Pressable>
+      {/* The web's button only chooses a file, so removing needs its own. */}
+      {process.env.EXPO_OS === 'web' && uri && !working ? <TextAction label="Remove" onPress={() => onChange(null)} /> : null}
       {pickError ? <Text style={thumb.error}>{pickError}</Text> : null}
     </View>
   );

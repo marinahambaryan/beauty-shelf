@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
   undo: { height: 44, paddingHorizontal: space.md, justifyContent: 'center' },
   undoLabel: { fontFamily: fonts.semibold, fontSize: 14, color: colors.ground, textDecorationLine: 'underline' },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingBottom: space.xs, paddingRight: space.sm },
-  button: { height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: colors.ground, justifyContent: 'center' },
+  button: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: colors.ground, justifyContent: 'center' },
   buttonLabel: { fontFamily: fonts.semibold, fontSize: 14, color: colors.ink },
   pressed: { opacity: 0.6 },
 });

@@ -11,7 +11,7 @@ import { searchBrandFor, searchCatalogueFor } from '@/data/find-existing';
 import type { LibraryEntry } from '@/data/library';
 import { useLibrary } from '@/data/queries';
 import { packReadMessage, readPack, type PackGuess, type PackRead } from '@/data/read-pack';
-import { findSame } from '@/domain/duplicates';
+import { entryByProduct, findSame } from '@/domain/duplicates';
 import { categoryLabel, ownershipLabel } from '@/domain/library';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
@@ -32,6 +32,8 @@ type State =
       brandOnly: boolean;
       /** The guess of what it is, when no name is printed: asked about first, then yes or no (D77). */
       answer: 'yes' | 'no' | null;
+      /** Looking for the guess they said yes to. */
+      searching?: boolean;
     };
 
 /**
@@ -72,6 +74,7 @@ export default function SearchByPhotoScreen() {
 
   const done = state.phase === 'done' ? state : null;
   const read = done?.read ?? null;
+  const searching = done?.searching ?? false;
   const guess: PackGuess | null = read?.guess ?? null;
   // Asking "Is it …?" before anything else, while it's unanswered.
   const asking = Boolean(done && guess && !done.answer);
@@ -83,20 +86,16 @@ export default function SearchByPhotoScreen() {
   const answer = async (yes: boolean) => {
     if (!done || !guess) return;
     if (!yes) return setState({ ...done, answer: 'no' });
-    setState({ ...done, answer: 'yes', results: [] });
+    setState({ ...done, answer: 'yes', results: [], searching: true });
     const results = await searchCatalogueFor(requireSupabase(), guess);
-    setState((s) => (s.phase === 'done' && s.uri === done.uri ? { ...s, answer: 'yes', results, brandOnly: false } : s));
+    setState((s) => (s.phase === 'done' && s.uri === done.uri ? { ...s, answer: 'yes', results, brandOnly: false, searching: false } : s));
   };
   // Yours already: one you added yourself with the same brand and name, or a catalogue product in your library.
   const mine: LibraryEntry | null = useMemo(() => {
     if (!known.brand || !known.name) return null;
     return findSame(entries, { brand: known.brand, name: known.name });
   }, [entries, known.brand, known.name]);
-  const inLibrary = useMemo(() => {
-    const m = new Map<string, LibraryEntry>();
-    for (const e of entries) if (e.productId && !m.has(e.productId)) m.set(e.productId, e);
-    return m;
-  }, [entries]);
+  const inLibrary = useMemo(() => entryByProduct(entries), [entries]);
   const results = (done?.results ?? []).filter((r) => r.productId !== mine?.productId);
 
   const addMine = () => {
@@ -106,7 +105,9 @@ export default function SearchByPhotoScreen() {
       params: {
         from: 'photo',
         photo: done.uri,
-        checked: '1',
+        // Shown what's there and none was it, so it isn't asked again. With nothing shown (the search
+        // may have failed) the form checks once more before saving.
+        ...(mine || results.length ? { checked: '1' } : {}),
         ...(known.brand ? { brand: known.brand } : {}),
         ...(known.name ? { name: known.name } : {}),
         ...(read?.variant ? { variant: read.variant } : {}),
@@ -212,7 +213,14 @@ export default function SearchByPhotoScreen() {
         </View>
       ) : null}
 
-      {done && !asking ? (
+      {searching ? (
+        <View style={styles.readRow} accessibilityLiveRegion="polite">
+          <ActivityIndicator size="small" color={colors.ink} />
+          <Text style={styles.soft}>Looking in Beauty Shelf…</Text>
+        </View>
+      ) : null}
+
+      {done && !asking && !searching ? (
         <View style={styles.section}>
           {mine || results.length ? null : (
             <Text style={styles.title}>{known.name ? 'Not in Beauty Shelf yet' : 'Add it as new'}</Text>

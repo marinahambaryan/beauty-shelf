@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Animated,
   Dimensions,
@@ -14,6 +15,7 @@ import {
   type ScrollViewInstance,
   type ScrollViewProps,
   type StyleProp,
+  type TextInputInstance,
   type TextInputProps,
   type TextProps,
   type ViewStyle,
@@ -59,6 +61,8 @@ export function Screen({
   children,
   contentStyle,
   bottomInset = false,
+  card = false,
+  topStrip = !card,
   revealFields = true,
   ref,
   onScroll,
@@ -69,6 +73,10 @@ export function Screen({
   contentStyle?: StyleProp<ViewStyle>;
   /** Pages pushed over the tabs (no tab bar below) only clear the home indicator. */
   bottomInset?: boolean;
+  /** Opened with presentation: 'modal'. On iPhone the card already starts below the status bar. */
+  card?: boolean;
+  /** The page color behind the clock and battery, so scrolled text doesn't run under them. Off where a photo or header is at the top. */
+  topStrip?: boolean;
   /**
    * Scroll a focused field above the keyboard. Off for a page whose field lives outside the
    * scroll area and moves with the keyboard itself (Search's bar), so the page stays put.
@@ -125,7 +133,7 @@ export function Screen({
         style={styles.screen}
         contentContainerStyle={[
           styles.screenContent,
-          { paddingTop: insets.top + space.xl },
+          { paddingTop: (card && Platform.OS === 'ios' ? 0 : insets.top) + space.xl },
           { paddingBottom: basePad },
           contentStyle,
           Platform.OS === 'android' && keyboard ? { paddingBottom: Math.max(basePad, keyboard + space.xl) } : null,
@@ -134,8 +142,15 @@ export function Screen({
       >
         {children}
       </ScrollView>
+      {topStrip ? <TopStrip /> : null}
     </RevealContext.Provider>
   );
+}
+
+/** The page color behind the clock and battery, over whatever scrolls. */
+export function TopStrip() {
+  const insets = useSafeAreaInsets();
+  return <View pointerEvents="none" style={[styles.topStrip, { height: insets.top }]} />;
 }
 
 /** A round icon button: grey by default ("tile"), plain, white over images, or black when active. */
@@ -251,6 +266,7 @@ export function PillAction({ label, onPress, accessibilityLabel }: { label: stri
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
+      hitSlop={(touchTarget - 40) / 2}
       style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
     >
       <Text style={styles.pillLabel}>{label}</Text>
@@ -384,6 +400,17 @@ const buttonVariants: Record<ButtonVariant, { bg: string; fg: string; border: st
 };
 
 /**
+ * Reads a message out when it appears. iPhones only: there accessibilityLiveRegion does
+ * nothing, while on Android it already does this.
+ */
+export function useAnnounce(message: ReactNode) {
+  const words = typeof message === 'string' ? message : null;
+  useEffect(() => {
+    if (words && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(words);
+  }, [words]);
+}
+
+/**
  * An outlined field whose label sits inside it like a placeholder, then floats up onto
  * the border while the field is focused or filled (D53). The real `placeholder` (a format
  * hint such as "YYYY-MM-DD") only shows once the label has moved out of the way.
@@ -401,6 +428,7 @@ export function TextField({
   onBlur,
   ...rest
 }: TextInputProps & {
+  ref?: Ref<TextInputInstance>;
   label: string;
   error?: string;
   hint?: string;
@@ -410,6 +438,7 @@ export function TextField({
   hideLabel?: boolean;
 }) {
   const [focused, setFocused] = useState(false);
+  useAnnounce(error);
   const reveal = useRevealFocused();
   const filled = `${rest.value ?? rest.defaultValue ?? ''}`.length > 0;
   const up = focused || filled;
@@ -547,7 +576,7 @@ export function SearchField({
 
 /** Password field with a Show / Hide switch. */
 export function PasswordField(
-  props: Omit<TextInputProps, 'secureTextEntry'> & { label: string; error?: string; hint?: string },
+  props: Omit<TextInputProps, 'secureTextEntry'> & { ref?: Ref<TextInputInstance>; label: string; error?: string; hint?: string },
 ) {
   const [visible, setVisible] = useState(false);
   return (
@@ -573,6 +602,7 @@ export function PasswordField(
 
 /** Inline message for form-level errors and confirmations. */
 export function Notice({ tone = 'error', children }: { tone?: 'error' | 'info'; children: ReactNode }) {
+  useAnnounce(children);
   return (
     <View
       accessibilityRole="alert"
@@ -762,6 +792,7 @@ const styles = StyleSheet.create({
   wrap: { flexWrap: 'wrap' },
   danger: { color: colors.danger },
   screen: { flex: 1, backgroundColor: colors.ground },
+  topStrip: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.ground },
   screenContent: { paddingHorizontal: space.xl, gap: space.xl },
   pageTitle: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md },
   section: { gap: space.md },
@@ -821,8 +852,9 @@ const styles = StyleSheet.create({
   topBarRight: { minWidth: 44, alignItems: 'flex-end' },
   textAction: { minHeight: touchTarget, justifyContent: 'center' },
   textActionLabel: { ...text.strong, color: colors.ink },
+  // Least heights, not fixed ones, so larger text sizes fit.
   pill: {
-    height: 40,
+    minHeight: 40,
     paddingHorizontal: space.lg + 2,
     borderRadius: radius.full,
     borderWidth: 1.5,
@@ -834,9 +866,9 @@ const styles = StyleSheet.create({
   showButton: { minHeight: touchTarget, justifyContent: 'center', paddingLeft: space.sm },
   notice: { padding: space.lg, borderRadius: radius.md },
   chips: { flexDirection: 'row', gap: space.sm },
-  chip: { height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center' },
+  chip: { minHeight: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center' },
   chipSelected: { backgroundColor: colors.ink },
-  chipWithIcon: { flexDirection: 'row', gap: 6, height: 40, paddingLeft: 10, paddingRight: 14 },
+  chipWithIcon: { flexDirection: 'row', gap: 6, minHeight: 40, paddingLeft: 10, paddingRight: 14 },
   chipLabel: { ...text.strongSm, color: colors.ink },
   chipLabelSelected: { color: colors.ground },
   segmented: { flexDirection: 'row', padding: 4, borderRadius: 26, borderWidth: 1, borderColor: colors.border },

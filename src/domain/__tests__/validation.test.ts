@@ -12,6 +12,13 @@ describe('auth validation', () => {
     expect(signUpSchema.safeParse({ name: '', email: 'a@b.co', password: 'longenough' }).success).toBe(true);
     expect(signUpSchema.safeParse({ name: 'x'.repeat(61), email: 'a@b.co', password: 'longenough' }).success).toBe(false);
   });
+  it('counts a password in bytes, as the server does', () => {
+    const ok = (password: string) => signUpSchema.safeParse({ name: '', email: 'a@b.co', password }).success;
+    expect(ok('a'.repeat(72))).toBe(true);
+    expect(ok('a'.repeat(73))).toBe(false);
+    expect(ok('ա'.repeat(36))).toBe(true);
+    expect(ok('ա'.repeat(37))).toBe(false);
+  });
   it('turns a blank display name into null', () => {
     expect(displayNameSchema.parse('   ')).toBeNull();
     expect(displayNameSchema.parse(' Marina ')).toBe('Marina');

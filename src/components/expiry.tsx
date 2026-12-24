@@ -110,26 +110,32 @@ const monthsLabel = (m: number) => `${m} months`;
 
 /**
  * Lasts after opening: one light open-jar symbol and a wheel of the usual periods; the
- * number in the jar follows the wheel. "Another number" swaps the wheel for a field.
+ * number in the jar follows the wheel. "Another number" swaps the wheel for a field. Null is
+ * not set: the wheel waits at 12 months, and nothing is filled in until you move or set it.
  */
 export function LastsPicker({
   value,
   onChange,
   usual,
 }: {
-  value: number;
+  value: number | null;
   onChange: (months: number | null) => void;
   usual: { months: number; kind: string } | null;
 }) {
-  const onWheel = (JAR_MONTHS as readonly number[]).includes(value);
+  const start = usual?.months ?? 12;
+  const isUsual = (m: number | null) => m === null || (JAR_MONTHS as readonly number[]).includes(m);
+  const onWheel = isUsual(value);
+  // What was chosen before "Another number", for the way back.
+  const [before, setBefore] = useState(value);
   const [typing, setTyping] = useState(!onWheel);
   const [typed, setTyped] = useState(onWheel ? '' : String(value));
+  const tooLong = Number(typed) > 60;
   const hint = usual ? `Usual for ${usual.kind}: ${usual.months}M` : 'Match the number on your pack’s jar';
 
   return (
     <View style={styles.picker}>
       <View style={styles.pickerRow}>
-        <ThinJar label={typing ? `${typed || '–'}M` : `${value}M`} underline={typing} />
+        <ThinJar label={typing ? `${typed || '–'}M` : `${value ?? '–'}M`} underline={typing} />
         {typing ? (
           <View style={styles.flex}>
             <TextField
@@ -144,13 +150,14 @@ export function LastsPicker({
               keyboardType="number-pad"
               autoFocus
               maxLength={2}
+              error={tooLong ? 'Up to 60 months' : undefined}
             />
           </View>
         ) : (
           <View style={styles.flex}>
             <Wheel
               items={JAR_MONTHS.map(monthsLabel)}
-              index={Math.max(0, JAR_MONTHS.indexOf(value as (typeof JAR_MONTHS)[number]))}
+              index={Math.max(0, JAR_MONTHS.indexOf((value ?? start) as (typeof JAR_MONTHS)[number]))}
               onIndex={(i) => onChange(JAR_MONTHS[i] ?? null)}
               accessibilityLabel="Lasts after opening"
             />
@@ -164,13 +171,28 @@ export function LastsPicker({
           onPress={() => {
             if (typing) {
               setTyping(false);
-              onChange(usual?.months ?? 12);
+              setTyped('');
+              onChange(isUsual(before) ? before : start);
             } else {
+              setBefore(value);
               setTyping(true);
               setTyped('');
             }
           }}
         />
+        {value !== null ? (
+          <TextAction
+            label="Remove"
+            tone="danger"
+            onPress={() => {
+              setTyping(false);
+              setTyped('');
+              onChange(null);
+            }}
+          />
+        ) : typing ? null : (
+          <TextAction label={`Set ${monthsLabel(start)}`} onPress={() => onChange(start)} />
+        )}
       </View>
     </View>
   );
@@ -178,11 +200,11 @@ export function LastsPicker({
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** The date printed on the pack: month and year wheels. Stored as that month's last day. */
-export function PackPicker({ value, onChange, now = new Date() }: { value: string; onChange: (iso: string | null) => void; now?: Date }) {
+/** The date printed on the pack: month and year wheels. Stored as that month's last day. Null is not set: nothing is filled in until you move or set it. */
+export function PackPicker({ value, onChange, now = new Date() }: { value: string | null; onChange: (iso: string | null) => void; now?: Date }) {
   const first = now.getFullYear() - 1;
   const years = Array.from({ length: 12 }, (_, i) => first + i);
-  const { year, month } = packParts(value);
+  const { year, month } = packParts(value ?? startingPackDate(now));
   return (
     <View style={styles.picker}>
       <View style={styles.pickerRow}>
@@ -203,7 +225,11 @@ export function PackPicker({ value, onChange, now = new Date() }: { value: strin
       </View>
       <View style={styles.hintRow}>
         <AppText variant="bodySoft">Often after “EXP” or an hourglass.</AppText>
-        <TextAction label="Remove" tone="danger" onPress={() => onChange(null)} />
+        {value !== null ? (
+          <TextAction label="Remove" tone="danger" onPress={() => onChange(null)} />
+        ) : (
+          <TextAction label={`Set ${packLabel(startingPackDate(now))}`} onPress={() => onChange(startingPackDate(now))} />
+        )}
       </View>
     </View>
   );
@@ -226,7 +252,7 @@ export function ExpiryRow({
   label: string;
   value: string;
   sub?: string;
-  /** Months to show as a small open-jar symbol beside the value; null shows an empty jar instead of the value. */
+  /** Months to show as a small open-jar symbol beside the value; null shows an empty jar. */
   jar?: number | null;
   open: boolean;
   onPress: () => void;
@@ -246,8 +272,7 @@ export function ExpiryRow({
         <View style={styles.rowRight}>
           <View style={styles.rowValue}>
             {jar !== undefined ? <JarMark months={jar} size={jar ? 24 : 28} color={jar ? colors.ink : stone[500]} /> : null}
-            {/* Not set yet: the empty jar says it; screen readers still hear "Add". */}
-            {jar === null ? null : <Text style={[styles.rowValueText, value === 'Add' && styles.soft]}>{value}</Text>}
+            <Text style={[styles.rowValueText, value === 'Add' && styles.soft]}>{value}</Text>
           </View>
           {sub ? <Text style={styles.rowSub}>{sub}</Text> : null}
         </View>

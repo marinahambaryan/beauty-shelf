@@ -56,7 +56,7 @@ export function ShadeSheet({
                       setOther(null);
                     }}
                     accessibilityRole="radio"
-                    accessibilityState={{ selected: on }}
+                    accessibilityState={{ selected: on, checked: on }}
                     style={({ pressed }) => [styles.chip, on && styles.chipOn, pressed && styles.pressed]}
                   >
                     <Text style={styles.chipLabel}>{nameOf(v)}</Text>
@@ -69,7 +69,7 @@ export function ShadeSheet({
                   setOther((o) => o ?? '');
                 }}
                 accessibilityRole="radio"
-                accessibilityState={{ selected: other !== null }}
+                accessibilityState={{ selected: other !== null, checked: other !== null }}
                 style={({ pressed }) => [styles.chip, styles.dashed, other !== null && styles.chipOn, pressed && styles.pressed]}
               >
                 <Text style={styles.chipLabel}>Mine isn’t listed</Text>
@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
   title: { ...text.subheading, color: colors.ink },
   small: { ...text.caption, color: colors.inkSoft },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginVertical: space.sm },
-  chip: { minHeight: 42, paddingHorizontal: space.md + 2, justifyContent: 'center', borderRadius: radius.full, borderWidth: 1, borderColor: colors.border },
+  chip: { minHeight: 44, paddingHorizontal: space.md + 2, justifyContent: 'center', borderRadius: radius.full, borderWidth: 1, borderColor: colors.border },
   chipOn: { borderWidth: 2, borderColor: colors.ink },
   dashed: { borderStyle: 'dashed', borderColor: colors.ledge },
   chipLabel: { ...text.strong, color: colors.ink },

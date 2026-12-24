@@ -1,4 +1,4 @@
-import { canRate } from '../rating';
+import { canRate, starFill } from '../rating';
 
 const P = 'product-1';
 
@@ -16,5 +16,16 @@ describe('canRate', () => {
     expect(
       canRate([{ productId: P, ownershipStatus: 'wishlist' }, { productId: P, ownershipStatus: 'finished' }], P),
     ).toBe(true);
+  });
+});
+
+describe('starFill', () => {
+  const drawn = (v: number) => [1, 2, 3, 4, 5].map((n) => starFill(v, n)[0]).join('');
+  it('draws to the nearest half star', () => {
+    expect(drawn(4)).toBe('ffffe');
+    expect(drawn(4.5)).toBe('ffffh');
+    expect(drawn(4.3)).toBe('ffffh');
+    expect(drawn(4.2)).toBe('ffffe');
+    expect(drawn(4.8)).toBe('fffff');
   });
 });

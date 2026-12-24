@@ -118,8 +118,9 @@ export function DraggableShelf({
   const byKey = new Map(products.map((p) => [p.key, p]));
 
   // The jiggle: one shared back-and-forth, mirrored on every other product so they don't move in step.
+  // With Reduce Motion on they stand still; the − on each still says it's edit mode.
   useEffect(() => {
-    if (!editing) {
+    if (!editing || reduceMotion) {
       wiggle.stopAnimation();
       wiggle.setValue(0);
       return;
@@ -133,7 +134,7 @@ export function DraggableShelf({
     );
     loop.start();
     return () => loop.stop();
-  }, [editing, wiggle]);
+  }, [editing, wiggle, reduceMotion]);
 
   const update = (next: Drag | null) => {
     dragRef.current = next;
@@ -448,7 +449,7 @@ function DragCell({
               onPress={onRemove}
               accessibilityRole="button"
               accessibilityLabel={`Remove ${product.label} from your routine`}
-              hitSlop={10}
+              hitSlop={11}
               style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
             >
               <Icon name="minus" size={12} strokeWidth={3} color={colors.ink} />

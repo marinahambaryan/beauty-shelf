@@ -48,7 +48,7 @@ export default function ShelfEditorScreen() {
   const title = 'Edit routine';
   if (library.isPending || shelves.isPending) {
     return (
-      <Screen bottomInset>
+      <Screen card bottomInset>
         <TopBar onBack={() => goBack()} icon="close" backLabel="Close" title={title} />
         <LoadingState label="Loading your routine" />
       </Screen>
@@ -57,7 +57,7 @@ export default function ShelfEditorScreen() {
   const error = library.error ?? shelves.error;
   if (error) {
     return (
-      <Screen bottomInset>
+      <Screen card bottomInset>
         <TopBar onBack={() => goBack()} icon="close" backLabel="Close" title={title} />
         <ErrorState
           message={toAppError(error).message}
@@ -76,7 +76,7 @@ export default function ShelfEditorScreen() {
       : current.shelf;
   if (params.id && !stored) {
     return (
-      <Screen bottomInset>
+      <Screen card bottomInset>
         <TopBar onBack={() => goBack()} icon="close" backLabel="Close" title={title} />
         <EmptyState title="This shelf isn’t here" body="It may have been deleted on another device." />
       </Screen>
@@ -178,7 +178,7 @@ function Editor({
   };
   const askDelete = () => {
     if (process.env.EXPO_OS === 'web') return setConfirmDelete(true);
-    Alert.alert('Clear your routine?', 'The products stay in your library. Only the routine and its notes go.', [
+    Alert.alert('Clear your routine?', 'The products stay in Have. Only the routine and its notes go.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Clear', style: 'destructive', onPress: doDelete },
     ]);
@@ -193,7 +193,7 @@ function Editor({
   const swapName = swapIn ? byId.get(swapIn)?.name : null;
 
   return (
-    <Screen bottomInset>
+    <Screen card bottomInset>
       <TopBar
         onBack={() => goBack()}
         icon="close"
@@ -320,7 +320,7 @@ function Editor({
           {confirmDelete ? (
             <View style={styles.confirm} accessibilityRole="alert">
               <AppText variant="section">Clear your routine?</AppText>
-              <AppText variant="body">The products stay in your library. Only the routine and its notes go.</AppText>
+              <AppText variant="body">The products stay in Have. Only the routine and its notes go.</AppText>
               <Button label="Clear" variant="danger" onPress={doDelete} loading={remove.isPending} />
               <Button label="Cancel" variant="plain" onPress={() => setConfirmDelete(false)} disabled={remove.isPending} />
             </View>

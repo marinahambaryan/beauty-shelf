@@ -6,13 +6,19 @@
  */
 export type BrandAndName = { brand: string; name: string };
 
-/** Lower case, no accents, punctuation as spaces, single spaces. */
+/** Letters that don't come apart into a plain letter and an accent. The same list as fold_text in the database. */
+const PLAIN: Record<string, string> = { ø: 'o', ł: 'l', đ: 'd', ð: 'd', ı: 'i', ß: 'ss', æ: 'ae', œ: 'oe' };
+
+/** Lower case, no accents, punctuation as spaces, single spaces. Any alphabet: Korean and Armenian names count too. */
 export function normalize(s: string): string {
   return s
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
+    // Back together: Korean syllables come apart above.
+    .normalize('NFC')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/[øłđðıßæœ]/g, (c) => PLAIN[c] ?? c)
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
     .trim();
 }
 
@@ -77,6 +83,24 @@ export function closestFit<T extends BrandAndName & { archivedAt?: string | null
     .filter((i) => sameBrand(i.brand, q.brand) && nameFits(q.name, i.name))
     .sort((x, y) => Number(Boolean(x.archivedAt)) - Number(Boolean(y.archivedAt)) || wordsOf(x.name).length - wordsOf(y.name).length);
   return fits[0] ?? null;
+}
+
+type Shelved = { productId: string | null; ownershipStatus: 'owned' | 'wishlist' | 'finished'; archivedAt: string | null };
+const PLACE_ORDER = { owned: 0, wishlist: 1, finished: 2 };
+
+/**
+ * One entry to show and open for each catalogue product in the library. With several (two shades):
+ * the one in Have, else Want, else Empties; an archived one only when there's no other.
+ */
+export function entryByProduct<T extends Shelved>(entries: readonly T[]): Map<string, T> {
+  const rank = (e: T) => PLACE_ORDER[e.ownershipStatus] + (e.archivedAt ? 3 : 0);
+  const out = new Map<string, T>();
+  for (const e of entries) {
+    if (!e.productId) continue;
+    const now = out.get(e.productId);
+    if (!now || rank(e) < rank(now)) out.set(e.productId, e);
+  }
+  return out;
 }
 
 /** The first of `items` that is the same product, preferring ones that aren't archived. */

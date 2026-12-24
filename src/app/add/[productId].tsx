@@ -19,6 +19,11 @@ import { colors, fonts, space, text } from '@/theme/tokens';
 
 const variantName = (v: CatalogVariant) => v.label ?? v.shadeName ?? v.sizeLabel ?? 'Standard';
 
+/** The photo at the top, below the status bar. */
+const PHOTO_HEIGHT = 270;
+/** The bar with Back, below the status bar. */
+const HEADER = 52;
+
 /**
  * A catalogue product you don't have yet (D79; canvas "Adding a product you don't have", D2): the
  * same photo, shops and title as your own products' page, but no Yours | Reviews tabs, since
@@ -26,23 +31,29 @@ const variantName = (v: CatalogVariant) => v.label ?? v.shadeName ?? v.sizeLabel
  * bottom; Empties is the small "Used it up already?". Adding opens the product's own page.
  */
 export default function AddProductScreen() {
-  const { productId } = useLocalSearchParams<{ productId: string }>();
+  // `variantId`: the shade or size already known, from a link's barcode.
+  const { productId, variantId } = useLocalSearchParams<{ productId: string; variantId?: string }>();
   const product = useCatalogProduct(productId);
   const library = useLibrary();
   const add = useAddVariant();
   const insets = useSafeAreaInsets();
+  // The photo runs up behind the clock; once it has scrolled away the page color goes there.
+  const [pastPhoto, setPastPhoto] = useState(false);
+  // A new key closes the shops again.
+  const [shopsKey, setShopsKey] = useState(0);
+  const foldShops = () => setShopsKey((k) => k + 1);
 
   const variants = useMemo(() => product.data?.variants ?? [], [product.data]);
   const single = variants.length === 1;
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(variantId ?? null);
   const variant = single ? variants[0] : variants.find((v) => v.id === picked);
   const [needsChoice, setNeedsChoice] = useState(false);
   const [adding, setAdding] = useState<OwnershipStatus | null>(null);
 
   // Which of this product's shades/sizes are already in your products, and where.
   const owned = useMemo(() => {
-    const byVariant = new Map<string, { id: string; status: OwnershipStatus }>();
-    for (const e of library.data ?? []) if (e.variantId) byVariant.set(e.variantId, { id: e.id, status: e.ownershipStatus });
+    const byVariant = new Map<string, { id: string; where: string }>();
+    for (const e of library.data ?? []) if (e.variantId) byVariant.set(e.variantId, { id: e.id, where: e.archivedAt ? 'Archived' : ownershipLabel[e.ownershipStatus] });
     return byVariant;
   }, [library.data]);
   const existing = variant ? owned.get(variant.id) : undefined;
@@ -88,8 +99,20 @@ export default function AddProductScreen() {
 
   return (
     <View style={styles.root}>
-      <Screen bottomInset contentStyle={[styles.content, { paddingTop: 0, paddingBottom: (existing ? space.xxxl : barHeight + space.xl) + insets.bottom }]}>
-        <View style={[styles.hero, { height: insets.top + 270 }]}>
+      {/* Stays put while the page scrolls, like on your own product's page. First here, so a screen reader starts with Back. */}
+      <View style={[styles.header, { height: insets.top + HEADER }, pastPhoto && styles.headerSolid]} pointerEvents="box-none">
+        <IconButton icon="back" tone="white" size={44} iconSize={20} onPress={() => goBack('/search')} accessibilityLabel="Back" />
+      </View>
+      <Screen
+        bottomInset
+        // The bar above does this here.
+        topStrip={false}
+        onScroll={(e) => setPastPhoto(e.nativeEvent.contentOffset.y > PHOTO_HEIGHT - HEADER)}
+        onScrollBeginDrag={foldShops}
+        contentStyle={[styles.content, { paddingTop: 0, paddingBottom: (existing ? space.xxxl : barHeight + space.xl) + insets.bottom }]}
+      >
+        {/* A tap on the photo that nothing on it takes folds the shops back. */}
+        <View style={[styles.hero, { height: insets.top + PHOTO_HEIGHT }]} onStartShouldSetResponder={() => true} onResponderRelease={foldShops}>
           <View accessible={false} importantForAccessibility="no-hide-descendants" style={[styles.heroArt, { top: insets.top + 44 }]}>
             {photo ? (
               <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="contain" transition={150} />
@@ -97,11 +120,8 @@ export default function AddProductScreen() {
               <Bottle uri={null} category={p.category} name={p.name} sub={shown && !single ? variantName(shown) : null} scale={2} />
             )}
           </View>
-          <View style={[styles.heroButton, { top: insets.top + 4, left: 12 }]}>
-            <IconButton icon="back" tone="white" size={44} iconSize={20} onPress={() => goBack('/search')} accessibilityLabel="Back" />
-          </View>
           <CreditBadge credit={shown?.imageUrl ? null : (p.imageCredit ?? null)} sourceUrl={p.sourceUrl} />
-          <ShopStack productId={p.id} productName={p.name} top={insets.top + 60} />
+          <ShopStack key={shopsKey} productId={p.id} productName={p.name} top={insets.top + 60} />
         </View>
 
         <View style={styles.titleBlock}>
@@ -130,7 +150,7 @@ export default function AddProductScreen() {
                   }}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: selected }}
-                  accessibilityLabel={[variantName(v), have ? `Already in ${ownershipLabel[have.status]}` : null]
+                  accessibilityLabel={[variantName(v), have ? `Already in ${have.where}` : null]
                     .filter(Boolean)
                     .join(', ')}
                   style={({ pressed }) => [styles.choice, pressed && styles.pressed]}
@@ -141,20 +161,19 @@ export default function AddProductScreen() {
                   </AppText>
                   {have ? (
                     <AppText variant="small" numberOfLines={1}>
-                      {ownershipLabel[have.status]}
+                      {have.where}
                     </AppText>
                   ) : null}
                 </Pressable>
               );
             })}
           </View>
-          {needsChoice ? <Notice>{`Choose a ${kind.toLowerCase()} first.`}</Notice> : null}
         </Section>
       ) : null}
 
       {existing ? (
         <Section>
-          <Notice tone="info">{`Already in ${ownershipLabel[existing.status]}.`}</Notice>
+          <Notice tone="info">{`Already in ${existing.where}.`}</Notice>
           <Button label="Open it" variant="secondary" onPress={() => openItem(existing.id, 'existing')} />
         </Section>
       ) : null}
@@ -171,6 +190,8 @@ export default function AddProductScreen() {
 
       {existing ? null : (
         <View style={[styles.bar, { paddingBottom: insets.bottom + space.md }]}>
+          {/* By the buttons just tapped: the list may be scrolled out of sight. */}
+          {needsChoice ? <Notice>{`Choose a ${kind.toLowerCase()} first.`}</Notice> : null}
           {add.isError ? <Notice>{toAppError(add.error).message}</Notice> : null}
           <View style={styles.barButtons}>
             <View style={styles.flex}>
@@ -205,7 +226,18 @@ const styles = StyleSheet.create({
   // As on your own products' page (item/[id]): edge to edge, warm grey, round white back button.
   hero: { marginHorizontal: -space.xl, backgroundColor: colors.wash, overflow: 'hidden' },
   heroArt: { position: 'absolute', left: 48, right: 48, bottom: 20, alignItems: 'center', justifyContent: 'center' },
-  heroButton: { position: 'absolute' },
+  header: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 2,
+    paddingHorizontal: 12,
+    paddingBottom: 4,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+  },
+  headerSolid: { backgroundColor: colors.ground, borderBottomWidth: 1, borderColor: colors.rule },
   titleBlock: { gap: 2, marginTop: -space.xs },
   brand: { ...text.bodySm, color: colors.inkSoft },
   name: { fontFamily: fonts.semibold, fontSize: 28, lineHeight: 33, letterSpacing: -0.6, color: colors.ink },

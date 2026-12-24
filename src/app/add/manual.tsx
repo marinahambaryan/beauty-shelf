@@ -1,14 +1,14 @@
 import { Image } from 'expo-image';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Switch, Text, View, type ScrollViewInstance } from 'react-native';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 
 import { CATEGORY_ICON, Icon } from '@/components/icons';
 
 import { ExistingSheet } from '@/components/existing-sheet';
-import { ExpiryRow, LastsPicker, monthsLabel, PackPicker, packLabel, startingPackDate } from '@/components/expiry';
+import { ExpiryRow, LastsPicker, monthsLabel, PackPicker, packLabel } from '@/components/expiry';
 import { guessCategory } from '../../../supabase/functions/_shared/product-page';
 import { PhotoThumb } from '@/components/photo-field';
 import { RatingInput } from '@/components/rating';
@@ -20,7 +20,7 @@ import { StandChoice } from '@/components/stand-choice';
 import { cutReasonMessage, makeCutout, type CutReason } from '@/data/cutout';
 import { AppText, Button, Chips, Notice, Screen, TextAction, TextField, TopBar } from '@/components/ui';
 import { SHELF_CAPACITY } from '@/data/collections';
-import { useAddCatalogueFromForm, useAddManually, useRefreshLibrary } from '@/data/mutations';
+import { useAddCatalogueFromForm, useAddManually } from '@/data/mutations';
 import { supabaseCatalog, type CatalogProduct, type CatalogVariant } from '@/data/catalog';
 import { ShadeSheet } from '@/components/shade-sheet';
 import { findAllFits, findExisting, type Existing } from '@/data/find-existing';
@@ -43,13 +43,13 @@ import {
 import { personalProductSchema, type PersonalProductForm, type PersonalProductInput } from '@/domain/validation';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
-import { addNewToCatalogue } from '@/data/submissions';
 import { chosenFirst, findNames, findOnline, nameForPhoto, onlineMessage, shopName, takeOnlineChoice, type OnlineFailure, type OnlinePhoto, type PhotoSource } from '@/data/find-online';
 import { distinctiveWords, isShortName, type NameCandidate } from '@/domain/product-names';
 import { normalize as norm, sameName } from '@/domain/duplicates';
 import { packReadMessage, readPack } from '@/data/read-pack';
 import { photoFromUrl } from '@/lib/photo-picker';
 import { requireSupabase } from '@/lib/supabase';
+import { showToast } from '@/lib/toast';
 import { colors, radius, space, text, touchTarget } from '@/theme/tokens';
 
 type Params = {
@@ -90,12 +90,13 @@ export default function AddManuallyScreen() {
   const params = useLocalSearchParams<Params>();
   const fromLink = params.from === 'link';
   const add = useAddManually();
-  const refreshLibrary = useRefreshLibrary();
   const [photo, setPhoto] = useState<string | null>(params.photo ?? null);
+  const scroller = useRef<ScrollViewInstance>(null);
   // From a link, the shop's first photo is kept privately as your photo, shown as a Polaroid
   // until the catalogue has its own (D66). Everything added goes into the catalogue straight away (D81).
   // Shops kept on Find it online, saved under Where to buy (D81).
-  const [shops, setShops] = useState<{ url: string; shop: string }[]>([]);
+  // They go with the brand and name they were found for: change those and they no longer count.
+  const [shopsFound, setShopsFound] = useState<{ key: string; list: { url: string; shop: string }[] }>({ key: '', list: [] });
   const [fromOnline, setFromOnline] = useState(false);
   // Photos found online by themselves, and the one picked from them (D86).
   const [found, setFound] = useState<{ key: string; photos: OnlinePhoto[]; failed: OnlineFailure | null } | null>(null);
@@ -109,7 +110,6 @@ export default function AddManuallyScreen() {
   // the glass (D90); saved as is when the product is added. `pending` while it's being made.
   const [formCut, setFormCut] = useState<{ photo: string; pending: boolean; uri: string | null; base64: string | null; reason: CutReason | null } | null>(null);
   const [loadingOnline, setLoadingOnline] = useState(false);
-  const [saving, setSaving] = useState(false);
   // The "Yours" answers and the link live outside the form's schema: they're optional extras (D49).
   // As on the wireframe: opened today, lasting 12 months, until you say otherwise.
   const [extras, setExtras] = useState<AddExtras>({ ...NO_EXTRAS, opened: 'today' });
@@ -137,18 +137,21 @@ export default function AddManuallyScreen() {
   });
   // The category follows the name until it's picked by hand (or came from the shop).
   const [catTouched, setCatTouched] = useState(Boolean(startCategory));
+  // The same, for a pack still being read when the category is picked.
+  const catPicked = useRef(Boolean(startCategory));
   const [catOpen, setCatOpen] = useState(false);
   // Which of the page's shades or sizes was picked (its text, as the shop wrote it).
   const [pageChoice, setPageChoice] = useState<string | null>(variants.includes(params.variant ?? '') ? (params.variant ?? null) : null);
 
-  const { control, handleSubmit, setValue, getValues } = useForm<PersonalProductForm, unknown, PersonalProductInput>({
+  const { control, handleSubmit, setValue, getValues, formState } = useForm<PersonalProductForm, unknown, PersonalProductInput>({
     resolver: zodResolver(personalProductSchema),
     defaultValues: {
       brand: params.brand ?? '',
       name: params.name ?? '',
       shade: startVariant.shade ?? '',
       size: startVariant.size ?? '',
-      category: startCategory ?? 'makeup',
+      // Other until the name says more: a wrong guess (Makeup) went unnoticed.
+      category: startCategory ?? guessCategory(params.name) ?? 'other',
       status: 'owned',
       notes: '',
     },
@@ -156,6 +159,20 @@ export default function AddManuallyScreen() {
   const [category, name, status, brand] = useWatch({ control, name: ['category', 'name', 'status', 'brand'] });
   // Makeup almost always has a shade: its field is open from the start (D81).
   const shadeShown = shown.shade || category === 'makeup';
+  const shops = shopsFound.key === keyOf({ brand: brand ?? '', name: name ?? '' }) ? shopsFound.list : [];
+
+  // False once the page is left: an answer that comes later must not add or open anything.
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  // Goes up each time a photo is chosen or removed, so one still loading can't replace a newer choice.
+  const photoTurn = useRef(0);
+  // The same for reading the pack: only their latest own photo fills in the form.
+  const packTurn = useRef(0);
 
   // The shop's photo, loaded once when the form opens from a link (D66). Replace or remove it like any photo.
   const shopImage = fromLink ? (parseList(params.images)[0] ?? null) : null;
@@ -167,16 +184,17 @@ export default function AddManuallyScreen() {
   const canSharePhoto = Boolean(photo && !fromShop);
   useEffect(() => {
     if (!shopImage) return;
-    let live = true;
+    let current = true;
     photoFromUrl(shopImage)
       .then((p) => {
-        if (!live) return;
-        setPhoto((current) => current ?? p.uri);
+        // They chose a photo while it loaded: theirs stays, and stays theirs (never marked as the shop's).
+        if (!current || photoTurn.current) return;
+        setPhoto(p.uri);
         setFromShop(true);
       })
       .catch(() => undefined);
     return () => {
-      live = false;
+      current = false;
     };
   }, [shopImage]);
 
@@ -187,13 +205,30 @@ export default function AddManuallyScreen() {
   // Arrived from Add with a photo with nothing matching (D75): say why this form opened.
   const fromPhoto = params.from === 'photo' && Boolean(params.brand || params.name);
 
+  // Their own photo when Find it online was opened, to go back to it.
+  const ownBefore = useRef<string | null>(null);
   // Back from Find it online (D81): the photo chosen there becomes your private Polaroid, and the shops kept go with it.
   useFocusEffect(
     useCallback(() => {
       const choice = takeOnlineChoice();
       if (!choice) return;
-      setShops(choice.shops);
+      setShopsFound({ key: keyOf({ brand: getValues('brand') ?? '', name: getValues('name') ?? '' }), list: choice.shops });
+      if (choice.own) {
+        // "Keep my photo" or "No photo for now": whatever was found or came from the shop goes.
+        photoTurn.current += 1;
+        setPhoto(choice.own === 'keep' ? ownBefore.current : null);
+        setFromShop(false);
+        setFromOnline(false);
+        setPolaroid(false);
+        setPickedOnline(null);
+        setPickedSource(null);
+        setMineBefore(null);
+        setFormCut(null);
+        return;
+      }
       if (!choice.photo) return;
+      const turn = ++photoTurn.current;
+      setMineBefore(ownBefore.current);
       setPolaroid(Boolean(choice.polaroid));
       setPickedOnline(choice.photo);
       setPickedSource(choice.source ? { source: choice.source, thumb: choice.photoThumb } : null);
@@ -202,6 +237,7 @@ export default function AddManuallyScreen() {
       photoFromUrl(choice.photo)
         .catch((e: unknown) => (thumb ? photoFromUrl(thumb) : Promise.reject(e)))
         .then((p) => {
+          if (turn !== photoTurn.current) return;
           setPhoto(p.uri);
           setFromShop(true);
           setFromOnline(true);
@@ -226,7 +262,7 @@ export default function AddManuallyScreen() {
         })
         .catch(() => setReadError('We couldn’t load that photo. Try another one.'))
         .finally(() => setLoadingOnline(false));
-    }, []),
+    }, [getValues]),
   );
   // Found online, by itself (D86): a few photos once brand and name are in, a second after typing
   // stops. Shown with their own photo too (often a quick snap of the pack, D65): a cleaner one may
@@ -239,12 +275,17 @@ export default function AddManuallyScreen() {
   const searchable = foundBrand.length >= 2 && foundName.length >= 2 && !shopPhoto;
   useEffect(() => {
     if (!searchable || found?.key === foundKey) return;
+    // An answer for a name since changed is dropped, or it would hide the new one's photos.
+    let current = true;
     const timer = setTimeout(() => {
-      void findOnline(requireSupabase(), { brand: foundBrand, name: foundName }).then((r) =>
-        setFound({ key: foundKey, photos: r.ok ? r.found.photos.slice(0, 3) : [], failed: r.ok ? null : r.reason }),
-      );
+      void findOnline(requireSupabase(), { brand: foundBrand, name: foundName }).then((r) => {
+        if (current) setFound({ key: foundKey, photos: r.ok ? r.found.photos.slice(0, 3) : [], failed: r.ok ? null : r.reason });
+      });
     }, 1000);
-    return () => clearTimeout(timer);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- searched again only when the key changes, or on Look again
   }, [searchable, foundKey, foundAttempt]);
   const foundNow = found?.key === foundKey ? found : null;
@@ -259,6 +300,7 @@ export default function AddManuallyScreen() {
     setFoundAttempt((a) => a + 1);
   };
   const pickFound = (p: OnlinePhoto) => {
+    const turn = ++photoTurn.current;
     if (pickedOnline === p.full) {
       setPhoto(mineBefore);
       setFromShop(false);
@@ -274,6 +316,7 @@ export default function AddManuallyScreen() {
     photoFromUrl(p.full)
       .catch(() => photoFromUrl(p.thumb))
       .then((x) => {
+        if (turn !== photoTurn.current) return;
         setPhoto(x.uri);
         setFromShop(true);
         setFromOnline(true);
@@ -298,6 +341,7 @@ export default function AddManuallyScreen() {
   };
   const openFindOnline = () => {
     const v = getValues();
+    ownBefore.current = photo && !fromShop ? photo : mineBefore;
     router.push({
       pathname: '/add/find-online',
       params: {
@@ -306,7 +350,7 @@ export default function AddManuallyScreen() {
         shade: v.shade ?? '',
         size: v.size ?? '',
         category: v.category,
-        ...(photo && !fromShop ? { mine: photo } : {}),
+        ...(ownBefore.current ? { mine: ownBefore.current } : {}),
       },
     });
   };
@@ -318,12 +362,15 @@ export default function AddManuallyScreen() {
   // "Which one is it?" after Add (D82): a short name, or only a close fit.
   const [which, setWhich] = useState<WhichOne | null>(null);
   const [checking, setChecking] = useState(false);
-  const keyOf = (q: BrandAndName) => `${normalize(q.brand)}|${normalize(q.name)}`;
+  // Which look-up of full names the sheet is waiting for. Closing it, or choosing, moves this on.
+  const nameTurn = useRef(0);
   const answered = useRef<string | null>(params.checked ? keyOf({ brand: params.brand ?? '', name: params.name ?? '' }) : null);
   const submitAfter = useRef(false);
   const formQuery = (): BrandAndName => ({ brand: getValues('brand') ?? '', name: getValues('name') ?? '' });
   const lookFor = async (q: BrandAndName) => (answered.current === keyOf(q) ? null : findExisting(requireSupabase(), library.data ?? [], q));
   const onPhoto = (uri: string | null) => {
+    photoTurn.current += 1;
+    const turn = ++packTurn.current;
     setPhoto(uri);
     setFromShop(false);
     setPolaroid(false);
@@ -334,10 +381,12 @@ export default function AddManuallyScreen() {
     setFromOnline(false);
     setFilledFromPhoto(false);
     setReadError(null);
+    setReading(Boolean(uri));
     if (!uri) return;
-    setReading(true);
     readPack(requireSupabase(), uri)
       .then((result) => {
+        // Another photo since, or none: what this one says no longer counts.
+        if (turn !== packTurn.current) return;
         if (!result.ok) return setReadError(packReadMessage(result.reason));
         const read = result.read;
         let filled = false;
@@ -359,7 +408,7 @@ export default function AddManuallyScreen() {
         }
         // The category read off the pack; else guessed from the name we read.
         const readCategory = read.category ?? (read.name ? guessCategory([read.brand, read.name].filter(Boolean).join(' ')) : null);
-        if (readCategory && !catTouched) {
+        if (readCategory && !catPicked.current) {
           setValue('category', readCategory);
           filled = true;
         }
@@ -367,13 +416,15 @@ export default function AddManuallyScreen() {
         setFilledFromPhoto(filled);
         if (filled) {
           void lookFor(formQuery()).then((found) => {
-            if (!found) return;
+            if (!found || turn !== packTurn.current) return;
             submitAfter.current = false;
             setExisting(found);
           });
         }
       })
-      .finally(() => setReading(false));
+      .finally(() => {
+        if (turn === packTurn.current) setReading(false);
+      });
   };
 
   // Built when pressed (not during render), so the duplicate check can read its refs.
@@ -403,6 +454,7 @@ export default function AddManuallyScreen() {
     setChecking(true);
     const found = skipCheck ? null : await lookFor({ brand: values.brand, name: values.name }).finally(() => setChecking(false));
     setChecking(false);
+    if (!live.current) return;
     // A short name ("toner") only says what kind it is: never the same product as anything (D82).
     const short = !skipCheck && isShortName(values.name);
     if (found && !found.loose && !short) {
@@ -420,6 +472,7 @@ export default function AddManuallyScreen() {
           ? [found]
           : [];
       setChecking(false);
+      if (!live.current) return;
       const nameOf = (c: Existing) => (c.kind === 'library' ? c.entry.name : c.product.name);
       const brandOf = (c: Existing) => (c.kind === 'library' ? c.entry.brand : c.product.brand);
       const ask: WhichOne = {
@@ -437,6 +490,7 @@ export default function AddManuallyScreen() {
             : ownershipLabel[values.status],
       };
       setWhich(ask);
+      const turn = ++nameTurn.current;
       if (short) {
         // Leave what Beauty Shelf already has out of the search, so the brand's others show up,
         // and never offer as "found online" a product that's already here.
@@ -444,6 +498,8 @@ export default function AddManuallyScreen() {
         // Only the best-known one's word: more and too little is left to find.
         const exclude = known.length ? distinctiveWords(known[0]!, ask.typed).slice(0, 1) : [];
         void findNames(requireSupabase(), { brand: ask.brand, name: ask.typed, shade: values.shade || null, exclude }).then((found) => {
+          // The sheet was closed, something was chosen, or the page was left: nothing is added.
+          if (turn !== nameTurn.current || !live.current) return;
           // The chosen photo's own page names it first (D112).
           const fromPhoto = pickedOnline && pickedSource ? nameForPhoto(pickedSource.source, { full: pickedOnline, thumb: pickedSource.thumb }, ask.brand, ask.typed) : null;
           const names = chosenFirst(found, fromPhoto).filter((n) => !known.some((k) => sameName(n.name, k)));
@@ -453,7 +509,7 @@ export default function AddManuallyScreen() {
             void onSubmit(true, { shortName: true });
             return;
           }
-          setWhich((w) => (w && w.typed === ask.typed ? { ...w, names } : w));
+          setWhich((w) => w && { ...w, names });
         });
       }
       return;
@@ -462,7 +518,7 @@ export default function AddManuallyScreen() {
       {
         ...values,
         photoUri: usePhoto,
-        // A shop's or a found photo stays private: it can never become the catalogue photo (D66, D81).
+        // A shop's or a found photo: it may become the catalogue's if there's none yet (D87).
         imageFromShop: useFromShop && Boolean(usePhoto),
         sourceUrl: typedLink.success ? typedLink.data : null,
         patch: polaroid && useFromShop && usePhoto === photo ? { ...patch, show_polaroid: true } : patch,
@@ -475,30 +531,27 @@ export default function AddManuallyScreen() {
                 name: routine?.name ?? 'My shelf',
               }
             : undefined,
-      },
-      {
-        onSuccess: async ({ id, partial }) => {
-          // Straight into the catalogue (D81). Best effort: it's in their products either way.
-          setSaving(true);
-          const share = { sharePhoto: Boolean(usePhoto) && !useFromShop && sharePhoto, links: useShops, shortName: over.shortName ?? false };
-          await addNewToCatalogue(
-            requireSupabase(),
-            id,
-            fromLink
-              ? { pageImages: parseList(params.images).slice(0, 6), barcode: params.barcode ?? null, ...share }
-              : { pageImages: [], barcode: null, ...share },
-          );
-          // Its page should open already linked to the catalogue (chip, shops, reviews).
-          await refreshLibrary().catch(() => undefined);
-          setSaving(false);
-          router.replace({ pathname: '/item/[id]', params: { id, added: '1', ...(partial ? { partial: '1' } : {}) } });
+        // Straight into the catalogue (D81), as part of saving: it happens even if they leave the page meanwhile.
+        catalogue: {
+          pageImages: fromLink ? parseList(params.images).slice(0, 6) : [],
+          barcode: fromLink ? (params.barcode ?? null) : null,
+          sharePhoto: Boolean(usePhoto) && !useFromShop && sharePhoto,
+          links: useShops,
+          shortName: over.shortName ?? false,
         },
       },
+      {
+        onSuccess: ({ id, partial }) => leave(() => router.replace({ pathname: '/item/[id]', params: { id, added: '1', ...(partial ? { partial: '1' } : {}) } })),
+      },
     );
+  }, (missed) => {
+    // Brand and name are at the top, out of sight from the button: go to them, or nothing seems to happen.
+    if (missed.brand || missed.name) scroller.current?.scrollTo({ y: 0, animated: true });
   })();
   // A full name found online (D82): its name, its photo as their private Polaroid (unless they took
   // their own), the shops it was found on; then it's added.
   const pickName = async (n: NameCandidate) => {
+    photoTurn.current += 1;
     setValue('name', n.name, { shouldDirty: true });
     // The brand as shops write it ("Round Lab"), unless Beauty Shelf already knows the brand: then
     // its spelling wins anyway when it joins the catalogue.
@@ -511,6 +564,7 @@ export default function AddManuallyScreen() {
         .catch(() => (n.photoThumb ? photoFromUrl(n.photoThumb) : Promise.reject(new Error('no photo'))))
         .catch(() => null);
       setLoadingOnline(false);
+      if (!live.current) return;
       if (picked) {
         uri = picked.uri;
         mine = false;
@@ -520,8 +574,9 @@ export default function AddManuallyScreen() {
       }
     }
     const kept = n.shops.slice(0, 3).map((s) => ({ url: s.url, shop: shopName(s.host) }));
-    setShops(kept);
-    answered.current = keyOf({ brand: n.brand ?? getValues('brand') ?? '', name: n.name });
+    const key = keyOf({ brand: n.brand ?? getValues('brand') ?? '', name: n.name });
+    setShopsFound({ key, list: kept });
+    answered.current = key;
     void onSubmit(true, { name: n.name, ...(n.brand ? { brand: n.brand } : {}), photo: uri, fromShop: !mine && Boolean(uri), shops: kept });
   };
   // A Beauty Shelf product picked in "Which one is it?" (D83): added with what the form already
@@ -550,27 +605,39 @@ export default function AddManuallyScreen() {
             : undefined,
       },
       {
-        onSuccess: (r) =>
-          router.replace({
-            pathname: '/item/[id]',
-            params: { id: r.libraryItemId, [r.created ? 'added' : 'existing']: '1', ...(r.partial ? { partial: '1' } : {}) },
-          }),
+        onSuccess: (r) => {
+          // Links and shared photos only go with a new product, so say what was left behind.
+          const left = [fromLink || link.trim() ? 'link' : null, shops.length ? 'shops' : null, canSharePhoto && sharePhoto ? 'photo' : null].filter(Boolean);
+          if (r.created && left.length) {
+            showToast(`Beauty Shelf already has this product, so your ${left.join(' and ')} ${left.length === 1 && left[0] !== 'shops' ? 'wasn’t' : 'weren’t'} added to its page.`);
+          }
+          leave(() =>
+            router.replace({
+              pathname: '/item/[id]',
+              params: { id: r.libraryItemId, [r.created ? 'added' : 'existing']: '1', ...(r.partial ? { partial: '1' } : {}) },
+            }),
+          );
+        },
       },
     );
   };
+  const [pickFailed, setPickFailed] = useState(false);
   const pickCatalogue = async (productId: string) => {
+    setPickFailed(false);
     setChecking(true);
     const product = await supabaseCatalog(requireSupabase())
       .getProduct(productId)
       .catch(() => null)
       .finally(() => setChecking(false));
-    if (!product) return router.replace({ pathname: '/add/[productId]', params: { productId } });
+    if (!live.current) return;
+    // Couldn't be loaded: stay here, with everything typed.
+    if (!product) return setPickFailed(true);
     const real = product.variants.filter((x) => !x.isDefault);
     const plain = product.variants.find((x) => x.isDefault);
-    // No shades or sizes: nothing to ask. (One listed shade still asks: theirs may not be listed.)
-    if (!real.length && plain) return addVariantFromForm(plain);
     // The shade or size typed on the form, if it's one of them.
     const typed = [getValues('shade'), getValues('size')].map((t) => norm(t ?? '')).filter(Boolean);
+    // No shades or sizes, and none typed: nothing to ask. (One listed shade still asks: theirs may not be listed.)
+    if (!real.length && plain && !typed.length) return addVariantFromForm(plain);
     const match = typed.length
       ? real.find((x) => typed.every((t) => [x.shadeName, x.sizeLabel, x.label].some((y) => y && norm(y) === t)) || norm(x.label ?? '') === typed.join(' '))
       : undefined;
@@ -586,7 +653,32 @@ export default function AddManuallyScreen() {
     void onSubmit(true, { brand: product.brand, name: product.name, shade, size });
   };
   const pickClose = (close: Existing) =>
-    close.kind === 'library' ? router.replace({ pathname: '/item/[id]', params: { id: close.entry.id } }) : void pickCatalogue(close.product.productId);
+    close.kind === 'library' ? openMine(close.entry.id) : void pickCatalogue(close.product.productId);
+  const openMine = (id: string) => leave(() => router.replace({ pathname: '/item/[id]', params: { id } }));
+
+  // Back or a swipe with something filled in asks first; saving carries on by itself, so it doesn't.
+  // Not on web, where there's no Alert to answer.
+  const [leaving, setLeaving] = useState(false);
+  const busy = add.isPending || addFromForm.isPending;
+  const filledIn = formState.isDirty || Boolean(photo && !fromShop && photo !== params.photo);
+  const allowLeave = usePreventRemove(process.env.EXPO_OS !== 'web' && filledIn && !busy && !leaving, ({ repeat }) =>
+    Alert.alert('Leave without adding it?', 'What you filled in won’t be kept.', [
+      { text: 'Stay', style: 'cancel' },
+      {
+        text: 'Leave',
+        style: 'destructive',
+        onPress: () => {
+          setLeaving(true);
+          repeat();
+        },
+      },
+    ]),
+  );
+  const leave = (go: () => void) => {
+    setLeaving(true);
+    allowLeave();
+    go();
+  };
 
   // No guess: After opening stays empty until the person sets it from their pack's jar (23 Nov).
   const lasts = extras.lastsMonths;
@@ -597,7 +689,7 @@ export default function AddManuallyScreen() {
   const usedOn = extras.usedUp === 'today' ? todayISO() : extras.usedUp === 'week' ? daysAgoISO(7) : finishedOn;
 
   return (
-    <Screen bottomInset>
+    <Screen bottomInset ref={scroller}>
       <TopBar onBack={() => goBack('/search')} title="New product" titleAlign="left" />
       {fromPhoto ? <Notice tone="info">Not in Beauty Shelf yet. We filled this in from your photo: check it and add it.</Notice> : null}
       {fromLink ? (
@@ -710,8 +802,8 @@ export default function AddManuallyScreen() {
       {fromShop && photo ? (
         <Text style={styles.small}>
           {fromOnline
-            ? 'The photo you found, only on your shelf. Others see a drawing until the catalogue has a photo.'
-            : 'The shop’s photo, only for you. It stands as a Polaroid until the catalogue has its own photo.'}
+            ? 'The photo you found. If this product has no photo in Beauty Shelf yet, others may see this one too.'
+            : 'The shop’s photo. If this product has no photo in Beauty Shelf yet, others may see this one too.'}
         </Text>
       ) : null}
 
@@ -749,7 +841,7 @@ export default function AddManuallyScreen() {
                   onPress={() => pickFound(p)}
                   disabled={loadingOnline}
                   accessibilityRole="radio"
-                  accessibilityState={{ selected: on }}
+                  accessibilityState={{ selected: on, checked: on }}
                   accessibilityLabel={`Photo from ${p.host}`}
                   style={({ pressed }) => [styles.foundCell, pressed && styles.pressed]}
                 >
@@ -802,7 +894,7 @@ export default function AddManuallyScreen() {
                 : 'Using this photo. Tap it again to remove it.'
               : photo
                 ? 'A cleaner photo for your shelf? Tap one to use it instead of yours.'
-                : 'Tap one to use it. Only on your shelf; you can still take your own.'}
+                : 'Tap one to use it. You can still take your own.'}
           </Text>
             </>
           ) : null}
@@ -826,6 +918,7 @@ export default function AddManuallyScreen() {
                 onChange={(c) => {
                   field.onChange(c);
                   setCatTouched(true);
+                  catPicked.current = true;
                   setCatOpen(false);
                 }}
                 accessibilityLabel="Category"
@@ -977,24 +1070,17 @@ export default function AddManuallyScreen() {
               value={lasts ? monthsLabel(lasts) : 'Add'}
               jar={lasts}
               open={openRow === 'lasts'}
-              onPress={() => {
-                // Opening the wheel picks what it shows, like on the product page.
-                if (lasts === null && openRow !== 'lasts') put({ lastsMonths: 12 });
-                toggle('lasts');
-              }}
+              onPress={() => toggle('lasts')}
             >
-              <LastsPicker value={lasts ?? 12} onChange={(m) => put({ lastsMonths: m })} usual={null} />
+              <LastsPicker value={lasts} onChange={(m) => put({ lastsMonths: m })} usual={null} />
             </ExpiryRow>
             <ExpiryRow
               label="Date on the pack"
               value={extras.packOn ? packLabel(extras.packOn) : 'Add'}
               open={openRow === 'pack'}
-              onPress={() => {
-                if (!extras.packOn) put({ packOn: startingPackDate() });
-                toggle('pack');
-              }}
+              onPress={() => toggle('pack')}
             >
-              <PackPicker value={extras.packOn ?? startingPackDate()} onChange={(iso) => put({ packOn: iso })} />
+              <PackPicker value={extras.packOn} onChange={(iso) => put({ packOn: iso })} />
             </ExpiryRow>
             <View style={[styles.switchRow, shelfFull && styles.disabled]}>
               <View style={styles.flex}>
@@ -1010,6 +1096,7 @@ export default function AddManuallyScreen() {
                 trackColor={{ false: colors.ledge, true: colors.ink }}
                 thumbColor={colors.ground}
                 ios_backgroundColor={colors.ledge}
+                style={{ alignSelf: 'center' }}
               />
             </View>
           </View>
@@ -1056,6 +1143,8 @@ export default function AddManuallyScreen() {
       ) : null}
 
       {add.isError ? <Notice>{toAppError(add.error).message}</Notice> : null}
+      {addFromForm.isError ? <Notice>{toAppError(addFromForm.error).message}</Notice> : null}
+      {pickFailed ? <Notice>We couldn’t open that product. Check your connection and try again.</Notice> : null}
       {canSharePhoto ? (
         <View style={styles.sharePhoto}>
           <View style={styles.flex}>
@@ -1070,16 +1159,18 @@ export default function AddManuallyScreen() {
             trackColor={{ false: colors.ledge, true: colors.ink }}
             thumbColor={colors.ground}
             ios_backgroundColor={colors.ledge}
+            style={{ alignSelf: 'center' }}
           />
         </View>
       ) : null}
       <Button
         label={`Add to ${ownershipLabel[status ?? 'owned']}`}
         onPress={() => void onSubmit()}
-        loading={add.isPending || addFromForm.isPending || saving || checking || loadingOnline}
+        loading={busy || checking || loadingOnline}
       />
-      <Text style={[styles.small, styles.center]}>It joins the catalogue straight away, so others can find it too. Your notes and rating stay private.</Text>
+      <Text style={[styles.small, styles.center]}>It goes in the catalogue too. Once we’ve checked it, others can find it. Your notes and rating stay private.</Text>
       <ShadeSheet
+        key={shadeFor?.id ?? 'none'}
         product={shadeFor}
         where={ownershipLabel[status ?? 'owned']}
         onClose={() => setShadeFor(null)}
@@ -1091,9 +1182,11 @@ export default function AddManuallyScreen() {
           addAsNewShade(shadeFor, sizes ? null : text, sizes ? text : null);
         }}
       />
-      {addFromForm.isError ? <Notice>{toAppError(addFromForm.error).message}</Notice> : null}
       <WhichOneSheet
         which={which}
+        onClosing={() => {
+          nameTurn.current += 1;
+        }}
         onClose={() => setWhich(null)}
         onPickClose={pickClose}
         onPickName={(n) => void pickName(n)}
@@ -1106,7 +1199,7 @@ export default function AddManuallyScreen() {
       <ExistingSheet
         existing={existing}
         onClose={() => setExisting(null)}
-        onOpen={(id) => router.replace({ pathname: '/item/[id]', params: { id } })}
+        onOpen={openMine}
         onAddCatalogue={(productId) => void pickCatalogue(productId)}
         onAddMine={() => {
           answered.current = keyOf(formQuery());
@@ -1116,6 +1209,9 @@ export default function AddManuallyScreen() {
     </Screen>
   );
 }
+
+/** A brand and name as one key, however they're spaced or capitalised. */
+const keyOf = (q: BrandAndName) => `${normalize(q.brand)}|${normalize(q.name)}`;
 
 /** "Today" → "today", "About 1 month ago" → "about…"; a date ("3 Nov 2026") stays as it is. */
 const lowerStart = (t: string) => (/^(Today|Yesterday|About)\b/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
@@ -1175,7 +1271,7 @@ const styles = StyleSheet.create({
   under: { marginTop: space.sm },
   more: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   addChip: {
-    minHeight: 40,
+    minHeight: touchTarget,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs + 2,

@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
-import { isNetworkError } from './connectivity';
+import { isPassingAuthError } from './errors';
 import { storedSession, supabase } from './supabase';
 
 type AuthState = { session: Session | null; ready: boolean };
@@ -19,10 +19,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     client.auth
       .getSession()
       .then(async ({ data, error }) => {
-        // Offline with an expired token, supabase-js can't refresh it and returns no session,
+        // Offline (or with the server down) and an expired token, supabase-js can't refresh it and returns no session,
         // though the sign-in is still saved. Keep using it so the app opens on the saved copy;
         // it refreshes as soon as the server answers (D39).
-        const session = data.session ?? (error && isNetworkError(error) ? await storedSession() : null);
+        const session = data.session ?? (error && isPassingAuthError(error) ? await storedSession() : null);
         if (active) setState({ session, ready: true });
         if (data.session) void dropIfAccountGone(client);
       })

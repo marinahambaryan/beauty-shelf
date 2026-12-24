@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { SwipeAction, SwipeKey } from '@/domain/swipe';
+import { useReduceMotion } from '@/lib/reduce-motion';
 import { colors, fonts } from '@/theme/tokens';
 import { Icon } from './icons';
 
@@ -34,6 +35,7 @@ export function SwipeRow({
   const width = actions.length * ACTION_WIDTH;
   const [x] = useState(() => new Animated.Value(0));
   const offset = useRef(0);
+  const reduceMotion = useReduceMotion();
 
   const settle = (to: number) => {
     offset.current = to;
@@ -46,9 +48,9 @@ export function SwipeRow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, width]);
 
-  // Once: slide far enough to show the main action, then back.
+  // Once: slide far enough to show the main action, then back. Not with Reduce Motion on.
   useEffect(() => {
-    if (!peek || !width) return;
+    if (!peek || !width || reduceMotion) return;
     const t = setTimeout(() => {
       Animated.sequence([
         Animated.timing(x, { toValue: -Math.min(width, ACTION_WIDTH + 24), duration: 360, useNativeDriver: process.env.EXPO_OS !== 'web' }),
@@ -57,7 +59,7 @@ export function SwipeRow({
       ]).start();
     }, 600);
     return () => clearTimeout(t);
-  }, [peek, width, x]);
+  }, [peek, width, x, reduceMotion]);
 
   // The responder lives for the row's lifetime; it reads the latest values through a ref.
   const latest = useRef({ width, open, onOpenChange });

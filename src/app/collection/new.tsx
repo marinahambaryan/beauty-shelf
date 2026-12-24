@@ -54,7 +54,7 @@ export default function NewCollectionScreen() {
   };
 
   return (
-    <Screen bottomInset>
+    <Screen card bottomInset>
       <TopBar onBack={() => goBack({ pathname: '/profile', params: { tab: 'collections' } })} icon="close" backLabel="Close" title="New collection" />
       <TextField
         label="Name"

@@ -1,9 +1,9 @@
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
 import { RatingInput } from '@/components/rating';
-import { AppText, Button, LoadingState, Notice, Screen, Section, TextField, TopBar } from '@/components/ui';
+import { AppText, Button, ErrorState, LoadingState, Notice, Screen, Section, TextField, TopBar, useAnnounce } from '@/components/ui';
 import { useDeleteReview, useSaveReview, useUpdateItem } from '@/data/mutations';
 import { useLibraryItem, useMyReview, useProfile } from '@/data/queries';
 import type { MyReview } from '@/data/reviews';
@@ -24,21 +24,34 @@ export default function ReviewScreen() {
 
   if (mine.isPending || profile.isPending) {
     return (
-      <Screen bottomInset>
+      <Screen card bottomInset>
         <TopBar onBack={() => goBack()} icon="close" backLabel="Close" title="Your rating" />
         <LoadingState />
       </Screen>
     );
   }
+  // Without knowing whether you already have a review, an empty form could write over it.
+  const unread = mine.data === undefined ? mine : profile.data === undefined ? profile : null;
+  if (unread) {
+    return (
+      <Screen card bottomInset>
+        <TopBar onBack={() => goBack()} icon="close" backLabel="Close" title="Your rating" />
+        <ErrorState message={toAppError(unread.error).message} onRetry={() => unread.refetch()} />
+      </Screen>
+    );
+  }
   return (
     <ReviewForm
-      key={mine.data ? `${mine.data.id}:${mine.data.version}` : 'new'}
       productId={params.productId}
       productName={params.name ?? 'this product'}
       entryId={params.entry}
       existing={mine.data ?? null}
-      startRating={mine.data?.rating ?? (Number(params.rating) || null)}
+      privateRating={Number(params.rating) || null}
       hasName={Boolean(profile.data?.displayName?.trim())}
+      onReload={async () => {
+        const latest = await mine.refetch();
+        return latest.isSuccess ? latest.data : undefined;
+      }}
     />
   );
 }
@@ -48,18 +61,33 @@ function ReviewForm({
   productName,
   entryId,
   existing,
-  startRating,
+  privateRating,
   hasName,
+  onReload,
 }: {
   productId: string;
   productName: string;
   entryId?: string;
   existing: MyReview | null;
-  startRating: number | null;
+  /** The stars you gave privately: a first review starts from them. */
+  privateRating: number | null;
   hasName: boolean;
+  /** Your review as stored now; undefined if it couldn't be read. */
+  onReload: () => Promise<MyReview | null | undefined>;
 }) {
-  const [rating, setRating] = useState<number | null>(startRating);
+  // The review this form edits. It stays as it was when a newer one arrives while you type,
+  // so your text is never swapped out; saving then says it changed, with Reload.
+  const [base, setBase] = useState(existing);
+  const [rating, setRating] = useState<number | null>(existing?.rating ?? privateRating);
   const [body, setBody] = useState(existing?.body ?? '');
+  const [leaving, setLeaving] = useState(false);
+  const dirty = rating !== (base?.rating ?? privateRating) || body !== (base?.body ?? '');
+  const startFrom = (review: MyReview | null) => {
+    setBase(review);
+    setRating(review?.rating ?? privateRating);
+    setBody(review?.body ?? '');
+  };
+  if (!leaving && !dirty && (existing?.id !== base?.id || existing?.version !== base?.version)) startFrom(existing);
   const { session } = useAuth();
   // Start from the name given at sign-up; it only becomes public once you post.
   const [name, setName] = useState(() =>
@@ -71,6 +99,35 @@ function ReviewForm({
   const remove = useDeleteReview();
   const entry = useLibraryItem(entryId).entry;
   const updateItem = useUpdateItem();
+  useAnnounce(errors.rating);
+
+  const allowLeaving = usePreventRemove(dirty && !leaving, ({ repeat }) => {
+    const discard = () => {
+      setLeaving(true);
+      repeat();
+    };
+    if (process.env.EXPO_OS === 'web') {
+      if (globalThis.confirm?.('Discard your changes?')) discard();
+      return;
+    }
+    Alert.alert('Discard your changes?', 'What you wrote here isn’t saved.', [
+      { text: 'Keep editing', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: discard },
+    ]);
+  });
+  /** Closes after a post or a delete, without asking. */
+  const leave = () => {
+    setLeaving(true);
+    allowLeaving();
+    goBack();
+  };
+  const reload = async () => {
+    const latest = await onReload();
+    if (latest === undefined) return;
+    startFrom(latest);
+    setErrors({});
+    save.reset();
+  };
 
   // Stars alone show no name; only a written review does, so only then is a name needed (D104).
   const needsName = !hasName && body.trim() !== '';
@@ -81,7 +138,7 @@ function ReviewForm({
     const next = {
       rating: rating ? undefined : 'Choose 1 to 5 stars.',
       body: text.success ? undefined : text.error.issues[0]?.message,
-      name: !needsName || (display.success && display.data) ? undefined : 'Add the name your reviews show.',
+      name: !needsName || (display.success && display.data) ? undefined : 'Add your name. It shows with your review.',
     };
     setErrors(next);
     if (next.rating || next.body || next.name || !rating || !text.success) return;
@@ -90,37 +147,38 @@ function ReviewForm({
         productId,
         rating,
         body: text.data,
-        existing,
+        existing: base,
         displayName: !needsName || !display.success ? undefined : (display.data ?? undefined),
       },
       {
         onSuccess: () => {
           // Keep your private rating in step, so "My rating" sorting matches what you shared.
           if (entry && entry.rating !== rating) updateItem.mutate({ id: entry.id, version: entry.version, patch: { rating } });
-          goBack();
+          leave();
         },
       },
     );
   };
 
-  const doDelete = () => existing && remove.mutate({ id: existing.id, productId }, { onSuccess: () => goBack() });
+  const doDelete = () => base && remove.mutate({ id: base.id, productId }, { onSuccess: leave });
   const askDelete = () => {
     if (process.env.EXPO_OS === 'web') return setConfirmDelete(true);
-    Alert.alert('Delete your review?', 'Your stars and text are removed for everyone. Your library stays as it is.', [
+    Alert.alert('Delete your review?', 'Your stars and text are removed for everyone. Your own products stay as they are.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: doDelete },
     ]);
   };
   const failure = save.error ?? remove.error;
+  const conflict = save.isError && toAppError(save.error).kind === 'conflict';
 
   return (
-    <Screen bottomInset contentStyle={styles.content}>
-      <TopBar onBack={() => goBack()} icon="close" backLabel="Close" title={existing ? 'Edit your review' : 'Rate and review'} />
+    <Screen card bottomInset contentStyle={styles.content}>
+      <TopBar onBack={() => goBack()} icon="close" backLabel="Close" title={base ? 'Edit your review' : 'Rate and review'} />
       <AppText variant="heading">{productName}</AppText>
 
       <View style={styles.notice}>
         <AppText variant="body">Your stars are public. A review you write shows with your name.</AppText>
-        <AppText variant="bodySoft">Your library, status, notes and dates stay private.</AppText>
+        <AppText variant="bodySoft">Your products, notes and dates stay private.</AppText>
       </View>
 
       <Section label="Your rating">
@@ -140,8 +198,8 @@ function ReviewForm({
 
       {needsName ? (
         <TextField
-          label="Your name on reviews"
-          placeholder="e.g. Marina H."
+          label="Your name"
+          placeholder="Your first name"
           value={name}
           onChangeText={setName}
           error={errors.name}
@@ -151,14 +209,21 @@ function ReviewForm({
         />
       ) : null}
 
-      {failure ? <Notice>{toAppError(failure).message}</Notice> : null}
-      <Button label={existing ? 'Save review' : 'Post'} onPress={post} loading={save.isPending} disabled={remove.isPending} />
+      {conflict ? (
+        <>
+          <Notice>Your review changed on another device. Reload to see that version. What you wrote here goes, so copy it first if you want it.</Notice>
+          <Button label="Reload" variant="secondary" onPress={reload} />
+        </>
+      ) : failure ? (
+        <Notice>{toAppError(failure).message}</Notice>
+      ) : null}
+      <Button label={base ? 'Save review' : 'Post'} onPress={post} loading={save.isPending} disabled={remove.isPending} />
 
-      {existing ? (
+      {base ? (
         confirmDelete ? (
           <View style={styles.confirm} accessibilityRole="alert">
             <AppText variant="label">Delete your review?</AppText>
-            <AppText variant="body">Your stars and text are removed for everyone. Your library stays as it is.</AppText>
+            <AppText variant="body">Your stars and text are removed for everyone. Your own products stay as they are.</AppText>
             <Button label="Delete" variant="danger" onPress={doDelete} loading={remove.isPending} />
             <Button label="Cancel" variant="plain" onPress={() => setConfirmDelete(false)} />
           </View>

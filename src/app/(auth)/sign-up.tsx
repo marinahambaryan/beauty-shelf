@@ -1,17 +1,18 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View, type TextInputInstance } from 'react-native';
 
 import { AuthFrame, AuthMasthead, AuthSwitch, canOpenMail, openMail } from '@/components/auth-frame';
 import { Envelope } from '@/components/envelope';
-import { Button, Notice, PasswordField, TextField } from '@/components/ui';
+import { Button, Notice, PasswordField, TextAction, TextField } from '@/components/ui';
 import { signUpSchema, type SignUpInput } from '@/domain/validation';
-import { toAppError } from '@/lib/errors';
+import { resendConfirmation } from '@/lib/auth-email';
+import { authMessage } from '@/lib/errors';
 import { requireSupabase } from '@/lib/supabase';
-import { colors, fonts, text } from '@/theme/tokens';
+import { colors, fonts, space, text } from '@/theme/tokens';
 
 // Mirrors signUpSchema so iOS-generated strong passwords always pass validation.
 const PASSWORD_RULES = 'minlength: 8; maxlength: 72;';
@@ -26,6 +27,8 @@ const RESEND_WAIT = 60;
 export default function SignUpScreen() {
   const [formError, setFormError] = useState<string | null>(null);
   const [awaitingConfirmation, setAwaitingConfirmation] = useState<string | null>(null);
+  const emailField = useRef<TextInputInstance>(null);
+  const passwordField = useRef<TextInputInstance>(null);
   const { control, handleSubmit, formState } = useForm<SignUpInput>({
     resolver: zodResolver(signUpSchema),
     defaultValues: { name: '', email: '', password: '' },
@@ -38,7 +41,7 @@ export default function SignUpScreen() {
       password,
       options: { emailRedirectTo: Linking.createURL('/'), data: name ? { name } : {} },
     });
-    if (error) return setFormError(toAppError(error).message);
+    if (error) return setFormError(authMessage(error));
     // With email confirmation enabled there is no session yet — say so instead of pretending.
     if (!data.session) setAwaitingConfirmation(email);
   });
@@ -60,7 +63,7 @@ export default function SignUpScreen() {
         name="name"
         render={({ field, fieldState }) => (
           <TextField
-            label="What should we call you?"
+            label="Your name"
             hint="Optional. Shown on your profile and with reviews you write."
             placeholder="Your first name"
             value={field.value}
@@ -72,6 +75,8 @@ export default function SignUpScreen() {
             textContentType="givenName"
             maxLength={60}
             returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => emailField.current?.focus()}
           />
         )}
       />
@@ -80,6 +85,7 @@ export default function SignUpScreen() {
         name="email"
         render={({ field, fieldState }) => (
           <TextField
+            ref={emailField}
             label="Email"
             placeholder="you@example.com"
             value={field.value}
@@ -87,10 +93,15 @@ export default function SignUpScreen() {
             onBlur={field.onBlur}
             error={fieldState.error?.message}
             autoCapitalize="none"
+            autoCorrect={false}
+            spellCheck={false}
             autoComplete="email"
             keyboardType="email-address"
             // "username" pairs this field with the new password so iOS offers a strong password and saves both.
             textContentType="username"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => passwordField.current?.focus()}
           />
         )}
       />
@@ -99,6 +110,7 @@ export default function SignUpScreen() {
         name="password"
         render={({ field, fieldState }) => (
           <PasswordField
+            ref={passwordField}
             label="Password"
             hint="At least 8 characters."
             value={field.value}
@@ -121,7 +133,8 @@ export default function SignUpScreen() {
 
 /** After signing up: open Mail, resend after a short wait, or go back and fix the address. */
 function CheckEmail({ email, onChangeEmail }: { email: string; onChangeEmail: () => void }) {
-  const [wait, setWait] = useState(0);
+  // Counts from the first email too: the server refuses another one straight after.
+  const [wait, setWait] = useState(RESEND_WAIT);
   const [notice, setNotice] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
   const [sending, setSending] = useState(false);
 
@@ -133,13 +146,9 @@ function CheckEmail({ email, onChangeEmail }: { email: string; onChangeEmail: ()
 
   const resend = async () => {
     setSending(true);
-    const { error } = await requireSupabase().auth.resend({
-      type: 'signup',
-      email,
-      options: { emailRedirectTo: Linking.createURL('/') },
-    });
+    const problem = await resendConfirmation(email);
     setSending(false);
-    if (error) return setNotice({ tone: 'error', text: toAppError(error).message });
+    if (problem) return setNotice({ tone: 'error', text: problem });
     setNotice({ tone: 'info', text: 'Sent again. It can take a minute to arrive.' });
     setWait(RESEND_WAIT);
   };
@@ -160,19 +169,20 @@ function CheckEmail({ email, onChangeEmail }: { email: string; onChangeEmail: ()
       {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
       {canOpenMail ? <Button label="Open Mail" onPress={openMail} /> : null}
       <Button
-        label={wait > 0 ? `Resend in 0:${String(wait).padStart(2, '0')}` : 'Resend the link'}
+        label={wait > 0 ? `Resend in ${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, '0')}` : 'Resend the link'}
         variant="secondary"
         onPress={resend}
         loading={sending}
         disabled={wait > 0}
       />
+      {/* The server doesn't say when an address already has an account, and then sends nothing. */}
       <Text style={styles.privacy}>
-        {'Nothing there? Check spam, or '}
-        <Text style={styles.link} onPress={onChangeEmail} accessibilityRole="link">
-          change the email
-        </Text>
-        .
+        Nothing there? Check spam. If you already have an account with this email, no link comes: sign in, or set a new password.
       </Text>
+      <View style={styles.actions}>
+        <TextAction label="Change the email" onPress={onChangeEmail} />
+        <TextAction label="Forgot password?" onPress={() => router.push({ pathname: '/forgot', params: { email } })} />
+      </View>
     </AuthFrame>
   );
 }
@@ -180,5 +190,5 @@ function CheckEmail({ email, onChangeEmail }: { email: string; onChangeEmail: ()
 const styles = StyleSheet.create({
   privacy: { ...text.caption, color: colors.inkSoft, textAlign: 'center' },
   strong: { fontFamily: fonts.semibold, color: colors.ink },
-  link: { color: colors.ink, textDecorationLine: 'underline' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: space.xl },
 });

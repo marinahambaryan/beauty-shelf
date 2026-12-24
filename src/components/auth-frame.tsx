@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { TopStrip } from '@/components/ui';
 import { colors, fonts, space, text } from '@/theme/tokens';
 
 /** Signed-out screens: the masthead and form in a readable column, an optional line pinned at the bottom. */
@@ -22,6 +23,7 @@ export function AuthFrame({ children, footer }: { children: ReactNode; footer?: 
         <View style={styles.inner}>{children}</View>
         {footer ? <View style={styles.footer}>{footer}</View> : null}
       </ScrollView>
+      <TopStrip />
     </KeyboardAvoidingView>
   );
 }
@@ -51,7 +53,7 @@ export function AuthMasthead({
           <Text style={styles.bigWordmark} accessibilityRole="header" accessibilityLabel="Beauty Shelf">
             {'Beauty\nShelf'}
           </Text>
-          <View style={styles.noteRow} accessible={false} importantForAccessibility="no-hide-descendants">
+          <View style={styles.noteRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <Text style={styles.note}>{note}</Text>
             <Svg width={34} height={40} viewBox="0 0 34 40" fill="none">
               <Path d="M4 2c14 6 22 16 22 32M19 28l7 7 5-9" stroke={colors.ink} strokeWidth={1.6} strokeLinecap="round" />
@@ -99,8 +101,9 @@ const styles = StyleSheet.create({
   wordmark: { fontFamily: fonts.extrabold, fontSize: 15, letterSpacing: -0.3, color: colors.ink },
   big: { paddingTop: space.xxxl, gap: space.sm },
   bigWordmark: { fontFamily: fonts.extrabold, fontSize: 52, lineHeight: 54, letterSpacing: -2, color: colors.ink },
-  noteRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, marginLeft: 120 },
-  note: { fontFamily: fonts.hand, fontSize: 26, lineHeight: 28, color: colors.ink, transform: [{ rotate: '-4deg' }] },
+  noteRow: { flexDirection: 'row', alignItems: 'flex-end', marginLeft: 120 },
+  // Caveat draws past its measured width: without the padding the last letter is cut off.
+  note: { paddingRight: 8, fontFamily: fonts.hand, fontSize: 26, lineHeight: 28, color: colors.ink, transform: [{ rotate: '-4deg' }] },
   words: { gap: 6, marginTop: space.sm },
   title: { ...text.tab, color: colors.ink },
   body: { ...text.body, color: colors.inkSoft },

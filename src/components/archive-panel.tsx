@@ -11,6 +11,8 @@ import {
   archiveReasonLabel,
   dateLabel,
   LENT_REMIND_DAYS,
+  newOnePatch,
+  ownershipLabel,
   restorePatch,
   todayISO,
   type ArchiveReason,
@@ -18,17 +20,28 @@ import {
 } from '@/domain/library';
 import { dismissCard, undismissCard, useDismissedCards } from '@/lib/dismissed-cards';
 import { toAppError } from '@/lib/errors';
+import { showToast } from '@/lib/toast';
 import { colors, fonts, radius, space, stone, text } from '@/theme/tokens';
 import { Icon } from './icons';
 import { Chips, Notice, TextField } from './ui';
 
 const plusDays = (days: number, from = new Date()) => todayISO(new Date(from.getTime() + days * 86_400_000));
 
-/** Saves a patch to this entry; the product page starts fresh from the new version. */
-function useSave(entry: LibraryEntry) {
+/**
+ * Saves a patch to this entry; the product page starts fresh from the new version. `ready` is
+ * the page's word that nothing typed on it would be lost by that (it tells you when it would).
+ */
+function useSave(entry: LibraryEntry, ready: () => boolean) {
   const update = useUpdateItem();
   return {
-    save: (patch: ItemPatch) => update.mutate({ id: entry.id, version: entry.version, patch }),
+    /** `done` is said over the page: this panel is gone once the product has come back. */
+    save: (patch: ItemPatch, done?: string) => {
+      if (!ready()) return;
+      update.mutateAsync({ id: entry.id, version: entry.version, patch }).then(
+        () => (done ? showToast(done) : undefined),
+        () => undefined,
+      );
+    },
     busy: update.isPending,
     error: update.isError ? toAppError(update.error).message : null,
   };
@@ -39,9 +52,9 @@ function useSave(entry: LibraryEntry) {
  * expired) and Still using it (hide the band; Undo brings it back). Shares its id with
  * the Needs you card, so answering in one place answers both.
  */
-export function ExpiredBand({ entry, bestBefore, daysLeft }: { entry: LibraryEntry; bestBefore: string; daysLeft: number }) {
+export function ExpiredBand({ entry, bestBefore, daysLeft, ready }: { entry: LibraryEntry; bestBefore: string; daysLeft: number; ready: () => boolean }) {
   const dismissed = useDismissedCards();
-  const { save, busy, error } = useSave(entry);
+  const { save, busy, error } = useSave(entry, ready);
   const cardId = `expires:${entry.id}:${bestBefore}`;
   const ago = -daysLeft;
   const when = ago === 0 ? 'today' : ago < 14 ? `${ago} day${ago === 1 ? '' : 's'} ago` : ago < 60 ? `${Math.round(ago / 7)} weeks ago` : `${Math.round(ago / 30)} months ago`;
@@ -91,11 +104,11 @@ export function ExpiredBand({ entry, bestBefore, daysLeft }: { entry: LibraryEnt
 /**
  * What an archived product shows at the top of Yours: ARCHIVED, why and when, your note
  * in handwriting, and the actions that fit — Bring it back / Buy it again, or for a lent
- * product Got it back / They can keep it. With no reason yet, it offers to add one.
+ * product Got it back / They can keep it. With no reason yet, a link under them adds one.
  */
-export function ArchivedPanel({ entry }: { entry: LibraryEntry }) {
-  const { save, busy, error } = useSave(entry);
-  const [picking, setPicking] = useState(!entry.archiveReason);
+export function ArchivedPanel({ entry, ready }: { entry: LibraryEntry; ready: () => boolean }) {
+  const { save, busy, error } = useSave(entry, ready);
+  const [picking, setPicking] = useState(false);
   const lent = entry.archiveReason === 'lent';
 
   return (
@@ -112,7 +125,7 @@ export function ArchivedPanel({ entry }: { entry: LibraryEntry }) {
       {picking ? (
         <ReasonPicker
           entry={entry}
-          onCancel={entry.archiveReason ? () => setPicking(false) : undefined}
+          onCancel={() => setPicking(false)}
           onSave={(patch) => {
             save(patch);
           }}
@@ -123,23 +136,24 @@ export function ArchivedPanel({ entry }: { entry: LibraryEntry }) {
           <View style={styles.panelButtons}>
             {lent ? (
               <>
-                <PanelButton primary label="Got it back" onPress={() => save(restorePatch('owned'))} busy={busy} />
+                <PanelButton primary label="Got it back" onPress={() => save(restorePatch('owned'), 'Back in Have')} busy={busy} />
                 <PanelButton
                   label="They can keep it"
                   onPress={() => save({ archive_reason: 'gave_away', lent_to: null, remind_on: null })}
+                  busy={busy}
                 />
               </>
             ) : (
               <>
-                <PanelButton label="Bring it back" onPress={() => save(restorePatch())} busy={busy} />
+                <PanelButton label="Bring it back" onPress={() => save(restorePatch(), `Back in ${ownershipLabel[entry.ownershipStatus]}`)} busy={busy} />
                 {entry.archiveReason !== 'didnt_suit' ? (
-                  <PanelButton primary label="Buy it again" onPress={() => save(restorePatch('wishlist'))} />
+                  <PanelButton primary label="Buy it again" onPress={() => save({ ...restorePatch('wishlist'), ...newOnePatch }, 'Moved to Want')} busy={busy} />
                 ) : null}
               </>
             )}
           </View>
           <Pressable onPress={() => setPicking(true)} accessibilityRole="button" style={styles.changeReason}>
-            <Text style={styles.changeReasonLabel}>Change reason or note</Text>
+            <Text style={styles.changeReasonLabel}>{entry.archiveReason ? 'Change reason or note' : 'Add a reason'}</Text>
           </Pressable>
         </>
       )}
@@ -147,13 +161,25 @@ export function ArchivedPanel({ entry }: { entry: LibraryEntry }) {
   );
 }
 
-function PanelButton({ label, onPress, primary = false, busy = false }: { label: string; onPress: () => void; primary?: boolean; busy?: boolean }) {
+function PanelButton({
+  label,
+  onPress,
+  primary = false,
+  busy = false,
+}: {
+  label: string;
+  onPress: () => void;
+  primary?: boolean;
+  /** Saving, or something is still missing: it can't be tapped, and looks it. */
+  busy?: boolean;
+}) {
   return (
     <Pressable
       onPress={onPress}
       disabled={busy}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.pButton, primary ? styles.pPrimary : styles.pSecondary, pressed && styles.pressed]}
+      accessibilityState={{ disabled: busy }}
+      style={({ pressed }) => [styles.pButton, primary ? styles.pPrimary : styles.pSecondary, pressed && styles.pressed, busy && styles.dim]}
     >
       <Text style={[styles.pLabel, primary && styles.pLabelPrimary]}>{label}</Text>
     </Pressable>
@@ -169,7 +195,7 @@ function ReasonPicker({
 }: {
   entry: LibraryEntry;
   onSave: (patch: ItemPatch) => void;
-  onCancel?: () => void;
+  onCancel: () => void;
   busy: boolean;
 }) {
   const [reason, setReason] = useState<ArchiveReason | null>(entry.archiveReason);
@@ -214,6 +240,7 @@ function ReasonPicker({
           </Pressable>
         </>
       ) : null}
+      {blocked ? <Text style={styles.panelSub}>Add who has it to save.</Text> : null}
       <TextField
         label={reason === 'other' ? 'What happened?' : 'Note (optional)'}
         placeholder={reason === 'other' ? 'In your own words' : 'A line for yourself'}
@@ -222,8 +249,8 @@ function ReasonPicker({
         maxLength={ARCHIVE_NOTE_MAX}
       />
       <View style={styles.panelButtons}>
-        {onCancel ? <PanelButton label="Cancel" onPress={onCancel} /> : null}
-        <PanelButton primary label={busy ? 'Saving…' : 'Save'} onPress={blocked ? () => undefined : submit} busy={busy || blocked} />
+        <PanelButton label="Cancel" onPress={onCancel} busy={busy} />
+        <PanelButton primary label={busy ? 'Saving…' : 'Save'} onPress={submit} busy={busy || blocked} />
       </View>
     </View>
   );
@@ -231,6 +258,7 @@ function ReasonPicker({
 
 const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
+  dim: { opacity: 0.4 },
   band: { borderRadius: radius.card, backgroundColor: colors.ink, padding: 18, gap: 4 },
   bandHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   expiredTag: {
@@ -278,14 +306,14 @@ const styles = StyleSheet.create({
   panelKicker: { ...text.kicker, color: colors.inkSoft },
   panelTitle: { ...text.section, color: colors.ink, marginTop: 2 },
   panelSub: { ...text.caption, color: colors.inkSoft },
-  panelNote: { fontFamily: fonts.hand, fontSize: 22, lineHeight: 26, color: colors.ink, transform: [{ rotate: '-1.5deg' }], marginTop: 4 },
+  panelNote: { fontFamily: fonts.hand, fontSize: 22, lineHeight: 26, color: colors.ink, paddingRight: 8, transform: [{ rotate: '-1.5deg' }], marginTop: 4 },
   panelButtons: { flexDirection: 'row', gap: space.sm, marginTop: space.md },
   pButton: { flex: 1, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
   pPrimary: { backgroundColor: colors.ink },
   pSecondary: { borderWidth: 1.5, borderColor: colors.ink },
   pLabel: { ...text.strong, color: colors.ink },
   pLabelPrimary: { color: colors.ground },
-  changeReason: { alignSelf: 'center', minHeight: 40, justifyContent: 'center' },
+  changeReason: { alignSelf: 'center', minHeight: 44, justifyContent: 'center' },
   changeReasonLabel: { ...text.caption, color: colors.ink, textDecorationLine: 'underline' },
   picker: { gap: space.md, marginTop: space.md },
   pickerTitle: { ...text.strong, color: colors.ink },

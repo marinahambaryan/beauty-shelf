@@ -15,6 +15,9 @@ import { colors, space, text } from '@/theme/tokens';
  * The Diary (D60): everything you did, newest first, as the same list Home used to show.
  * Opened from the clock button on Profile; opening it clears that button's dot.
  */
+/** As many as useRecentEvents asks for. */
+const LATEST = 100;
+
 export default function DiaryScreen() {
   const library = useLibrary();
   const events = useRecentEvents();
@@ -42,12 +45,16 @@ export default function DiaryScreen() {
       ) : !events.data?.length ? (
         <EmptyWords title="Nothing here yet" body="Add, open or finish a product and it shows up here." />
       ) : (
-        <Diary groups={groups} />
+        <>
+          <Diary groups={groups} />
+          {events.data.length >= LATEST ? <Text style={styles.end}>{`This shows your latest ${LATEST}.`}</Text> : null}
+        </>
       )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  end: { ...text.caption, color: colors.inkSoft, textAlign: 'center' },
   lead: { ...text.bodySm, color: colors.inkSoft, marginTop: -space.sm },
 });

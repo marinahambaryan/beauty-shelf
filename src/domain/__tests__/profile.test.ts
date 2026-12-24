@@ -65,6 +65,10 @@ describe('listLine', () => {
   test('warns about best-before within a month', () => {
     expect(listLine(item({ openedOn: '2025-12-02', lastsMonths: 12 }), now)).toEqual({ text: 'Expires in 3 weeks', warn: true });
     expect(listLine(item({ openedOn: '2026-05-01', lastsMonths: 6 }), now)).toEqual({ text: 'Expired 10 days ago', warn: true });
+    const best = (packExpiresOn: string) => listLine(item({ packExpiresOn }), now).text;
+    expect(best('2026-11-11')).toBe('Expires today');
+    expect(best('2026-11-12')).toBe('Expires tomorrow');
+    expect(best('2026-06-08')).toBe('Expired 5 months ago');
   });
   test('opened, with best-before and a note', () => {
     expect(listLine(item({ openedOn: '2026-11-10', lastsMonths: 6, notes: 'half left\nmore' }), now).text).toBe(

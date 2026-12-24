@@ -6,6 +6,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import {
+  charsetOf,
   fromShopifyJson,
   isPrivateAddress,
   mergeProducts,
@@ -116,12 +117,12 @@ async function safeFetch(start: URL, accept: string): Promise<{ url: string; typ
       await res.body?.cancel();
       throw new LinkError('unreachable');
     }
-    return { url: url.toString(), type: res.headers.get('content-type') ?? '', text: await readCapped(res.body) };
+    return { url: url.toString(), type: res.headers.get('content-type') ?? '', text: await readCapped(res.body, res.headers.get('content-type') ?? '') };
   }
   throw new LinkError('unreachable');
 }
 
-async function readCapped(body: ReadableStream<Uint8Array>): Promise<string> {
+async function readCapped(body: ReadableStream<Uint8Array>, contentType: string): Promise<string> {
   const reader = body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -141,7 +142,13 @@ async function readCapped(body: ReadableStream<Uint8Array>): Promise<string> {
     all.set(c, at);
     at += c.byteLength;
   }
-  return new TextDecoder().decode(all);
+  const charset = charsetOf(contentType, new TextDecoder('latin1').decode(all.subarray(0, 4096)));
+  try {
+    return new TextDecoder(charset).decode(all);
+  } catch {
+    // A charset nobody knows.
+    return new TextDecoder().decode(all);
+  }
 }
 
 /** Refuses names that resolve to private or local addresses (no peeking inside networks). */

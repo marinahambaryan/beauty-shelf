@@ -11,6 +11,7 @@ import { archiveLine } from '@/domain/archive';
 import { archiveReasonLabel, restorePatch, type ArchiveReason } from '@/domain/library';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
+import { showToast } from '@/lib/toast';
 import { colors, space, text } from '@/theme/tokens';
 
 type Filter = 'all' | ArchiveReason | 'none';
@@ -35,7 +36,9 @@ export default function ArchivedScreen() {
     }
     return seen;
   }, [archived]);
-  const shown = filter === 'all' ? archived : archived.filter((e) => (e.archiveReason ?? 'none') === filter);
+  // Bringing the last one with a reason back takes that reason's chip away: show them all again.
+  const current: Filter = reasons.size > 1 && filter !== 'all' && reasons.has(filter) ? filter : 'all';
+  const shown = current === 'all' ? archived : archived.filter((e) => (e.archiveReason ?? 'none') === current);
   const label = (f: Filter) => (f === 'all' ? 'All' : f === 'none' ? 'No reason' : f === 'lent' ? 'Lent' : archiveReasonLabel[f]);
 
   return (
@@ -57,7 +60,7 @@ export default function ArchivedScreen() {
                 value: f,
                 label: `${label(f)} · ${f === 'all' ? archived.length : reasons.get(f)}`,
               }))}
-              value={filter}
+              value={current}
               onChange={setFilter}
               accessibilityLabel="Show"
             />
@@ -87,10 +90,13 @@ export default function ArchivedScreen() {
                 </Pressable>
                 {e.archiveReason === 'lent' ? (
                   <Pressable
-                    onPress={() => update.mutate({ id: e.id, version: e.version, patch: restorePatch('owned') })}
+                    disabled={update.isPending}
+                    onPress={() =>
+                      update.mutate({ id: e.id, version: e.version, patch: restorePatch('owned') }, { onSuccess: () => showToast('Back in Have') })
+                    }
                     accessibilityRole="button"
                     accessibilityLabel={`Got ${e.name} back`}
-                    style={({ pressed }) => [styles.back, pressed && styles.pressed]}
+                    style={({ pressed }) => [styles.back, (pressed || (update.isPending && update.variables?.id === e.id)) && styles.pressed]}
                   >
                     <Text style={styles.backLabel}>Got it back</Text>
                   </Pressable>
@@ -114,7 +120,7 @@ const styles = StyleSheet.create({
   brand: { ...text.small, color: colors.inkSoft },
   name: { ...text.label, color: colors.ink },
   line: { ...text.small, color: colors.inkSoft, marginTop: 2 },
-  back: { height: 32, paddingHorizontal: space.md, borderRadius: 16, backgroundColor: colors.ink, justifyContent: 'center' },
+  back: { height: 44, paddingHorizontal: space.lg, borderRadius: 22, backgroundColor: colors.ink, justifyContent: 'center' },
   backLabel: { ...text.smallStrong, color: colors.ground },
   pressed: { opacity: 0.55 },
 });

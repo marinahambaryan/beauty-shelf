@@ -415,3 +415,12 @@ export function isPrivateAddress(host: string): boolean {
   }
   return false;
 }
+
+/**
+ * How a page's text is encoded: what the server says, else what the page says near its top, else
+ * UTF-8. Older shops still use windows-1251, euc-kr or iso-8859-1, whose names came out garbled.
+ */
+export function charsetOf(contentType: string, head: string): string {
+  const named = /charset\s*=\s*["']?\s*([\w-]+)/i;
+  return (named.exec(contentType)?.[1] ?? /<meta[^>]+charset\s*=\s*["']?\s*([\w-]+)/i.exec(head)?.[1] ?? 'utf-8').toLowerCase();
+}

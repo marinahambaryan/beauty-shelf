@@ -172,6 +172,12 @@ export type ItemPatch = Partial<{
   show_polaroid: boolean;
 }>;
 
+/**
+ * A new one isn't opened yet, and the date printed on the old pack isn't its date. How long it
+ * lasts after opening stays: that's the same for every one.
+ */
+export const newOnePatch: ItemPatch = { opened_on: null, pack_expires_on: null };
+
 /** Archive now; the reason, note and who has it are optional (D37). */
 export function archivePatch(
   reason: ArchiveReason | null = null,
@@ -271,12 +277,21 @@ export function daysUntil(date: string, now = new Date()): number {
 
 /** "3 weeks left", "5 days left", "expired 2 days ago" — for a best-before date. */
 export function timeLeftLabel(days: number): string {
-  if (days < 0) return days === -1 ? 'expired yesterday' : `expired ${-days} days ago`;
+  if (days === -1) return 'expired yesterday';
+  if (days <= -60) return `expired ${Math.round(-days / 30)} months ago`;
+  if (days < 0) return `expired ${-days} days ago`;
   if (days === 0) return 'expires today';
   if (days === 1) return '1 day left';
   if (days < 14) return `${days} days left`;
   if (days < 60) return `${Math.round(days / 7)} weeks left`;
   return `${Math.round(days / 30)} months left`;
+}
+
+/** The same as a full thought, for a product still in date: "Expires in 9 days", "Expires today". */
+export function expiresInLabel(days: number): string {
+  if (days === 0) return 'Expires today';
+  if (days === 1) return 'Expires tomorrow';
+  return `Expires in ${timeLeftLabel(days).replace(' left', '')}`;
 }
 
 /** A YYYY-MM-DD date as people read it: "2 Dec 2026". */

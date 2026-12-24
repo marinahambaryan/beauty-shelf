@@ -26,12 +26,12 @@ export default function PickCollectionsScreen() {
   const failure = add.error ?? take.error;
 
   return (
-    <Screen bottomInset>
+    <Screen card bottomInset>
       <TopBar onBack={back} icon="close" backLabel="Close" title="Save to collection" />
       {collections.isPending || library.isPending ? (
         <LoadingState />
       ) : !entry ? (
-        <EmptyState title="This isn’t in your library" body="It may have been deleted on another device." />
+        <EmptyState title="This isn’t in your products" body="It may have been deleted on another device." />
       ) : (
         <>
           <AppText variant="bodySoft" style={styles.center} numberOfLines={2}>

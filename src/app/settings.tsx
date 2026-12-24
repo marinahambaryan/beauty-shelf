@@ -10,13 +10,13 @@ import { displayNameSchema } from '@/domain/validation';
 import { useAuth, useUserId } from '@/lib/auth';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
-import { useSignOut } from '@/lib/use-sign-out';
+import { forgetRecentSearches } from '@/lib/recent-searches';
 import { requireSupabase } from '@/lib/supabase';
-import { forgetCache } from '@/lib/query-persist';
+import { endSession, useSignOut } from '@/lib/use-sign-out';
 import { colors, radius, space } from '@/theme/tokens';
 
 const DELETE_TITLE = 'Delete your account?';
-const DELETE_BODY = 'This permanently deletes your account, library, notes, photos and the reviews you shared. This can’t be undone.';
+const DELETE_BODY = 'This permanently deletes your account, products, notes, photos and the reviews you shared. This can’t be undone.';
 
 /** Settings: your name and your account. */
 export default function SettingsScreen() {
@@ -32,7 +32,14 @@ export default function SettingsScreen() {
   const [saved, setSaved] = useState(false);
 
   const saveName = useMutation({
-    mutationFn: (value: string | null) => updateDisplayName(requireSupabase(), userId, value),
+    mutationFn: async (value: string | null) => {
+      await updateDisplayName(requireSupabase(), userId, value);
+      // Profile falls back to the name from sign-up, so clearing your name clears that one too.
+      if (value === null && session?.user.user_metadata?.name) {
+        const { error } = await requireSupabase().auth.updateUser({ data: { name: null } });
+        if (error) throw error;
+      }
+    },
     onSuccess: () => {
       setSaved(true);
       setDraft(null);
@@ -46,10 +53,9 @@ export default function SettingsScreen() {
   const [confirmInline, setConfirmInline] = useState(false);
   const remove = useMutation({
     mutationFn: async () => {
-      const userId = (await requireSupabase().auth.getSession()).data.session?.user.id;
       await deleteAccount(requireSupabase());
-      await requireSupabase().auth.signOut({ scope: 'local' });
-      if (userId) await forgetCache(userId);
+      await endSession(userId);
+      await forgetRecentSearches(userId);
     },
     onSuccess: () => queryClient.clear(),
   });
@@ -78,8 +84,9 @@ export default function SettingsScreen() {
 
       <Section label="Your name" footer="Shown on your profile and with reviews you write.">
         <TextField
-          label="Display name"
-          placeholder="What should we call you?"
+          label="Your name"
+          hideLabel
+          placeholder="Your first name"
           value={name}
           onChangeText={(v) => {
             setDraft(v);
@@ -89,21 +96,21 @@ export default function SettingsScreen() {
           maxLength={60}
           editable={!profile.isPending}
           returnKeyType="done"
-          onSubmitEditing={onSaveName}
+          onSubmitEditing={() => dirty && onSaveName()}
         />
         {saveName.isError ? <Notice>{toAppError(saveName.error).message}</Notice> : null}
         {saved ? <Notice tone="info">Name saved</Notice> : null}
         {dirty ? <Button label="Save name" onPress={onSaveName} loading={saveName.isPending} /> : null}
       </Section>
 
-      <Section label="Account" footer="Your library, statuses, notes and dates are private. Only ratings and reviews you choose to share are public.">
+      <Section label="Account" footer="Your products, notes and dates are private. Only ratings and reviews you choose to share are public.">
         <View>
           <Row
             title={session?.user.email ?? 'Signed in'}
             chevron={false}
             accessibilityLabel={`Signed in as ${session?.user.email ?? 'unknown email'}`}
           />
-          <Row title={signOut.isPending ? 'Logging out…' : 'Log out'} onPress={() => signOut.mutate()} />
+          <Row title={signOut.isPending ? 'Logging out…' : 'Log out'} chevron={false} onPress={signOut.isPending ? undefined : () => signOut.mutate()} />
           <Row
             title={remove.isPending ? 'Deleting account…' : 'Delete account'}
             tone="danger"

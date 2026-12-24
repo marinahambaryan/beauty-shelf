@@ -131,8 +131,10 @@ export function onlineMessage(reason: OnlineFailure): string {
 
 /** What was chosen on Find it online, handed back to the screen that opened it. */
 export type OnlineChoice = {
-  /** The chosen photo's address, or null for "Keep my photo". */
+  /** The chosen photo's address, or null when none was chosen (see `own`). */
   photo: string | null;
+  /** They picked "Keep my photo" or "No photo for now". Missing: only shops were kept, the photo stays as it is. */
+  own?: 'keep' | 'none';
   /** Its small copy from the search, used if the full photo can't be loaded. */
   photoThumb: string | null;
   shops: { url: string; shop: string }[];
