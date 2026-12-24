@@ -2,6 +2,7 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 
 import { sameName } from '@/domain/duplicates';
 import { brandAsWritten, nameCandidates, nameFromTitle, type NameCandidate } from '@/domain/product-names';
+import type { CutReason } from '@/data/cutout';
 import type { Supabase } from '@/lib/supabase';
 
 /** A product photo found online. Only ever kept as the person's own private Polaroid (D81). */
@@ -139,6 +140,8 @@ export type OnlineChoice = {
   polaroid?: boolean;
   /** The page the chosen photo is from (D112). */
   source?: PhotoSource | null;
+  /** Its cut-out, if Find it online made one (uri null: it stays a Polaroid). Missing: not made yet (D113). */
+  cutout?: { uri: string | null; base64: string | null; reason: CutReason | null };
 };
 
 let pending: OnlineChoice | null = null;

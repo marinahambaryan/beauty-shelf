@@ -34,11 +34,11 @@ type Params = {
 type Step = 'pick' | 'preview' | 'shops';
 
 /** Cut-outs already made on this screen, by photo address, so going back and forth doesn't redo them. */
-const cutouts = new Map<string, Promise<{ uri: string | null; reason: CutReason | null }>>();
+const cutouts = new Map<string, Promise<{ uri: string | null; base64: string | null; reason: CutReason | null }>>();
 const cutoutOf = (url: string) => {
   let made = cutouts.get(url);
   if (!made) {
-    made = makeCutout(requireSupabase(), url).then((r) => (r.ok ? { uri: r.uri, reason: null } : { uri: null, reason: r.reason }));
+    made = makeCutout(requireSupabase(), url).then((r) => (r.ok ? { uri: r.uri, base64: r.base64, reason: null } : { uri: null, base64: null, reason: r.reason }));
     cutouts.set(url, made);
   }
   return made;
@@ -69,7 +69,7 @@ export default function FindOnlineScreen() {
   const [loadingPhoto, setLoadingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   // The chosen photo off its background (D85): undefined while it's being made, null if it stays a Polaroid.
-  const [cut, setCut] = useState<{ url: string; uri: string | null; reason: CutReason | null } | null>(null);
+  const [cut, setCut] = useState<{ url: string; uri: string | null; base64: string | null; reason: CutReason | null } | null>(null);
   // How it stands, once there's a cut-out to choose (D85): cut out unless they pick the Polaroid.
   const [look, setLook] = useState<StandLook>('cut');
 
@@ -132,6 +132,8 @@ export default function FindOnlineScreen() {
       shops: shopsToOffer.filter((s) => kept.has(s.url)).map((s) => ({ url: s.url, shop: shopName(s.host) })),
       polaroid: Boolean(chosen && cutUriNow && look === 'polaroid'),
       source: chosen ? { title: chosen.title, page: chosen.page, host: chosen.host } : null,
+      // The cut-out made here, so the form shows it instead of making it again (D113).
+      cutout: chosen && cut?.url === chosen.full ? { uri: cut.uri, base64: cut.base64, reason: cut.reason } : undefined,
     });
     goBack('/add/manual');
   };

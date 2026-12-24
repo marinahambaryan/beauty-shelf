@@ -207,6 +207,22 @@ export default function AddManuallyScreen() {
           setFromOnline(true);
           setReadError(null);
           setFilledFromPhoto(false);
+          // Show it as it will stand (D113): the cut-out made on Find it online, else make it now.
+          const made = choice.cutout;
+          if (made) {
+            setFormCut({ photo: p.uri, pending: false, uri: made.uri, base64: made.base64, reason: made.uri ? null : made.reason });
+            return;
+          }
+          setFormCut({ photo: p.uri, pending: true, uri: null, base64: null, reason: null });
+          void makeCutout(requireSupabase(), p.uri).then((r) =>
+            setFormCut((c) =>
+              c?.photo !== p.uri
+                ? c
+                : r.ok
+                  ? { photo: p.uri, pending: false, uri: r.uri, base64: r.base64, reason: null }
+                  : { photo: p.uri, pending: false, uri: null, base64: null, reason: r.reason },
+            ),
+          );
         })
         .catch(() => setReadError('We couldn’t load that photo. Try another one.'))
         .finally(() => setLoadingOnline(false));
