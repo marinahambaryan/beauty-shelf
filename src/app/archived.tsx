@@ -45,7 +45,7 @@ export default function ArchivedScreen() {
   return (
     <Screen bottomInset>
       <TopBar onBack={() => goBack('/profile')} title="Archived" />
-      <Text style={styles.lead}>Products you’re done with that weren’t used up. Nothing here is deleted; open one to bring it back.</Text>
+      <Text style={styles.lead}>Products you put away without using them up. Nothing here is deleted; open one to bring it back.</Text>
       {library.isPending ? (
         <LoadingState label="Loading your archive" />
       ) : library.isError ? (
@@ -73,14 +73,16 @@ export default function ArchivedScreen() {
                 <Pressable
                   onPress={() => router.push({ pathname: '/item/[id]', params: { id: e.id } })}
                   accessibilityRole="button"
-                  accessibilityLabel={`${e.brand} ${e.name}. ${archiveLine(e)}`}
+                  accessibilityLabel={`${[e.brand, e.name, e.variant].filter(Boolean).join(', ')}. ${archiveLine(e)}`}
                   style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}
                 >
                   <View style={styles.thumb}>
-                    <Bottle uri={e.imageUrl} own={e.ownPhoto} category={e.category} name={e.name} photoHeight={52} />
+                    <Bottle uri={e.imageUrl} own={e.ownPhoto} category={e.category} name={e.name} scale={0.55} photoHeight={42} />
                   </View>
                   <View style={styles.flex}>
-                    <Text style={styles.brand}>{e.brand}</Text>
+                    <Text style={styles.brand} numberOfLines={1}>
+                      {[e.brand, e.variant].filter(Boolean).join(' · ')}
+                    </Text>
                     <Text style={styles.name} numberOfLines={1}>
                       {e.name}
                     </Text>
@@ -117,7 +119,7 @@ const styles = StyleSheet.create({
   error: { ...text.bodySm, color: colors.danger },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 72, borderBottomWidth: 1, borderColor: colors.rule },
   rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
-  thumb: { width: 48, alignItems: 'center', opacity: 0.55 },
+  thumb: { width: 48, height: 48, borderRadius: 10, backgroundColor: colors.tile, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   brand: { ...text.small, color: colors.inkSoft },
   name: { ...text.label, color: colors.ink },
   line: { ...text.small, color: colors.inkSoft, marginTop: 2 },

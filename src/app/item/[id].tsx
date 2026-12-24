@@ -659,6 +659,23 @@ function Editor({
                 </>
               )}
 
+              {/* The next step for something you want, in sight; the sticker's sheet and the swipe on Profile do the same. */}
+              {!archived && entry.ownershipStatus === 'wishlist' ? (
+                <Button
+                  label="I have it now"
+                  variant="secondary"
+                  loading={archiver.isPending}
+                  onPress={() => {
+                    if (!ready()) return;
+                    archiver.mutateAsync({ id: entry.id, version: entry.version, patch: { ownership_status: 'owned' } }).then(
+                      () => showToast('Moved to Have'),
+                      () => {},
+                    );
+                  }}
+                  accessibilityHint="Moves it to Have"
+                />
+              ) : null}
+
               {open === 'note' || errors.notes ? (
                 <TextField
                   label="Note"

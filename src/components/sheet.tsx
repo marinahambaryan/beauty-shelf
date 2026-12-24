@@ -1,16 +1,21 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, Modal, PanResponder, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useReduceMotion } from '@/lib/reduce-motion';
 import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { colors, space, stone } from '@/theme/tokens';
 
+/** Pulled down this far, or flicked this fast, the sheet closes when you let go. */
+const PULL_TO_CLOSE = 90;
+const FLICK = 0.6;
+
 /**
  * A bottom sheet (D62): the dim background fades in while only the sheet slides up, and both go
  * away together when it closes. A plain sliding Modal moved the dim background up with the sheet.
  * `children` gets `close(after?)`, which plays the closing motion first, then calls `onClose`
  * and `after` (for example, to open another page). With Reduce Motion it appears at once.
+ * Pull it down by the handle, or anywhere when all of it fits, to close it.
  */
 export function Sheet({
   visible,
@@ -67,6 +72,34 @@ export function Sheet({
     });
   };
 
+  // Pulling it down. When its content scrolls, only the handle pulls: the rest is for scrolling.
+  // Scrolling is off while everything fits, or it would swallow the pull.
+  const [view, setView] = useState(0);
+  const [content, setContent] = useState(0);
+  const fits = content <= view + 1;
+  const settleBack = () =>
+    Animated.timing(progress, { toValue: 1, duration: reduce ? 0 : 160, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+  const pull = useRef({ close, settleBack, height, leaving, fits });
+  useLayoutEffect(() => {
+    pull.current = { close, settleBack, height, leaving, fits };
+  });
+  // The handlers only read the refs while a finger moves, never during render.
+  // eslint-disable-next-line react-hooks/refs
+  const [responders] = useState(() => {
+    const make = (starts: () => boolean) =>
+      PanResponder.create({
+        // On plain text or space nothing else takes the touch, and a move alone doesn't reach here.
+        onStartShouldSetPanResponder: () => starts() && !pull.current.leaving,
+        onMoveShouldSetPanResponder: (_e, g) => starts() && !pull.current.leaving && g.dy > 8 && g.dy > Math.abs(g.dx) * 1.5,
+        onPanResponderMove: (_e, g) => {
+          if (!pull.current.leaving) progress.setValue(1 - Math.min(1, Math.max(0, g.dy) / Math.max(1, pull.current.height)));
+        },
+        onPanResponderRelease: (_e, g) => (g.dy > PULL_TO_CLOSE || (g.dy > 0 && g.vy > FLICK) ? pull.current.close() : pull.current.settleBack()),
+        onPanResponderTerminate: () => pull.current.settleBack(),
+      });
+    return { handle: make(() => true), sheet: make(() => pull.current.fits) };
+  });
+
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={() => close()} statusBarTranslucent>
       <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, { opacity: progress }]}>
@@ -91,9 +124,22 @@ export function Sheet({
           },
         ]}
         accessibilityViewIsModal
+        onAccessibilityEscape={() => close()}
+        {...responders.sheet.panHandlers}
       >
-        <View style={styles.grip} />
-        <ScrollView ref={scroller} style={styles.content} bounces={false} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <View style={styles.handle} {...responders.handle.panHandlers}>
+          <View style={styles.grip} />
+        </View>
+        <ScrollView
+          ref={scroller}
+          style={styles.content}
+          bounces={false}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          scrollEnabled={!fits}
+          onLayout={(e) => setView(e.nativeEvent.layout.height)}
+          onContentSizeChange={(_w, h) => setContent(h)}
+        >
           {children(close)}
         </ScrollView>
       </Animated.View>
@@ -111,18 +157,18 @@ const styles = StyleSheet.create({
     backgroundColor: colors.ground,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    paddingTop: 10,
     paddingHorizontal: space.xl,
     boxShadow: '0 -10px 30px rgba(0, 0, 0, 0.12)',
   },
   // Only as tall as what's in it, and it shrinks before the sheet leaves the screen.
   content: { flexGrow: 0, flexShrink: 1 },
+  // The whole strip at the top pulls, not just the small bar.
+  handle: { marginHorizontal: -space.xl, paddingTop: 10, paddingBottom: space.sm },
   grip: {
     alignSelf: 'center',
     width: 40,
     height: 5,
     borderRadius: 3,
     backgroundColor: stone[300],
-    marginBottom: space.sm,
   },
 });
