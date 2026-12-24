@@ -1,9 +1,10 @@
 import { useEffect, useMemo } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { Diary } from '@/components/diary';
 import { EmptyWords } from '@/components/empty-shelf';
 import { ErrorState, LoadingState, Screen, TopBar } from '@/components/ui';
+import { Text } from '@/components/text';
 import { useLibrary, useRecentEvents } from '@/data/queries';
 import { diaryGroups } from '@/domain/events';
 import { markDiarySeen } from '@/lib/diary-seen';

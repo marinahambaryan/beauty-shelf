@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CreditBadge } from '@/components/photo-credit';
@@ -9,6 +9,7 @@ import { FromEveryone, RatingLine } from '@/components/reviews';
 import { Bottle } from '@/components/shelf';
 import { ShopStack } from '@/components/where-to-buy';
 import { AppText, Button, EmptyState, ErrorState, IconButton, LoadingState, Notice, Screen, Section, TextAction, TopBar } from '@/components/ui';
+import { Text } from '@/components/text';
 import type { CatalogVariant } from '@/data/catalog';
 import { useAddVariant } from '@/data/mutations';
 import { useCatalogProduct, useLibrary } from '@/data/queries';

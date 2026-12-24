@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { OwnershipStatus } from '@/domain/library';
 import { colors, fonts, radius, space, text } from '@/theme/tokens';
 import { Icon, STATUS_ICON } from './icons';
+import { Text, TEXT_GROWS_LITTLE } from './text';
 
 /** Past, present, future (D82): the same order as the Profile tabs. */
 const CHOICES: { value: OwnershipStatus; label: string }[] = [
@@ -29,7 +30,7 @@ export function StatusChoice({ value, onChange }: { value: OwnershipStatus; onCh
               style={({ pressed }) => [styles.option, on && styles.on, pressed && !on && styles.pressed]}
             >
               <Icon name={STATUS_ICON[c.value]} size={16} color={on ? colors.ground : colors.ink} strokeWidth={2} />
-              <Text style={[styles.label, on && styles.labelOn]}>{c.label}</Text>
+              <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={[styles.label, on && styles.labelOn]}>{c.label}</Text>
             </Pressable>
           );
         })}

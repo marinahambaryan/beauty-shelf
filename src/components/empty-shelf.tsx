@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { colors, space, text } from '@/theme/tokens';
 import { Glass } from './shelf';
+import { Text, TEXT_GROWS_LITTLE } from './text';
 
 /** Width × height of an empty spot, in points, drawn as a dashed outline. */
 type Spot = readonly [number, number, number];
@@ -52,7 +53,7 @@ export function EmptyShelf({
     <View accessible={false} importantForAccessibility="no-hide-descendants" style={[styles.wrap, width ? { width } : null]}>
       {note ? (
         <View style={styles.note}>
-          <Text style={styles.noteText}>{note}</Text>
+          <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.noteText}>{note}</Text>
           <Svg width={30} height={26} viewBox="0 0 40 44" style={styles.arrow}>
             <Path
               d="M6 3c10 4 18 14 19 33M19 30l6 7 4-8"
@@ -78,7 +79,7 @@ export function EmptyShelf({
               {spots.map((s, i) => (
                 <View key={i} style={{ width: Math.max(s[0], 52), alignItems: 'center' }}>
                   {notesUnder[i] ? (
-                    <Text numberOfLines={1} style={[styles.faintNote, styles.noteUnder]}>
+                    <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} numberOfLines={1} style={[styles.faintNote, styles.noteUnder]}>
                       {notesUnder[i]}
                     </Text>
                   ) : null}
@@ -109,7 +110,7 @@ export function EmptyWords({ title, body, action, center = false }: { title: str
 export function PillButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.pill, pressed && styles.pressed]}>
-      <Text style={styles.pillLabel}>{label}</Text>
+      <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.pillLabel}>{label}</Text>
     </Pressable>
   );
 }

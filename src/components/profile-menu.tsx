@@ -1,9 +1,10 @@
 import { router, type Href } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { colors, radius, space, stone, text } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
 import { Sheet } from './sheet';
+import { Text } from './text';
 
 /**
  * Profile's one menu (D61): Diary, Archived and Settings in a sheet, instead of separate icons in

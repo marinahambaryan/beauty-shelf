@@ -1,12 +1,13 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 
 import { FunctionsFetchError } from '@supabase/supabase-js';
 
 import { Icon } from '@/components/icons';
 import { AppText, Button, Notice, Screen, TextField, TopBar } from '@/components/ui';
+import { Text } from '@/components/text';
 import { catalogImageUrl } from '@/data/images';
 import { useLibrary } from '@/data/queries';
 import { linkErrorMessage, LinkLookupError, lookupLink, type LinkLookup } from '@/data/links';

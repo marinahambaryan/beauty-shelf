@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import { useMyReview, useRatingSummary, useReviews } from '@/data/queries';
 import type { PublicReview } from '@/data/reviews';
@@ -9,6 +9,7 @@ import { starFill } from '@/domain/rating';
 import { colors, fonts, space, text } from '@/theme/tokens';
 import { Icon } from './icons';
 import { AppText, Button, LoadingState, TextAction } from './ui';
+import { Text, TEXT_GROWS_LITTLE } from './text';
 
 /** Five small stars, filled up to the rating (an average can end on a half); read as one value. */
 export function Stars({ value, size = 14 }: { value: number; size?: number }) {
@@ -153,7 +154,7 @@ export function ReviewRow({ review }: { review: PublicReview }) {
     <View style={styles.review}>
       <View style={styles.reviewHead}>
         <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Text style={styles.avatarLetter}>{review.authorName.trim().charAt(0).toUpperCase() || '·'}</Text>
+          <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.avatarLetter}>{review.authorName.trim().charAt(0).toUpperCase() || '·'}</Text>
         </View>
         <View style={styles.flex}>
           <Text style={styles.author}>{review.isMine ? `${review.authorName} (you)` : review.authorName}</Text>
@@ -207,11 +208,11 @@ export function FromEveryone({
                 const all = Math.max(s.histogram.reduce((sum, c) => sum + c, 0), 1);
                 return (
                   <View key={i} style={styles.barRow}>
-                    <Text style={styles.barLabel}>{5 - i}</Text>
+                    <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.barLabel}>{5 - i}</Text>
                     <View style={styles.barTrack}>
                       <View style={[styles.barFill, { width: `${Math.round((n / all) * 100)}%` }]} />
                     </View>
-                    <Text style={styles.barCount}>{n}</Text>
+                    <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.barCount}>{n}</Text>
                   </View>
                 );
               })}

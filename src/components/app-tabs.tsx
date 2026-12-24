@@ -1,12 +1,13 @@
 import { usePathname } from 'expo-router';
 import { TabList, TabSlot, TabTrigger, Tabs, type TabTriggerSlotProps } from 'expo-router/ui';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useOnline } from '@/lib/connectivity';
 import { useTabBarHidden } from '@/lib/tab-bar';
 import { colors, fonts, space, stone } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
+import { Text, TEXT_GROWS_LITTLE } from './text';
 
 /**
  * The floating tab bar: a white pill of three icons — Home (your routine, drawn as a
@@ -28,7 +29,7 @@ export default function AppTabs() {
         // Sits just above the tab bar while there's no connection (D39).
         <View style={[styles.offline, searching ? { top: insets.top + space.xs } : { bottom: bottom + 64 }]} pointerEvents="none" accessibilityLiveRegion="polite">
           <View style={styles.offlineDot} />
-          <Text
+          <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE}
             style={styles.offlineLabel}
             accessibilityLabel={searching ? 'You’re offline. Search works once you’re connected again.' : 'You’re offline. Showing what’s saved on this phone. Changes can’t be saved.'}
           >

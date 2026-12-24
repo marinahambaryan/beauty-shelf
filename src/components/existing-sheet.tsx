@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { Existing } from '@/data/find-existing';
 import { ownershipLabel } from '@/domain/library';
@@ -6,6 +6,7 @@ import { colors, fonts, radius, space, text } from '@/theme/tokens';
 import { Bottle } from './shelf';
 import { Sheet } from './sheet';
 import { Button, TextAction } from './ui';
+import { Text } from './text';
 
 /**
  * "Already in your library" / "Is it this one?" (D69, canvas AddDupHave and AddDupCatalogue).

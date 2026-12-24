@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, type StyleProp, type ViewInstance, type ViewStyle } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, type StyleProp, type ViewInstance, type ViewStyle } from 'react-native';
 import Svg, { G, Path, Rect } from 'react-native-svg';
 
 import { JAR_MONTHS, packDateOf, packLabel, packParts } from '@/domain/expiry';
@@ -7,6 +7,7 @@ import { colors, fonts, radius, space, stone, text } from '@/theme/tokens';
 import { Icon } from './icons';
 import { JarMark } from './pao';
 import { AppText, TextAction, TextField } from './ui';
+import { Text, TEXT_GROWS_LITTLE } from './text';
 
 const ROW = 36;
 const VISIBLE = 5;
@@ -25,7 +26,7 @@ export function ThinJar({ label, size = 104, underline = false }: { label: strin
         </G>
       </Svg>
       <View style={[styles.jarLabel, { top: size * 0.555 }]}>
-        <Text style={[styles.jarText, { fontSize: Math.round((size * 26) / 120) }, underline && styles.jarUnderline]}>{label}</Text>
+        <Text maxFontSizeMultiplier={1} style={[styles.jarText, { fontSize: Math.round((size * 26) / 120) }, underline && styles.jarUnderline]}>{label}</Text>
       </View>
     </View>
   );
@@ -97,7 +98,7 @@ export function Wheel({
               }}
               style={styles.wheelRow}
             >
-              <Text style={[styles.wheelText, away === 0 ? styles.wheelOn : away === 1 ? styles.wheelNear : styles.wheelFar]}>{item}</Text>
+              <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={[styles.wheelText, away === 0 ? styles.wheelOn : away === 1 ? styles.wheelNear : styles.wheelFar]}>{item}</Text>
             </Pressable>
           );
         })}
@@ -351,12 +352,13 @@ const styles = StyleSheet.create({
   row: {},
   rowRule: { borderBottomWidth: 1, borderColor: colors.rule },
   rowHead: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: 6 },
-  rowLabel: { flex: 1, ...text.body, color: colors.ink },
-  rowRight: { alignItems: 'flex-end' },
+  // The label keeps its words whole; the value wraps instead when text is large.
+  rowLabel: { flexShrink: 0, maxWidth: '55%', ...text.body, color: colors.ink },
+  rowRight: { flex: 1, alignItems: 'flex-end' },
   rowValue: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  rowValueText: { ...text.strong, color: colors.ink },
+  rowValueText: { flexShrink: 1, textAlign: 'right', ...text.strong, color: colors.ink },
   soft: { color: colors.inkSoft },
-  rowSub: { ...text.small, color: colors.inkSoft },
+  rowSub: { textAlign: 'right', ...text.small, color: colors.inkSoft },
   chevronOpen: { transform: [{ rotate: '90deg' }] },
   rowBody: { paddingBottom: space.lg },
 });

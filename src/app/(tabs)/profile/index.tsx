@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { ActionToast, type ToastButton } from '@/components/action-toast';
 import { AddButton, AddSheet } from '@/components/add-sheet';
@@ -11,6 +11,7 @@ import { Bottle, ledgesOf, ShelfLedge, type ShelfProduct } from '@/components/sh
 import { EmptyWords, PillButton } from '@/components/empty-shelf';
 import { SwipeRow } from '@/components/swipe-row';
 import { ErrorState, LoadingState, Screen } from '@/components/ui';
+import { Text, TEXT_GROWS_LITTLE } from '@/components/text';
 import type { ShelfSpot } from '@/data/collections';
 import type { LibraryEntry } from '@/data/library';
 import { undoneMessage, useDeleteItem, useShelfSpots, useUndoLeftHave, useUpdateItem } from '@/data/mutations';
@@ -147,10 +148,10 @@ export default function ProfileScreen() {
           style={({ pressed }) => [styles.headerLeft, pressed && styles.pressed]}
         >
           <View style={styles.avatar} accessible={false}>
-            <Text style={styles.avatarText}>{name.charAt(0).toUpperCase()}</Text>
+            <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.avatarText}>{name.charAt(0).toUpperCase()}</Text>
           </View>
           <View style={styles.flex}>
-            <Text style={styles.name} numberOfLines={1}>
+            <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.name} numberOfLines={1}>
               {name}
             </Text>
             <Text style={styles.meta}>{!loaded ? ' ' : data.length ? `${data.length} ${data.length === 1 ? 'product' : 'products'}` : 'No products yet'}</Text>
@@ -191,8 +192,8 @@ export default function ProfileScreen() {
             >
               <View style={styles.tabInner}>
                 <Icon name={STATUS_ICON[s]} size={18} color={on ? colors.ink : colors.inkSoft} strokeWidth={on ? 2 : 1.8} />
-                <Text style={[styles.tabLabel, on && styles.tabLabelOn]}>
-                  {ownershipLabel[s]} <Text style={[styles.tabCount, on && styles.tabCountOn]}>{loaded ? counts[s] : ''}</Text>
+                <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={[styles.tabLabel, on && styles.tabLabelOn]}>
+                  {ownershipLabel[s]} <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={[styles.tabCount, on && styles.tabCountOn]}>{loaded ? counts[s] : ''}</Text>
                 </Text>
               </View>
             </Pressable>
@@ -212,7 +213,7 @@ export default function ProfileScreen() {
               style={({ pressed }) => [styles.sortButton, sortOpen && styles.sortButtonOpen, pressed && styles.pressed]}
             >
               <Icon name="sort" size={16} strokeWidth={1.75} />
-              <Text style={styles.sortLabel}>{profileSortLabel[sort]}</Text>
+              <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.sortLabel}>{profileSortLabel[sort]}</Text>
               <View style={sortOpen ? styles.flip : null}>
                 <Icon name="chevronDown" size={14} strokeWidth={2} />
               </View>
@@ -558,7 +559,7 @@ const styles = StyleSheet.create({
   flexShrink: { flexShrink: 1 },
   routineBadge: { height: 20, paddingHorizontal: 7, borderRadius: 10, backgroundColor: colors.ink, justifyContent: 'center' },
   routineLabel: { fontFamily: fonts.semibold, fontSize: 10, letterSpacing: 0.2, color: colors.ground },
-  row: { minHeight: ROW_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: space.md, borderBottomWidth: 1, borderColor: colors.rule },
+  row: { minHeight: ROW_HEIGHT, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: space.md, borderBottomWidth: 1, borderColor: colors.rule },
   thumb: { width: 48, height: 48, borderRadius: 10, backgroundColor: colors.tile, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   brand: { ...text.small, color: colors.inkSoft },
   product: { ...text.label, color: colors.ink },

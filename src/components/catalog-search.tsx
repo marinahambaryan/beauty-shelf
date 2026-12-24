@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import Svg, { Path } from 'react-native-svg';
-import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
+import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, TextInput, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { CatalogSearchResult } from '@/data/catalog';
@@ -21,6 +21,7 @@ import { Icon } from './icons';
 import { AddSheet } from './add-sheet';
 import { Bottle } from './shelf';
 import { Chips, ErrorState, LoadingState, Notice, Screen, TextAction, TopBar, TopStrip } from './ui';
+import { Text, TEXT_GROWS, TEXT_GROWS_LITTLE } from './text';
 
 /** The categories Search lets you browse, with what each holds. */
 const BROWSE: readonly { category: ProductCategory; hint: string }[] = [
@@ -152,7 +153,7 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
                       style={({ pressed }) => [styles.recentChip, pressed && styles.pressed]}
                     >
                       <Icon name="clock" size={14} color={colors.inkSoft} strokeWidth={2} />
-                      <Text style={styles.recentLabel} numberOfLines={1}>
+                      <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.recentLabel} numberOfLines={1}>
                         {q}
                       </Text>
                     </Pressable>
@@ -244,7 +245,7 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
                       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
                     >
                       <View style={styles.brandMark}>
-                        <Text style={styles.brandLetter}>{brand.charAt(0).toUpperCase()}</Text>
+                        <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.brandLetter}>{brand.charAt(0).toUpperCase()}</Text>
                       </View>
                       <View style={styles.flex}>
                         <Text style={styles.rowName}>{brand}</Text>
@@ -298,8 +299,8 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
       {showAdd ? (
         <View style={[styles.addStrip, { bottom: addBottom }]}>
           <View style={styles.addNote} accessible={false} importantForAccessibility="no-hide-descendants">
-            <Text style={styles.addHand}>can’t find it?</Text>
-            <Text style={[styles.addHand, styles.addHandSecond]}>add it here</Text>
+            <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.addHand}>can’t find it?</Text>
+            <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={[styles.addHand, styles.addHandSecond]}>add it here</Text>
           </View>
           <Svg width={52} height={34} viewBox="0 0 52 34" fill="none" accessible={false}>
             <Path d="M3 26 C 16 34, 32 30, 46 16" stroke={colors.inkHand} strokeWidth={2} strokeLinecap="round" />
@@ -332,11 +333,12 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
               hitSlop={6}
               style={({ pressed }) => [styles.scope, pressed && styles.pressed]}
             >
-              <Text style={styles.scopeLabel}>{categoryLabel[category]}</Text>
+              <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.scopeLabel}>{categoryLabel[category]}</Text>
               <Icon name="close" size={11} color={colors.ground} strokeWidth={2.6} />
             </Pressable>
           ) : null}
           <TextInput
+            maxFontSizeMultiplier={TEXT_GROWS}
             ref={input}
             value={query}
             onChangeText={(t) => {
@@ -379,7 +381,7 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
         </View>
         {showCancel ? (
           <Pressable onPress={cancel} accessibilityRole="button" hitSlop={6} style={({ pressed }) => [styles.cancel, pressed && styles.pressed]}>
-            <Text style={styles.cancelLabel}>Cancel</Text>
+            <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.cancelLabel}>Cancel</Text>
           </Pressable>
         ) : null}
       </View>
@@ -431,7 +433,7 @@ function ResultRow({
       </Pressable>
       {where ? (
         <View style={styles.status}>
-          <Text style={styles.statusLabel}>{where}</Text>
+          <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.statusLabel}>{where}</Text>
         </View>
       ) : (
         <Pressable
@@ -468,7 +470,7 @@ function TopRatedRow({ product, existing, onPress }: { product: TopRated; existi
       </View>
       <View style={styles.score}>
         <Icon name="star" size={13} filled />
-        <Text style={styles.scoreValue}>{product.average.toFixed(1)}</Text>
+        <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.scoreValue}>{product.average.toFixed(1)}</Text>
       </View>
     </Pressable>
   );

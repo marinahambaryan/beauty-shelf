@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { imageSource } from '@/lib/image-source';
-import { AccessibilityInfo, ActivityIndicator, Alert, Animated, Easing, LayoutAnimation, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Alert, Animated, Easing, LayoutAnimation, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 
 import { useCombineEntries, useUpdateItem } from '@/data/mutations';
 import type { AttentionCard } from '@/domain/attention';
@@ -13,6 +13,7 @@ import { Icon, type IconName } from './icons';
 import { openItem } from './ProductRow';
 import { Bottle } from './shelf';
 import { Notice } from './ui';
+import { Text, TEXT_GROWS_LITTLE } from './text';
 
 /** A sideways move this long, or a flick, goes to the next reminder. */
 const PAGE_AT = 56;
@@ -186,7 +187,7 @@ export function NeedsCard({
               <Text style={styles.headline} numberOfLines={2}>
                 {card.headline}
               </Text>
-              {cards.length > 1 ? <Text style={styles.pager}>{`${index + 1} of ${cards.length}`}</Text> : null}
+              {cards.length > 1 ? <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.pager}>{`${index + 1} of ${cards.length}`}</Text> : null}
             </View>
             <Text style={styles.name} numberOfLines={1}>
               {card.name}
@@ -200,7 +201,7 @@ export function NeedsCard({
               accessibilityRole="button"
               style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
             >
-              {busy ? <ActivityIndicator color={colors.ink} /> : <Text style={styles.primaryLabel}>{card.action.label}</Text>}
+              {busy ? <ActivityIndicator color={colors.ink} /> : <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.primaryLabel}>{card.action.label}</Text>}
             </Pressable>
             {card.second ? (
               <Pressable
@@ -209,7 +210,7 @@ export function NeedsCard({
                 accessibilityRole="button"
                 style={({ pressed }) => [styles.later, card.second ? styles.laterClose : null, pressed && styles.pressed]}
               >
-                <Text style={styles.laterLabel}>{card.second.label}</Text>
+                <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.laterLabel}>{card.second.label}</Text>
               </Pressable>
             ) : null}
             <Pressable
@@ -218,7 +219,7 @@ export function NeedsCard({
               accessibilityLabel={`${card.laterLabel}: ${card.title}`}
               style={({ pressed }) => [styles.later, card.second ? styles.laterClose : null, pressed && styles.pressed]}
             >
-              <Text style={styles.laterLabel}>{card.laterLabel}</Text>
+              <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.laterLabel}>{card.laterLabel}</Text>
             </Pressable>
         </View>
       </Animated.View>
@@ -258,7 +259,7 @@ function CaughtUp({ onGone }: { onGone: () => void }) {
     <Animated.View style={{ opacity }}>
       <Pressable onPress={hide} accessibilityRole="button" accessibilityLabel="All caught up. Hide" accessibilityLiveRegion="polite" style={styles.caughtUp}>
         <Icon name="check" size={18} strokeWidth={2} />
-        <Text style={styles.caughtUpText}>All caught up</Text>
+        <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.caughtUpText}>All caught up</Text>
       </Pressable>
     </Animated.View>
   );

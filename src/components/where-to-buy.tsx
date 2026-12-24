@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { ShopLink } from '@/data/catalog';
 import { useShopLinks } from '@/data/queries';
 import { useReduceMotion } from '@/lib/reduce-motion';
 import { colors, fonts, space, text } from '@/theme/tokens';
 import { Icon } from './icons';
+import { Text } from './text';
 
 const CIRCLE = 44;
 const STEP = CIRCLE + 8;

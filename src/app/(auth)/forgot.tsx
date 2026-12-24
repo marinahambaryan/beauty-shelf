@@ -2,12 +2,13 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { z } from 'zod';
 
 import { AuthFrame, AuthMasthead, canOpenMail, openMail } from '@/components/auth-frame';
 import { Envelope } from '@/components/envelope';
 import { Button, IconButton, Notice, TextField } from '@/components/ui';
+import { Text } from '@/components/text';
 import { signInSchema } from '@/domain/validation';
 import { sendResetLink } from '@/lib/auth-email';
 import { goBack } from '@/lib/navigation';

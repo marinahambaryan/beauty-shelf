@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Existing } from '@/data/find-existing';
 import { ownershipLabel, type ProductCategory } from '@/domain/library';
@@ -8,6 +8,7 @@ import { colors, fonts, radius, space, text } from '@/theme/tokens';
 import { Icon } from './icons';
 import { Bottle } from './shelf';
 import { Sheet } from './sheet';
+import { Text } from './text';
 
 export type WhichOne = {
   brand: string;

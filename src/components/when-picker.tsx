@@ -1,10 +1,11 @@
 import { useRef, useState, type ComponentRef } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { daysAgo, daysAgoISO, monthGrid, WHEN_STOPS } from '@/domain/dates';
 import { todayISO } from '@/domain/library';
 import { colors, fonts, radius, space, stone, text } from '@/theme/tokens';
 import { Icon } from './icons';
+import { Text, TEXT_GROWS_LITTLE } from './text';
 
 
 /** "1 wk" → "1 week", "3 mo" → "3 months", for VoiceOver. */
@@ -56,7 +57,7 @@ export function WhenPicker({
               style={styles.stop}
             >
               <View style={[styles.dot, passed && styles.dotPassed, on && styles.dotOn]} />
-              <Text style={styles.stopLabel} numberOfLines={1}>
+              <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.stopLabel} numberOfLines={1}>
                 {s.label}
               </Text>
             </Pressable>
@@ -95,7 +96,7 @@ function MonthCalendar({ value, onChange }: { value: string | null; onChange: (i
   return (
     <View style={styles.calendar}>
       <View style={styles.calHead}>
-        <Text style={styles.calTitle}>{`${MONTHS[cursor.m]} ${cursor.y}`}</Text>
+        <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.calTitle}>{`${MONTHS[cursor.m]} ${cursor.y}`}</Text>
         <View style={styles.calNav}>
           <Pressable onPress={() => move(-1)} accessibilityRole="button" accessibilityLabel="Previous month" style={styles.navBtn}>
             <Icon name="back" size={14} strokeWidth={2.2} />
@@ -113,7 +114,7 @@ function MonthCalendar({ value, onChange }: { value: string | null; onChange: (i
       </View>
       <View style={styles.week}>
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
-          <Text key={i} style={styles.weekday}>
+          <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} key={i} style={styles.weekday}>
             {d}
           </Text>
         ))}
@@ -135,7 +136,7 @@ function MonthCalendar({ value, onChange }: { value: string | null; onChange: (i
                 style={styles.cell}
               >
                 <View style={[styles.day, iso === today && styles.dayToday, on && styles.dayOn]}>
-                  <Text style={[styles.dayText, future && styles.dayFuture, on && styles.dayTextOn]}>{Number(iso.slice(8))}</Text>
+                  <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={[styles.dayText, future && styles.dayFuture, on && styles.dayTextOn]}>{Number(iso.slice(8))}</Text>
                 </View>
               </Pressable>
             );

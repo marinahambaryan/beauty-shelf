@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import type { LibraryEntry } from '@/data/library';
 import { dateLabel } from '@/domain/library';
@@ -8,6 +8,7 @@ import { colors, fonts, space, text } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
 import { Sheet } from './sheet';
 import { Button, Notice } from './ui';
+import { Text } from './text';
 
 const TILT: Record<Sticker['kind'], string> = { have: '-3deg', list: '2deg', usedUp: '-1deg', archived: '-2deg' };
 /** The collection icons on the stickers (D58); archived has none. */

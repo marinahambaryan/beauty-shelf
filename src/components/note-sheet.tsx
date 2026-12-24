@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
+import { StyleSheet, TextInput, View, type ViewStyle } from 'react-native';
 
 import { colors, fonts, radius, space, text } from '@/theme/tokens';
 import { Sheet } from './sheet';
 import { Button, TextAction } from './ui';
+import { Text, TEXT_GROWS } from './text';
 
 const webNoOutline = process.env.EXPO_OS === 'web' ? ({ outlineStyle: 'none' } as unknown as ViewStyle) : null;
 
@@ -42,6 +43,7 @@ function NoteBody({ product, onDone }: { product: { name: string; note: string |
         Shelf note
       </Text>
       <TextInput
+        maxFontSizeMultiplier={TEXT_GROWS}
         value={value}
         onChangeText={setValue}
         placeholder="a word or two"

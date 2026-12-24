@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router, useFocusEffect, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Switch, Text, View, type ScrollViewInstance, type TextInputInstance } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Switch, View, type ScrollViewInstance, type TextInputInstance } from 'react-native';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 
 import { CATEGORY_ICON, Icon } from '@/components/icons';
@@ -23,6 +23,7 @@ import { SHELF_CAPACITY } from '@/data/collections';
 import { useAddCatalogueFromForm, useAddManually } from '@/data/mutations';
 import { supabaseCatalog, type CatalogProduct, type CatalogVariant } from '@/data/catalog';
 import { ShadeSheet } from '@/components/shade-sheet';
+import { Text, TEXT_GROWS_LITTLE } from '@/components/text';
 import { findAllFits, findExisting, type Existing } from '@/data/find-existing';
 import { useLibrary, useShelf } from '@/data/queries';
 import { normalize, type BrandAndName } from '@/domain/duplicates';
@@ -732,7 +733,7 @@ export default function AddManuallyScreen() {
                   )}
                 </View>
                 <Glass />
-                {cutNow.pending ? <Text style={styles.standingNote}>Cutting out…</Text> : null}
+                {cutNow.pending ? <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.standingNote}>Cutting out…</Text> : null}
               </View>
             ) : undefined
           }
@@ -854,7 +855,7 @@ export default function AddManuallyScreen() {
                   <View style={[styles.foundTile, on && styles.foundTileOn]}>
                     <Image source={{ uri: p.thumb }} style={styles.foundImage} contentFit="contain" transition={120} />
                   </View>
-                  <Text style={styles.foundHost} numberOfLines={1}>
+                  <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.foundHost} numberOfLines={1}>
                     {p.host.replace(/^www\./, '')}
                   </Text>
                 </Pressable>
@@ -868,10 +869,10 @@ export default function AddManuallyScreen() {
             >
               <View style={[styles.foundTile, styles.foundMore]}>
                 <View style={styles.foundMoreLine}>
-                  <Text style={styles.shareTitle}>More</Text>
+                  <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.shareTitle}>More</Text>
                   <Icon name="chevronRight" size={14} />
                 </View>
-                <Text style={styles.foundHost}>and shops</Text>
+                <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.foundHost}>and shops</Text>
               </View>
             </Pressable>
           </View>
@@ -943,7 +944,7 @@ export default function AddManuallyScreen() {
                 <Text style={styles.catLabel}>{categoryLabel[field.value]}</Text>
                 <Icon name="chevronDown" size={14} strokeWidth={2.4} />
               </Pressable>
-              {!catTouched && guessCategory(name ?? '') === field.value ? <Text style={styles.small}>Guessed from the name</Text> : null}
+              {!catTouched && guessCategory(name ?? '') === field.value ? <Text style={[styles.small, styles.flex]}>Guessed from the name</Text> : null}
             </View>
           )
         }

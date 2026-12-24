@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import type { LibraryEntry } from '@/data/library';
 import { useSetPhoto } from '@/data/mutations';
@@ -8,6 +8,7 @@ import { toAppError } from '@/lib/errors';
 import { pickPhoto } from '@/lib/photo-picker';
 import { colors, radius, space, text } from '@/theme/tokens';
 import { Icon } from './icons';
+import { Text } from './text';
 
 /**
  * A product added from a link stands as a drawing until the catalogue has its photo (D38).

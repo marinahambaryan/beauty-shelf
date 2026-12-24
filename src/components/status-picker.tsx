@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions, type HostInstance } from 'react-native';
+import { Modal, Pressable, StyleSheet, View, useWindowDimensions, type HostInstance } from 'react-native';
 
 import type { OwnershipStatus } from '@/domain/library';
 import { colors, fonts, radius, space, text, touchTarget } from '@/theme/tokens';
 import { Icon, STATUS_ICON } from './icons';
+import { Text } from './text';
 
 /** The choices in the order people think of them: own it, want it, finished it. */
 const CHOICES: { value: OwnershipStatus; label: string; where: string }[] = [

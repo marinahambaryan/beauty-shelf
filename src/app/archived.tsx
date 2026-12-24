@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { EmptyWords } from '@/components/empty-shelf';
 import { Bottle } from '@/components/shelf';
 import { Chips, ErrorState, LoadingState, Screen, TopBar } from '@/components/ui';
+import { Text } from '@/components/text';
 import { useUpdateItem } from '@/data/mutations';
 import { useLibrary } from '@/data/queries';
 import { archiveLine } from '@/domain/archive';

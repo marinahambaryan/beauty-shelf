@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { categoryLabel, type ProductCategory } from '@/domain/library';
 import { useReduceMotion } from '@/lib/reduce-motion';
 import { colors, fonts, space } from '@/theme/tokens';
+import { Text, TEXT_GROWS_LITTLE } from './text';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -92,7 +93,7 @@ function Word({ label, picked, onPress }: { label: string; picked: boolean; onPr
           </Svg>
         </View>
       ) : null}
-      <Text onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={[styles.label, picked && styles.labelPicked]}>
+      <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={[styles.label, picked && styles.labelPicked]}>
         {label.toUpperCase()}
       </Text>
     </Pressable>

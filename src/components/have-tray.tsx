@@ -1,11 +1,12 @@
 import * as Haptics from 'expo-haptics';
 import { useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { PanResponder, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { PanResponder, ScrollView, StyleSheet, View } from 'react-native';
 
 import { categoryLabel, type ProductCategory } from '@/domain/library';
 import { colors, radius, space, text } from '@/theme/tokens';
 import { Bottle } from './shelf';
 import { Chips, Notice } from './ui';
+import { Text, TEXT_GROWS_LITTLE } from './text';
 
 /** Hold a product this long and it lifts out of the tray to be dragged. */
 const LIFT_AFTER_MS = 250;
@@ -77,8 +78,8 @@ export function HaveTray({
     >
       <View style={styles.grip} />
       <View style={styles.head}>
-        <Text style={styles.title} accessibilityRole="header">{`From Have · ${items.length}`}</Text>
-        {full || items.length === 0 ? null : <Text style={styles.hint}>Tap to add, or drag up</Text>}
+        <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.title} accessibilityRole="header">{`From Have · ${items.length}`}</Text>
+        {full || items.length === 0 ? null : <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.hint}>Tap to add, or drag up</Text>}
       </View>
       {categories.length > 1 && !full ? (
         <View style={styles.chips}>
@@ -97,7 +98,7 @@ export function HaveTray({
           <Notice tone="info">Your routine holds 18 products. Remove one to add another.</Notice>
         </View>
       ) : items.length === 0 ? (
-        <Text style={styles.empty}>Everything in Have is on your routine.</Text>
+        <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.empty}>Everything in Have is on your routine.</Text>
       ) : (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
           {shown.map((item) => (
@@ -203,7 +204,7 @@ function TrayCard({
       <View style={styles.cardArt}>
         <Bottle uri={item.uri} own={item.own} category={item.category} name={item.name} sub={item.sub} photoHeight={70} scale={0.62} />
       </View>
-      <Text style={styles.cardName} numberOfLines={1}>
+      <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.cardName} numberOfLines={1}>
         {item.name}
       </Text>
     </View>

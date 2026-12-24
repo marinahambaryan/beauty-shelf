@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { colors, text } from '@/theme/tokens';
 import { Icon } from './icons';
+import { Text } from './text';
 
 /**
  * Who took a catalogue photo and where the product's details came from (D43). The photo's

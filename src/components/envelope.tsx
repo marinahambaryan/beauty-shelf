@@ -1,7 +1,8 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 
 import { colors, fonts } from '@/theme/tokens';
+import { Text } from './text';
 
 /** The envelope on the "check your email" screens, with a handwritten note beside it. */
 export function Envelope({ note }: { note?: string }) {

@@ -1,13 +1,14 @@
 import { Image } from 'expo-image';
 import { imageSource } from '@/lib/image-source';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { toAppError } from '@/lib/errors';
 import { pickPhoto } from '@/lib/photo-picker';
 import { colors, radius, space, text } from '@/theme/tokens';
 import { Icon } from './icons';
 import { AppText, Notice, TextAction } from './ui';
+import { Text } from './text';
 
 /**
  * A product photo card with its actions underneath: Choose photo · Take photo · Remove.

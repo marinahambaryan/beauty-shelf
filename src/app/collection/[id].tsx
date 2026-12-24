@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { displayItems, LookArt, type DisplayItem } from '@/components/collection-looks';
 import { Icon } from '@/components/icons';
@@ -21,6 +21,7 @@ import {
   TextField,
   TopBar,
 } from '@/components/ui';
+import { Text } from '@/components/text';
 import type { CollectionSummary } from '@/data/collections';
 import type { LibraryEntry } from '@/data/library';
 import {

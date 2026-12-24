@@ -1,9 +1,10 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { ProductCategory } from '@/domain/library';
 import { colors, radius, space, text } from '@/theme/tokens';
 import { Icon } from './icons';
 import { Bottle, Polaroid } from './shelf';
+import { Text } from './text';
 
 export type StandLook = 'cut' | 'polaroid';
 

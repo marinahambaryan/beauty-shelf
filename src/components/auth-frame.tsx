@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { TopStrip } from '@/components/ui';
+import { Text } from './text';
 import { colors, fonts, space, text } from '@/theme/tokens';
 
 /** Signed-out screens: the masthead and form in a readable column, an optional line pinned at the bottom. */

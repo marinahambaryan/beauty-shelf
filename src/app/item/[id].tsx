@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { imageSource } from '@/lib/image-source';
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Alert, Dimensions, Linking, Pressable, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { Alert, Dimensions, Linking, Pressable, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ArchivedPanel, ExpiredBand } from '@/components/archive-panel';
@@ -34,6 +34,7 @@ import {
   TextField,
   TopBar,
 } from '@/components/ui';
+import { Text } from '@/components/text';
 import type { LibraryEntry } from '@/data/library';
 import { useDeleteItem, useUpdateItem } from '@/data/mutations';
 import { useLibrary, useLibraryItem, useRatingSummary } from '@/data/queries';
@@ -843,7 +844,7 @@ function Detail({
       <Text style={styles.detailLabel}>{label}</Text>
       <View style={styles.detailRight}>
         <Text style={styles.detailValue}>{value}</Text>
-        {sub ? <Text style={styles.cardSub}>{sub}</Text> : null}
+        {sub ? <Text style={[styles.cardSub, { textAlign: 'right' }]}>{sub}</Text> : null}
       </View>
       {onPress ? (
         <View style={open ? styles.chevronOpen : undefined}>
@@ -949,8 +950,8 @@ const styles = StyleSheet.create({
   onlyYou: { ...text.small, color: colors.inkSoft },
   detail: { borderBottomWidth: 1, borderColor: colors.rule },
   detailRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 52, paddingVertical: 6 },
-  detailLabel: { flex: 1, ...text.body, color: colors.ink },
-  detailRight: { alignItems: 'flex-end', flexShrink: 1 },
+  detailLabel: { flexShrink: 0, maxWidth: '55%', ...text.body, color: colors.ink },
+  detailRight: { flex: 1, alignItems: 'flex-end' },
   detailValue: { ...text.strong, color: colors.ink, textAlign: 'right' },
   chevronOpen: { transform: [{ rotate: '90deg' }] },
   chevronSpace: { width: 16 },

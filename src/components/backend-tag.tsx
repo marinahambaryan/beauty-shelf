@@ -1,7 +1,8 @@
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { env } from '@/lib/env';
 import { colors, text } from '@/theme/tokens';
+import { Text } from './text';
 
 /**
  * Which Supabase this copy of the app talks to, for testing: "your Mac" or "hosted". Only in

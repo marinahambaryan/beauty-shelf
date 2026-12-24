@@ -1,11 +1,12 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icons';
 import { Bottle } from '@/components/shelf';
 import { Button, Notice, Screen, TextAction, TopBar } from '@/components/ui';
+import { Text } from '@/components/text';
 import type { CatalogSearchResult } from '@/data/catalog';
 import { searchBrandFor, searchCatalogueFor } from '@/data/find-existing';
 import type { LibraryEntry } from '@/data/library';

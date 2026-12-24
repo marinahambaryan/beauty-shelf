@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { CatalogProduct, CatalogVariant } from '@/data/catalog';
 import { colors, fonts, radius, space, text } from '@/theme/tokens';
 import { Sheet } from './sheet';
 import { Button, TextAction, TextField } from './ui';
+import { Text } from './text';
 
 const nameOf = (v: CatalogVariant) => v.label || [v.shadeName, v.sizeLabel].filter(Boolean).join(' · ') || 'Standard';
 

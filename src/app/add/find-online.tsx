@@ -1,13 +1,14 @@
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icons';
 import { Bottle, GlassShelf, Polaroid } from '@/components/shelf';
 import { StandChoice, type StandLook } from '@/components/stand-choice';
 import { AppText, Button, Notice, Screen, TopBar } from '@/components/ui';
+import { Text } from '@/components/text';
 import { findOnline, handOnlineChoice, onlineMessage, shopName, type OnlineFound, type OnlinePhoto } from '@/data/find-online';
 import { cutReasonMessage, makeCutout, type CutReason } from '@/data/cutout';
 import { useSetPhoto } from '@/data/mutations';

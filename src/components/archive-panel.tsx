@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { archiveLine } from '@/domain/archive';
 import type { LibraryEntry } from '@/data/library';
@@ -25,6 +25,7 @@ import { showToast } from '@/lib/toast';
 import { colors, fonts, radius, space, stone, text } from '@/theme/tokens';
 import { Icon } from './icons';
 import { Chips, Notice, TextField } from './ui';
+import { Text } from './text';
 
 const plusDays = (days: number, from = new Date()) => todayISO(new Date(from.getTime() + days * 86_400_000));
 

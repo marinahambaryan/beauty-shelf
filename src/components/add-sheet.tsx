@@ -1,10 +1,11 @@
 import { router, type Href } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, radius, space, stone, text } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
 import { Sheet } from './sheet';
+import { Text } from './text';
 
 /** The tab bar's height (a 44 pt button in 6 pt padding) and gap from the bottom, as in app-tabs. */
 const TAB_BAR_HEIGHT = 56;

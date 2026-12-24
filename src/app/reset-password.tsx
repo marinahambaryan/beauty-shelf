@@ -4,10 +4,11 @@ import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { AuthFrame, AuthMasthead, canOpenMail, openMail } from '@/components/auth-frame';
 import { Button, IconButton, LoadingState, Notice, PasswordField } from '@/components/ui';
+import { Text } from '@/components/text';
 import { parseAuthLink } from '@/domain/auth-link';
 import { newPasswordSchema, type NewPasswordInput } from '@/domain/validation';
 import { useAuth } from '@/lib/auth';

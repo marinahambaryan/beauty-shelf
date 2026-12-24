@@ -1,25 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
-import {
-  AccessibilityInfo,
-  ActivityIndicator,
-  Animated,
-  Dimensions,
-  Easing,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  type ScrollViewInstance,
-  type ScrollViewProps,
-  type StyleProp,
-  type TextInputInstance,
-  type TextInputProps,
-  type TextProps,
-  type ViewStyle,
-} from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Animated, Dimensions, Easing, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance, type ScrollViewProps, type StyleProp, type TextInputInstance, type TextInputProps, type TextProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useOnline } from '@/lib/connectivity';
@@ -27,6 +7,7 @@ import { useReduceMotion } from '@/lib/reduce-motion';
 import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { colors, fonts, radius, space, tabBarClearance, text, touchTarget, type } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
+import { Text, TEXT_GROWS, TEXT_GROWS_LITTLE } from './text';
 
 // ---------------------------------------------------------------------------
 // Typography
@@ -269,7 +250,7 @@ export function PillAction({ label, onPress, accessibilityLabel }: { label: stri
       hitSlop={(touchTarget - 40) / 2}
       style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
     >
-      <Text style={styles.pillLabel}>{label}</Text>
+      <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.pillLabel}>{label}</Text>
     </Pressable>
   );
 }
@@ -387,7 +368,7 @@ export function Button({
         inactive && styles.inactive,
       ]}
     >
-      {loading ? <ActivityIndicator color={v.fg} /> : <Text style={[styles.buttonLabel, { color: v.fg }]}>{label}</Text>}
+      {loading ? <ActivityIndicator color={v.fg} /> : <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={[styles.buttonLabel, { color: v.fg }]}>{label}</Text>}
     </Pressable>
   );
 }
@@ -457,6 +438,7 @@ export function TextField({
   const inside = space.lg + (leading ? LEADING : 0);
   const floating = hideLabel ? null : (
     <Animated.Text
+      maxFontSizeMultiplier={TEXT_GROWS_LITTLE}
       accessible={false}
       pointerEvents="none"
       numberOfLines={1}
@@ -487,6 +469,7 @@ export function TextField({
       >
         {leading}
         <TextInput
+          maxFontSizeMultiplier={TEXT_GROWS}
           accessibilityLabel={label}
           accessibilityHint={error ?? hint}
           placeholder={hideLabel || up ? placeholder : undefined}
@@ -647,7 +630,7 @@ export function Chips<T extends string>({
         style={({ pressed }) => [styles.chip, o.icon && styles.chipWithIcon, selected && styles.chipSelected, pressed && styles.pressed]}
       >
         {o.icon ? <Icon name={o.icon} size={18} strokeWidth={1.8} color={selected ? colors.ground : colors.ink} /> : null}
-        <Text style={[styles.chipLabel, selected && styles.chipLabelSelected]} numberOfLines={1}>
+        <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={[styles.chipLabel, selected && styles.chipLabelSelected]} numberOfLines={1}>
           {o.label}
         </Text>
       </Pressable>
@@ -699,7 +682,7 @@ export function Segmented<T extends string>({
             accessibilityLabel={o.label}
             style={({ pressed }) => [styles.segment, selected && styles.chipSelected, pressed && styles.pressed]}
           >
-            <Text style={[styles.segmentLabel, selected && styles.segmentLabelSelected]} numberOfLines={1}>
+            <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={[styles.segmentLabel, selected && styles.segmentLabelSelected]} numberOfLines={1}>
               {o.label}
             </Text>
           </Pressable>
@@ -731,7 +714,7 @@ export function UnderlineTabs<T extends string>({
             accessibilityState={{ selected }}
             style={[styles.underlineTab, selected && styles.underlineTabSelected]}
           >
-            <Text style={styles.underlineTabLabel}>{o.label}</Text>
+            <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.underlineTabLabel}>{o.label}</Text>
           </Pressable>
         );
       })}

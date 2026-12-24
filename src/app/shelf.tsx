@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Alert, StyleSheet, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 
 import { Bottle, ledgesOf, ShelfLedge } from '@/components/shelf';
+import { TEXT_GROWS } from '@/components/text';
 import {
   AppText,
   Button,
@@ -335,7 +336,7 @@ function Editor({
 /** The note field: scrolls up above the keyboard when focused, like a TextField. */
 function NoteInput(props: TextInputProps) {
   const reveal = useRevealFocused();
-  return <TextInput {...props} onFocus={() => reveal?.()} />;
+  return <TextInput maxFontSizeMultiplier={TEXT_GROWS} {...props} onFocus={() => reveal?.()} />;
 }
 
 function Thumb({ entry }: { entry: LibraryEntry }) {

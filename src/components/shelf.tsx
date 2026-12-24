@@ -1,13 +1,14 @@
 import { Image } from 'expo-image';
 import { imageSource } from '@/lib/image-source';
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import type { ProductCategory } from '@/domain/library';
 import { bottleWidth, packLedges } from '@/domain/shelf';
 import { colors, fonts, radius, space, stone, type } from '@/theme/tokens';
 import { Icon } from './icons';
+import { Text, TEXT_GROWS_LITTLE } from './text';
 
 type Shape = { w: number; h: number; r: [number, number, number, number]; capW: number; capH: number; capR: number };
 
@@ -94,11 +95,11 @@ export function Bottle({
       >
         {labelW >= 14 && k(s.h) >= 24 ? (
           <View style={[styles.label, { width: labelW }]}>
-            <Text style={[styles.labelText, { fontSize: 6 * scale, lineHeight: 7 * Math.max(scale, 1) }]} numberOfLines={1} ellipsizeMode="clip">
+            <Text maxFontSizeMultiplier={1} style={[styles.labelText, { fontSize: 6 * scale, lineHeight: 7 * Math.max(scale, 1) }]} numberOfLines={1} ellipsizeMode="clip">
               {title}
             </Text>
             {title || subtitle ? <View style={styles.labelRule} /> : null}
-            <Text style={[styles.labelSub, { fontSize: 5 * scale, lineHeight: 6 * Math.max(scale, 1) }]} numberOfLines={1} ellipsizeMode="clip">
+            <Text maxFontSizeMultiplier={1} style={[styles.labelSub, { fontSize: 5 * scale, lineHeight: 6 * Math.max(scale, 1) }]} numberOfLines={1} ellipsizeMode="clip">
               {subtitle}
             </Text>
           </View>
@@ -162,7 +163,7 @@ export function ShelfTagView({ tag }: { tag: ShelfTag }) {
       style={({ pressed }) => [styles.tagWrap, pressed && styles.pressed]}
     >
       <View style={[styles.tag, tag.strong ? styles.tagStrong : styles.tagLight]}>
-        <Text style={[styles.tagText, tag.strong && styles.tagTextStrong]} numberOfLines={1}>
+        <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={[styles.tagText, tag.strong && styles.tagTextStrong]} numberOfLines={1}>
           {tag.label}
         </Text>
       </View>
@@ -251,7 +252,7 @@ export function ShelfLedge({
                 >
                   {p.note ? (
                     <>
-                      <Text style={styles.pillNote} numberOfLines={1}>
+                      <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.pillNote} numberOfLines={1}>
                         {p.note}
                       </Text>
                       {/* On a full ledge the words need the room more than the pencil does. */}
@@ -261,7 +262,7 @@ export function ShelfLedge({
                     <>
                       <Icon name="plus" size={12} strokeWidth={2.4} color={colors.inkSoft} />
                       {emptyLabel ? (
-                        <Text style={styles.pillEmpty} numberOfLines={1}>
+                        <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.pillEmpty} numberOfLines={1}>
                           {emptyLabel}
                         </Text>
                       ) : null}
@@ -290,7 +291,7 @@ export function ShelfLedge({
                 importantForAccessibility="no-hide-descendants"
                 style={[styles.note, { left, width: noteWidth, top: odd && !long ? 16 : 0 }]}
               >
-                <Text
+                <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE}
                   numberOfLines={2}
                   ellipsizeMode="tail"
                   style={[styles.noteText, long && styles.noteTextLong, { transform: [{ rotate: odd ? '3deg' : '-4deg' }] }]}
@@ -342,7 +343,7 @@ export function Polaroid({ uri, name, height }: { uri: string; name: string; hei
     >
       <Image source={imageSource(uri)} style={styles.polaroidPhoto} contentFit="cover" transition={150} />
       {showName ? (
-        <Text numberOfLines={1} style={[styles.polaroidName, { left: pad, right: pad, bottom: 1, fontSize: Math.round(bottom * 0.78) }]}>
+        <Text maxFontSizeMultiplier={1} numberOfLines={1} style={[styles.polaroidName, { left: pad, right: pad, bottom: 1, fontSize: Math.round(bottom * 0.78) }]}>
           {caption}
         </Text>
       ) : null}

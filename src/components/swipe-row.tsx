@@ -1,11 +1,12 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 
 import type { SwipeAction, SwipeKey } from '@/domain/swipe';
 import { useReduceMotion } from '@/lib/reduce-motion';
 import { colors, fonts } from '@/theme/tokens';
 import { Icon } from './icons';
+import { Text, TEXT_GROWS_LITTLE } from './text';
 
 const ACTION_WIDTH = 84;
 const buzz = () => {
@@ -111,7 +112,7 @@ export function SwipeRow({
             style={({ pressed }) => [styles.action, a.main ? styles.actionMain : styles.actionOther, pressed && styles.pressed]}
           >
             <Icon name={a.icon} size={20} color={a.main ? colors.ground : colors.ink} />
-            <Text style={[styles.actionLabel, a.main && styles.actionLabelMain]} numberOfLines={1}>
+            <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={[styles.actionLabel, a.main && styles.actionLabelMain]} numberOfLines={1}>
               {a.label}
             </Text>
           </Pressable>

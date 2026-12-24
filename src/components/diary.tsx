@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { imageSource } from '@/lib/image-source';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { DiaryEntry, DiaryGroup, ProductEventType } from '@/domain/events';
 import { colors, fonts, space, stone, text } from '@/theme/tokens';
@@ -9,6 +9,7 @@ import { EmptyWords } from './empty-shelf';
 import { Icon, type IconName } from './icons';
 import { openItem } from './ProductRow';
 import { Bottle } from './shelf';
+import { Text } from './text';
 
 /** The wireframe's icons: + added, open jar opened, empty jar used up (D58), arrow moved. */
 const ICON: Record<ProductEventType, IconName> = {

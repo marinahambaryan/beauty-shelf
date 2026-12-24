@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 
 import { colors, fonts, space, text } from '@/theme/tokens';
+import { Text } from './text';
 
 export type ToastButton = { label: string; onPress: () => void };
 

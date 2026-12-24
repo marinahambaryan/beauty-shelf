@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
 
 import { AppText, Button, Notice, Section } from '@/components/ui';
+import { Text } from './text';
 import { useSendToCatalogue } from '@/data/mutations';
 import { useSubmission } from '@/data/queries';
 import { canSend, catalogueStatusLabel } from '@/domain/submissions';

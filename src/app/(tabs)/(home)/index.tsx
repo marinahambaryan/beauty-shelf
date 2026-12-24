@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Alert, Animated, LayoutAnimation, Pressable, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { Alert, Animated, LayoutAnimation, Pressable, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ActionToast } from '@/components/action-toast';
@@ -13,6 +13,7 @@ import { openItem } from '@/components/ProductRow';
 import { EmptyShelf, EmptyWords, HOME_SPOTS, PillButton } from '@/components/empty-shelf';
 import { Bottle, type ShelfProduct } from '@/components/shelf';
 import { ErrorState, IconButton, LoadingState, Notice, Screen } from '@/components/ui';
+import { Text, TEXT_GROWS_LITTLE } from '@/components/text';
 import { SHELF_CAPACITY, type ShelfPlacement } from '@/data/collections';
 import type { LibraryEntry } from '@/data/library';
 import { undoneMessage, useSaveShelf, useShelfSpots, useUndoLeftHave } from '@/data/mutations';
@@ -263,7 +264,7 @@ export default function HomeScreen() {
         style={[styles.header, scrolled && styles.headerOver, { paddingTop: insets.top + space.sm }]}
       >
         <View style={styles.titleRow}>
-          <Text style={[styles.tabLabel, styles.tabLabelOn, styles.title]} accessibilityRole="header">
+          <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={[styles.tabLabel, styles.tabLabelOn, styles.title]} accessibilityRole="header">
             Routine
           </Text>
           {/* A fixed slot on the right, so the pencil, Done or nothing never changes the row's height. */}
@@ -274,7 +275,7 @@ export default function HomeScreen() {
                 accessibilityRole="button"
                 style={({ pressed }) => [styles.done, pressed && styles.pressed]}
               >
-                <Text style={styles.doneLabel}>Done</Text>
+                <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.doneLabel}>Done</Text>
               </Pressable>
             ) : shelf.data && (arranged || owned.length) ? (
               <IconButton icon="edit" iconSize={20} onPress={() => changeEditing(true)} accessibilityLabel="Edit routine" />
@@ -337,12 +338,12 @@ export default function HomeScreen() {
                   {owned.slice(0, PEEK_COUNT).map((e) => (
                     <View key={e.id} style={styles.peekItem}>
                       <Bottle uri={e.imageUrl} own={e.ownPhoto} category={e.category} name={e.name} sub={e.variant} photoHeight={54} />
-                      <Text style={styles.peekName} numberOfLines={1}>
+                      <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.peekName} numberOfLines={1}>
                         {e.name}
                       </Text>
                     </View>
                   ))}
-                  {owned.length > PEEK_COUNT ? <Text style={styles.peekMore}>{`+${owned.length - PEEK_COUNT}`}</Text> : null}
+                  {owned.length > PEEK_COUNT ? <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.peekMore}>{`+${owned.length - PEEK_COUNT}`}</Text> : null}
                 </View>
                 <EmptyWords
                   title="Pick what you use every day"

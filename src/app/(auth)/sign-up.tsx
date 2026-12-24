@@ -3,11 +3,12 @@ import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { StyleSheet, Text, View, type TextInputInstance } from 'react-native';
+import { StyleSheet, View, type TextInputInstance } from 'react-native';
 
 import { AuthFrame, AuthMasthead, AuthSwitch, canOpenMail, openMail } from '@/components/auth-frame';
 import { Envelope } from '@/components/envelope';
 import { Button, Notice, PasswordField, TextAction, TextField } from '@/components/ui';
+import { Text } from '@/components/text';
 import { signUpSchema, type SignUpInput } from '@/domain/validation';
 import { resendConfirmation } from '@/lib/auth-email';
 import { authMessage } from '@/lib/errors';
