@@ -1,4 +1,4 @@
-import { attentionCards, shortName, type AttentionEntry } from '../attention';
+import { attentionCards, shortName, twiceCardIds, type AttentionEntry } from '../attention';
 import type { ProductEvent } from '../events';
 
 const now = new Date(2026, 10, 11, 21, 0);
@@ -214,6 +214,25 @@ describe('two of the same (D84)', () => {
       new Set(),
     );
     expect(cards.find((c) => c.kind === 'twice')?.action.combine?.loses).toContain('its used-up count (2 times)');
+  });
+  test('both in Have: keep the one you have had longer, with its dates and place', () => {
+    const cards = attentionCards(
+      [
+        { ...base, id: 'new', name: 'X', ownershipStatus: 'owned', catalogueVariantId: 'v1', createdAt: '2026-12-25' },
+        { ...base, id: 'old', name: 'X', ownershipStatus: 'owned', catalogueVariantId: 'v1', createdAt: '2026-10-01' },
+      ],
+      [],
+      new Set(),
+    );
+    expect(cards.find((c) => c.kind === 'twice')).toMatchObject({ itemId: 'old', action: { combine: { dropId: 'new' } } });
+  });
+  test('another one added on purpose is not asked about', () => {
+    const entries: AttentionEntry[] = ['new', 'a', 'b'].map((id) => ({ ...base, id, name: 'X', ownershipStatus: 'owned', catalogueVariantId: 'v1' }));
+    expect(twiceCardIds(entries, 'new')).toHaveLength(2);
+    const two = entries.slice(0, 2);
+    expect(attentionCards(two, [], new Set()).some((c) => c.kind === 'twice')).toBe(true);
+    expect(attentionCards(two, [], new Set(twiceCardIds(two, 'new'))).some((c) => c.kind === 'twice')).toBe(false);
+    expect(twiceCardIds([{ id: 'new', catalogueVariantId: null }], 'new')).toEqual([]);
   });
   test('archived or different shades are not two of the same', () => {
     const cards = attentionCards(

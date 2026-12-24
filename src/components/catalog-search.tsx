@@ -296,6 +296,8 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
           <Notice>{toAppError(quickAdd.error).message}</Notice>
         </View>
       ) : null}
+      {/* Before the strip, so it doesn't cut the + button's shadow. */}
+      <View pointerEvents="none" style={[styles.barBackdrop, showAdd && styles.barBackdropPlain, { height: barBottom + BAR_HEIGHT + space.md }]} />
       {showAdd ? (
         <View style={[styles.addStrip, { bottom: addBottom }]}>
           <View style={styles.addNote} accessible={false} importantForAccessibility="no-hide-descendants">
@@ -320,8 +322,7 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
         </View>
       ) : null}
       <AddSheet visible={addOpen} onClose={() => setAddOpen(false)} name={settled} category={category} />
-      <View pointerEvents="none" style={[styles.barBackdrop, showAdd && styles.barBackdropPlain, { height: barBottom + BAR_HEIGHT + space.md }]} />
-      <View style={[styles.barRow, { bottom: barBottom }]}>
+      <View style={[styles.barRow, showCancel && styles.barRowCancel, { bottom: barBottom }]}>
         <View style={[styles.bar, focused && styles.barFocused]}>
           <Icon name="search" size={19} strokeWidth={1.9} />
           {/* Searching inside a category (D74): the category as a tag in the bar; × leaves it. */}
@@ -542,7 +543,9 @@ const styles = StyleSheet.create({
   recentLabel: { ...text.bodySm, color: colors.ink, flexShrink: 1 },
   browseGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   browseTile: {
-    width: '48.5%',
+    // Two a row, filling it to the page's edge.
+    width: '47%',
+    flexGrow: 1,
     minHeight: 64,
     justifyContent: 'center',
     gap: 2,
@@ -577,7 +580,9 @@ const styles = StyleSheet.create({
   },
   // Under the "can't find it?" strip (D92) the backdrop draws no line: the strip and bar read as one.
   barBackdropPlain: { borderTopWidth: 0 },
-  barRow: { position: 'absolute', left: space.xl, right: space.lg, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  barRow: { position: 'absolute', left: space.xl, right: space.xl, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  // Cancel has its own space around it.
+  barRowCancel: { right: space.xl - space.xs },
   bar: {
     flex: 1,
     height: BAR_HEIGHT,

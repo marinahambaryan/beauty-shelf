@@ -51,6 +51,7 @@ import { packReadMessage, readPack } from '@/data/read-pack';
 import { photoFromUrl } from '@/lib/photo-picker';
 import { requireSupabase } from '@/lib/supabase';
 import { showToast } from '@/lib/toast';
+import { useKeepBoth } from '@/lib/use-keep-both';
 import { colors, radius, space, text, touchTarget } from '@/theme/tokens';
 
 type Params = {
@@ -61,6 +62,10 @@ type Params = {
   photo?: string;
   /** Already asked "Is it this one?" for this brand and name (D69). */
   checked?: string;
+  /** A second one of something they have (lib/another-one.ts). */
+  another?: string;
+  /** Adding a shade or size that isn't listed: its field is open. */
+  ask?: 'shade' | 'size';
   source?: string;
   site?: string;
   brand?: string;
@@ -114,7 +119,9 @@ export default function AddManuallyScreen() {
   const [loadingOnline, setLoadingOnline] = useState(false);
   // The "Yours" answers and the link live outside the form's schema: they're optional extras (D49).
   // As on the wireframe: opened today, lasting 12 months, until you say otherwise.
-  const [extras, setExtras] = useState<AddExtras>({ ...NO_EXTRAS, opened: 'today' });
+  // A spare waits in the drawer: not opened, and not on the routine shelf.
+  const spare = Boolean(params.another) && !params.ask;
+  const [extras, setExtras] = useState<AddExtras>({ ...NO_EXTRAS, opened: spare ? 'no' : 'today' });
   // Which line of the Yours card is open (D55); each one shows its answer until tapped.
   const [openRow, setOpenRow] = useState<Row | null>(null);
   const toggle = (r: Row) => setOpenRow((o) => (o === r ? null : r));
@@ -123,7 +130,7 @@ export default function AddManuallyScreen() {
   const routine = useShelf().shelf;
   const onShelf = routine?.items.filter((i) => i.libraryItemId).length ?? 0;
   const shelfFull = onShelf >= SHELF_CAPACITY;
-  const [toShelf, setToShelf] = useState(true);
+  const [toShelf, setToShelf] = useState(!spare);
   const put = (patch: Partial<AddExtras>) => setExtras((x) => ({ ...x, ...patch }));
   const variants = parseList(params.variants);
   const missing = new Set((params.missing ?? '').split(',').filter(Boolean));
@@ -132,8 +139,8 @@ export default function AddManuallyScreen() {
   // A shop page or a photo may give one text with both ("Light 30 ml"): shade and size are two fields (D76).
   const startVariant = splitVariant(params.variant);
   const [shown, setShown] = useState({
-    shade: Boolean(startVariant.shade) || variants.length > 1,
-    size: Boolean(startVariant.size),
+    shade: Boolean(startVariant.shade) || variants.length > 1 || params.ask === 'shade',
+    size: Boolean(startVariant.size) || params.ask === 'size',
     link: false,
     note: false,
   });
@@ -366,6 +373,8 @@ export default function AddManuallyScreen() {
   const [checking, setChecking] = useState(false);
   // Which look-up of full names the sheet is waiting for. Closing it, or choosing, moves this on.
   const nameTurn = useRef(0);
+  const wantsAnother = useRef(Boolean(params.another));
+  const keepBoth = useKeepBoth();
   const answered = useRef<string | null>(params.checked ? keyOf({ brand: params.brand ?? '', name: params.name ?? '' }) : null);
   const submitAfter = useRef(false);
   const formQuery = (): BrandAndName => ({ brand: getValues('brand') ?? '', name: getValues('name') ?? '' });
@@ -543,7 +552,11 @@ export default function AddManuallyScreen() {
         },
       },
       {
-        onSuccess: ({ id, partial }) => leave(() => router.replace({ pathname: '/item/[id]', params: { id, added: '1', ...(partial ? { partial: '1' } : {}) } })),
+        onSuccess: ({ id, partial }) => {
+          // They said they want two: Home doesn't ask about it.
+          if (wantsAnother.current) keepBoth(id);
+          leave(() => router.replace({ pathname: '/item/[id]', params: { id, added: '1', ...(partial ? { partial: '1' } : {}) } }));
+        },
       },
     );
   }, (missed) => {
@@ -1211,6 +1224,7 @@ export default function AddManuallyScreen() {
         onOpen={openMine}
         onAddCatalogue={(productId) => void pickCatalogue(productId)}
         onAddMine={() => {
+          if (existing?.kind === 'library' && !existing.loose) wantsAnother.current = true;
           answered.current = keyOf(formQuery());
           if (submitAfter.current) void onSubmit(true);
         }}

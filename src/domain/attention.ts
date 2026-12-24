@@ -27,9 +27,19 @@ export type AttentionEntry = {
   category?: ProductCategory;
   /** The catalogue shade or size it is: two active entries with the same one are the same product (D84). */
   catalogueVariantId?: string | null;
+  createdAt?: string;
   /** The name as it was typed, for "in Want as “toner”". */
   typedName?: string | null;
 };
+
+/** "Two of the same" for these two entries, whichever way round. */
+export const twiceCardId = (variant: string, a: string, b: string) => `twice:${variant}:${[a, b].sort().join(':')}`;
+
+/** The same card for a product just added and each one like it you had: all "kept" when you meant to add another. */
+export function twiceCardIds(entries: readonly { id: string; catalogueVariantId?: string | null }[], addedId: string): string[] {
+  const variant = entries.find((e) => e.id === addedId)?.catalogueVariantId;
+  return variant ? entries.filter((e) => e.id !== addedId && e.catalogueVariantId === variant).map((e) => twiceCardId(variant, addedId, e.id)) : [];
+}
 
 export type AttentionCard = {
   /** Stable for one situation: a dismissed card returns only when its situation changes. */
@@ -252,7 +262,10 @@ export function attentionCards(
   }
   for (const [variant, list] of byVariant) {
     if (list.length < 2) continue;
-    const [keep, drop] = [...list].sort((a, b) => rank[a.ownershipStatus] - rank[b.ownershipStatus]);
+    // In the same place, the one you've had longer: its dates, place on the shelf and Diary are the real ones.
+    const [keep, drop] = [...list].sort(
+      (a, b) => rank[a.ownershipStatus] - rank[b.ownershipStatus] || (a.createdAt ?? '').localeCompare(b.createdAt ?? ''),
+    );
     if (!keep || !drop) continue;
     const as = (e: AttentionEntry) => (e.typedName && e.typedName !== e.name ? ` as “${e.typedName}”` : '');
     const places =
@@ -261,7 +274,7 @@ export function attentionCards(
         : `In ${where[keep.ownershipStatus]}${as(keep)}, and in ${where[drop.ownershipStatus]}${as(drop)}`;
     const used = Math.max(drop.timesUsedUp ?? 0, drop.ownershipStatus === 'finished' ? 1 : 0);
     twice.push({
-      id: `twice:${variant}:${[keep.id, drop.id].sort().join(':')}`,
+      id: twiceCardId(variant, keep.id, drop.id),
       kind: 'twice',
       itemId: keep.id,
       itemVersion: keep.version,
@@ -270,7 +283,7 @@ export function attentionCards(
       headline: 'Two of the same',
       ...about(keep),
       title: `${keep.name}, twice`,
-      body: `${places}. Make them one, or keep both if you have a spare or want another.`,
+      body: `${places}. Make them one, or keep both if you have a spare or want another`,
       action: {
         label: 'Make it one',
         patch: {},

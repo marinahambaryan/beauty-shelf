@@ -201,7 +201,7 @@ export default function SearchByPhotoScreen() {
             />
           ))}
           {anotherOf ? (
-            <TextAction label="Add another shade or a spare" onPress={() => router.push({ pathname: '/add/[productId]', params: { productId: anotherOf } })} />
+            <TextAction label="Add another shade or a spare" onPress={() => router.push({ pathname: '/add/[productId]', params: { productId: anotherOf, another: '1' } })} />
           ) : null}
         </View>
       ) : null}

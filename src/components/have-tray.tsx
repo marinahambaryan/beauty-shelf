@@ -13,7 +13,7 @@ const LIFT_AFTER_MS = 250;
 /** Moving further than this before it lifts means you meant to scroll or tap. */
 const SLOP = 10;
 /** The tray's height above the safe area. */
-export const TRAY_HEIGHT = 238;
+export const TRAY_HEIGHT = 233;
 
 export type TrayItem = {
   key: string;
@@ -76,7 +76,6 @@ export function HaveTray({
       style={[styles.tray, { height: TRAY_HEIGHT + bottomInset, paddingBottom: bottomInset }]}
       accessibilityLabel="From Have"
     >
-      <View style={styles.grip} />
       <View style={styles.head}>
         <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.title} accessibilityRole="header">{`From Have · ${items.length}`}</Text>
         {full || items.length === 0 ? null : <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.hint}>Tap to add, or drag up</Text>}
@@ -230,10 +229,10 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
     boxShadow: '0 -8px 24px rgba(0, 0, 0, 0.10)',
-    paddingTop: 10,
+    // No handle at the top, as on a sheet: the tray stays put until Done.
+    paddingTop: 20,
     zIndex: 5,
   },
-  grip: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: colors.ledge, marginBottom: 10 },
   head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: space.xl },
   title: { ...text.section, color: colors.ink },
   hint: { ...text.caption, color: colors.inkSoft },

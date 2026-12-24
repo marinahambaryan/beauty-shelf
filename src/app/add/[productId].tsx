@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +15,7 @@ import { useAddVariant } from '@/data/mutations';
 import { useCatalogProduct, useLibrary } from '@/data/queries';
 import { categoryLabel, ownershipLabel, variantKind, type OwnershipStatus } from '@/domain/library';
 import { toAppError } from '@/lib/errors';
+import { anotherOne } from '@/lib/another-one';
 import { goBack } from '@/lib/navigation';
 import { colors, fonts, space, text } from '@/theme/tokens';
 
@@ -33,7 +34,8 @@ const HEADER = 52;
  */
 export default function AddProductScreen() {
   // `variantId`: the shade or size already known, from a link's barcode.
-  const { productId, variantId } = useLocalSearchParams<{ productId: string; variantId?: string }>();
+  // `another`: they have it and want another one, so one with nothing to choose goes straight to the form.
+  const { productId, variantId, another } = useLocalSearchParams<{ productId: string; variantId?: string; another?: string }>();
   const product = useCatalogProduct(productId);
   const library = useLibrary();
   const add = useAddVariant();
@@ -94,6 +96,8 @@ export default function AddProductScreen() {
 
   const p = product.data;
   const kind = variantKind(variants);
+  const known = { brand: p.brand, name: p.name, category: p.category };
+  if (another && single) return <Redirect href={anotherOne(known)} />;
   const shown = variant ?? variants[0];
   const photo = shown?.imageUrl ?? p.imageUrl;
   const barHeight = 52 + space.md * 2 + insets.bottom;
@@ -169,6 +173,7 @@ export default function AddProductScreen() {
               );
             })}
           </View>
+          <TextAction label="Mine isn’t listed" onPress={() => router.push(anotherOne({ ...known, ask: kind === 'Shade' ? 'shade' : 'size' }))} />
         </Section>
       ) : null}
 
@@ -176,6 +181,9 @@ export default function AddProductScreen() {
         <Section>
           <Notice tone="info">{`Already in ${existing.where}.`}</Notice>
           <Button label="Open it" variant="secondary" onPress={() => openItem(existing.id, 'existing')} />
+          <View style={styles.center}>
+            <TextAction label="Add another one" onPress={() => router.push(anotherOne({ ...known, variant: variant && !single ? variantName(variant) : null }))} />
+          </View>
         </Section>
       ) : null}
 

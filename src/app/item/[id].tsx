@@ -17,6 +17,8 @@ import { PhotoSoon } from '@/components/photo-soon';
 import { PlacesSheet, Stickers, type TakeOut } from '@/components/places';
 import { onYourList, removeBody } from '@/domain/places';
 import { CatalogueStatus, SendToCatalogue } from '@/components/send-to-catalogue';
+import { MenuRow } from '@/components/menu-row';
+import { Sheet } from '@/components/sheet';
 import { Bottle, Polaroid } from '@/components/shelf';
 import { StandChoice } from '@/components/stand-choice';
 import { WhenPicker } from '@/components/when-picker';
@@ -57,6 +59,7 @@ import {
 } from '@/domain/library';
 import { finishedDateSchema, noteSchema, openedDateSchema } from '@/domain/validation';
 import { toAppError } from '@/lib/errors';
+import { anotherOne } from '@/lib/another-one';
 import { goBack } from '@/lib/navigation';
 import { showToast } from '@/lib/toast';
 import { colors, fonts, radius, space, stone, text } from '@/theme/tokens';
@@ -166,7 +169,7 @@ export default function ItemScreen() {
       notice={
         notice ??
         (justAdded && asArrived
-          ? `Added to ${ownershipLabel[entry.ownershipStatus]}${entry.source === 'personal' && entry.productId && entry.productIsPublic ? ' and the catalogue' : ''}`
+          ? `Added to ${ownershipLabel[entry.ownershipStatus]}`
           : null) ??
         (params.existing === '1' && asArrived ? `Already in ${ownershipLabel[entry.ownershipStatus]}.` : null)
       }
@@ -319,7 +322,7 @@ function Editor({
   const [confirmInline, setConfirmInline] = useState(false);
   const [open, setOpen] = useState<Open>(null);
   const toggle = (row: Exclude<Open, null>) => setOpen((o) => (o === row ? null : row));
-  const [menuInline, setMenuInline] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const insets = useSafeAreaInsets();
   const update = useUpdateItem();
   const archiver = useUpdateItem();
@@ -381,21 +384,20 @@ function Editor({
   // ⋯ → Archive in one tap; the reason is optional and added on the page (D37).
   const archived = Boolean(entry.archivedAt);
   const toggleArchive = () => {
-    setMenuInline(false);
     if (dirty) return saveFirst();
     archiver.mutateAsync({ id: entry.id, version: entry.version, patch: archived ? restorePatch() : archivePatch() }).then(
       () => (archived ? showToast(`Back in ${ownershipLabel[entry.ownershipStatus]}`) : undefined),
       () => undefined,
     );
   };
-  const openMore = () => {
-    if (process.env.EXPO_OS === 'web') return setMenuInline((v) => !v);
-    Alert.alert(entry.name, undefined, [
-      ...(archived ? [] : [{ text: 'Where is it?', onPress: () => setPlacesOpen(true) }]),
-      { text: archived ? 'Bring it back' : 'Archive', onPress: toggleArchive },
-      { text: 'Remove from my products', style: 'destructive', onPress: askDelete },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+  // A spare, or another shade or size: the product's shades when it's in the catalogue, else New product filled in.
+  const addAnother = () => {
+    if (dirty) return saveFirst();
+    router.push(
+      entry.productId && entry.productIsPublic !== false
+        ? { pathname: '/add/[productId]', params: { productId: entry.productId, another: '1' } }
+        : anotherOne({ brand: entry.brand, name: entry.name, category: entry.category, variant: entry.variant }),
+    );
   };
   const savedBest = expiresOn(entry.openedOn, entry.lastsMonths, entry.packExpiresOn);
   const savedLeft = savedBest ? daysUntil(savedBest) : null;
@@ -453,7 +455,7 @@ function Editor({
       {/* Stays put while the page scrolls. First here, so a screen reader starts with Back. */}
       <View style={[styles.header, { height: insets.top + HEADER }, pastPhoto && styles.headerSolid]} pointerEvents="box-none">
         <IconButton icon="back" tone="white" size={44} iconSize={20} onPress={() => goBack()} accessibilityLabel="Back" />
-        <IconButton icon="more" tone="white" size={44} iconSize={20} onPress={openMore} accessibilityLabel="More" />
+        <IconButton icon="more" tone="white" size={44} iconSize={20} onPress={() => setMenuOpen(true)} accessibilityLabel="More" />
       </View>
       <Screen
         ref={scroller}
@@ -630,14 +632,6 @@ function Editor({
             <Button label="Cancel" variant="plain" onPress={() => setConfirmInline(false)} disabled={removing} />
           </View>
         ) : null}
-        {menuInline ? (
-          <View style={styles.confirm}>
-            {archived ? null : <Button label="Where is it?" variant="secondary" onPress={() => { setMenuInline(false); setPlacesOpen(true); }} />}
-            <Button label={archived ? 'Bring it back' : 'Archive'} variant="secondary" onPress={toggleArchive} />
-            <Button label="Remove from my products" variant="danger" onPress={() => { setMenuInline(false); askDelete(); }} />
-            <Button label="Cancel" variant="plain" onPress={() => setMenuInline(false)} />
-          </View>
-        ) : null}
         {archiver.isError ? <Notice>{toAppError(archiver.error).message}</Notice> : null}
         {removeError ? <Notice>{removeError}</Notice> : null}
 
@@ -812,6 +806,26 @@ function Editor({
           </>
         )}
       </Screen>
+
+      <Sheet visible={menuOpen} onClose={() => setMenuOpen(false)}>
+        {(close) => (
+          <>
+            {archived ? null : (
+              <>
+                <MenuRow icon="have" title="Where is it?" sub="Have, Want or Empties" onPress={() => close(() => setPlacesOpen(true))} />
+                <MenuRow icon="plus" title="Add another one" sub="A spare, or another shade or size" onPress={() => close(addAnother)} />
+              </>
+            )}
+            <MenuRow
+              icon="archive"
+              title={archived ? 'Bring it back' : 'Archive'}
+              sub={archived ? `To ${ownershipLabel[entry.ownershipStatus]}` : 'Put it away without using it up'}
+              onPress={() => close(toggleArchive)}
+            />
+            <MenuRow icon="trash" title="Remove from my products" sub="With your note, dates and photo" danger last onPress={() => close(askDelete)} />
+          </>
+        )}
+      </Sheet>
 
       {dirty || update.isError ? (
         <View style={[styles.saveBar, { paddingBottom: insets.bottom + space.md }]}>
