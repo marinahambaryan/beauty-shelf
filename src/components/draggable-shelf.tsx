@@ -25,6 +25,9 @@ const SWITCH_MARGIN = 14;
 /** How the others slide aside while you drag, and how long the product takes to settle when dropped. */
 const REFLOW_MS = 180;
 const SETTLE_MS = 160;
+/** Held this close to the edge of what you see, the page scrolls: up to MAX_SCROLL px a frame at the very edge. */
+const EDGE = 90;
+const MAX_SCROLL = 14;
 
 type Rect = { x: number; y: number; w: number; h: number };
 type Drag = { key: string; from: number; to: number; rects: Map<string, Rect>; photoHeight: number };
@@ -36,6 +39,14 @@ export type ShelfDropTarget = {
   prepare: () => void;
   /** The index a product dropped at this window point would take, or null when it's off the shelf. */
   indexAt: (x: number, y: number) => number | null;
+};
+
+/** What the shelf needs from the page to scroll it while a product is held near an edge. */
+export type ShelfPageScroll = {
+  /** The part of the page you can see, in window points. */
+  edges: () => { top: number; bottom: number };
+  /** Scrolls by this much, or as far as the page goes; returns how far it went. */
+  by: (dy: number) => number;
 };
 
 const tick = () => {
@@ -60,6 +71,7 @@ export function DraggableShelf({
   onEditingChange,
   onDragChange,
   dropTarget,
+  scroll,
   holdToDrag = true,
 }: {
   products: readonly ShelfProduct[];
@@ -72,6 +84,8 @@ export function DraggableShelf({
   /** Lets the page stop scrolling while a product is held. */
   onDragChange?: (dragging: boolean) => void;
   dropTarget?: RefObject<ShelfDropTarget | null>;
+  /** The page the shelf is on, so a product can be carried to a ledge you can't see yet. */
+  scroll?: RefObject<ShelfPageScroll | null>;
   /**
    * Outside edit mode, a long press picks the product up as edit mode starts. Off while the shelf
    * shows only some of your products (a kind, D78): the press opens edit mode on the whole shelf.
@@ -88,6 +102,10 @@ export function DraggableShelf({
   const reduceMotion = useReduceMotion();
   // Where the lifted product is, relative to where it was picked up (pan's value, readable).
   const offset = useRef({ x: 0, y: 0 });
+  // How far the page scrolled under the finger since then, where the finger is, and the scrolling itself.
+  const scrolled = useRef(0);
+  const fingerY = useRef<number | null>(null);
+  const frame = useRef<number | null>(null);
   // Set when the shelf itself takes over the touch from the product's cell (see shelfResponder).
   const handedOver = useRef(false);
   const keys = products.map((p) => p.key);
@@ -157,6 +175,8 @@ export function DraggableShelf({
     }
     pan.setValue({ x: 0, y: 0 });
     offset.current = { x: 0, y: 0 };
+    scrolled.current = 0;
+    fingerY.current = null;
     handedOver.current = false;
     lift.setValue(1);
     Animated.spring(lift, { toValue: 1.12, friction: 6, tension: 160, useNativeDriver: true }).start();
@@ -165,14 +185,38 @@ export function DraggableShelf({
     update({ key, from, to: from, rects: new Map(rects.current), photoHeight });
   };
 
-  const hover = (dx: number, dy: number) => {
+  const stopScrolling = () => {
+    if (frame.current !== null) cancelAnimationFrame(frame.current);
+    frame.current = null;
+  };
+  /** One step of scrolling while the finger is near an edge; goes on by itself until it leaves the edge. */
+  const scrollStep = () => {
+    frame.current = null;
+    const page = scroll?.current;
+    const y = fingerY.current;
+    if (!page || y === null || !dragRef.current) return;
+    const { top, bottom } = page.edges();
+    const pull = y < top + EDGE ? (y - top - EDGE) / EDGE : y > bottom - EDGE ? (y - bottom + EDGE) / EDGE : 0;
+    if (!pull) return;
+    const moved = page.by(Math.max(-1, Math.min(1, pull)) * MAX_SCROLL);
+    if (!moved) return;
+    scrolled.current += moved;
+    // Through the ref: the shelf has drawn itself again since this was scheduled.
+    handlers.current.hover(offset.current.x, offset.current.y, y);
+  };
+
+  const hover = (dx: number, dy: number, windowY: number) => {
     const d = dragRef.current;
     const start = d?.rects.get(d.key);
     if (!d || !start) return;
     offset.current = { x: dx, y: dy };
-    pan.setValue({ x: dx, y: dy });
+    // Lifting one that stands near an edge doesn't scroll until you move it.
+    fingerY.current = Math.hypot(dx, dy) > SLOP * 2 ? windowY : null;
+    if (frame.current === null && fingerY.current !== null) frame.current = requestAnimationFrame(() => handlers.current.scrollStep());
+    const down = dy + scrolled.current;
+    pan.setValue({ x: dx, y: down });
     const px = start.x + start.w / 2 + dx;
-    const py = start.y + start.h / 2 + dy;
+    const py = start.y + start.h / 2 + down;
     // Rows count more than columns: a product is dropped on the ledge your finger is on.
     const distTo = (r: Rect) => Math.hypot(r.x + r.w / 2 - px, (r.y + r.h / 2 - py) * 1.6);
     let best = d.to;
@@ -196,6 +240,8 @@ export function DraggableShelf({
   };
 
   const drop = (commit: boolean) => {
+    stopScrolling();
+    fingerY.current = null;
     const d = dragRef.current;
     if (!d) return;
     if (!commit && d.to !== d.from) {
@@ -222,10 +268,16 @@ export function DraggableShelf({
   };
 
   // Once a product is lifted, the shelf takes the touch over from its cell.
-  const handlers = useRef({ hover, drop });
+  const handlers = useRef({ hover, drop, scrollStep });
   useLayoutEffect(() => {
-    handlers.current = { hover, drop };
+    handlers.current = { hover, drop, scrollStep };
   });
+  useEffect(
+    () => () => {
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+    },
+    [],
+  );
   const base = useRef({ x: 0, y: 0 });
   // The handlers only read the refs while a product is dragged, never during render.
   // eslint-disable-next-line react-hooks/refs
@@ -239,7 +291,7 @@ export function DraggableShelf({
       onPanResponderGrant: () => {
         base.current = { ...offset.current };
       },
-      onPanResponderMove: (_e, g) => handlers.current.hover(base.current.x + g.dx, base.current.y + g.dy),
+      onPanResponderMove: (_e, g) => handlers.current.hover(base.current.x + g.dx, base.current.y + g.dy, g.moveY),
       onPanResponderTerminationRequest: () => false,
       onPanResponderRelease: () => {
         handedOver.current = false;
@@ -359,7 +411,7 @@ function DragCell({
   onLift: () => void;
   /** True once the shelf has taken the touch over (the cell then lets go without dropping). */
   isHandedOver: () => boolean;
-  onHover: (dx: number, dy: number) => void;
+  onHover: (dx: number, dy: number, windowY: number) => void;
   onDrop: (commit: boolean) => void;
   onRemove?: () => void;
   onStep: (by: -1 | 1) => void;
@@ -397,7 +449,7 @@ function DragCell({
         state.current.timer = setTimeout(liftNow, props.current.editing ? LIFT_IN_EDIT_MS : LIFT_AFTER_MS);
       },
       onPanResponderMove: (_e, g) => {
-        if (state.current.lifted) props.current.onHover(g.dx, g.dy);
+        if (state.current.lifted) props.current.onHover(g.dx, g.dy, g.moveY);
         else if (Math.abs(g.dx) > SLOP || Math.abs(g.dy) > SLOP) cancelTimer();
       },
       onPanResponderRelease: (_e, g) => {

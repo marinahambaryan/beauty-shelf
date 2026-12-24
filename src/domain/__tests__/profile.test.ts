@@ -77,7 +77,8 @@ describe('listLine', () => {
     expect(listLine(item({ openedOn: '2025-06-04' }), now).text).toBe('Opened 4 Jun 2025');
   });
   test('not opened, used up and want', () => {
-    expect(listLine(item({}), now).text).toBe('Not opened yet');
+    expect(listLine(item({}), now).text).toBe('No opening date');
+    expect(listLine(item({ packExpiresOn: '2099-12-31' }), now).text).toBe('Best before Dec 2099');
     expect(listLine(item({ ownershipStatus: 'finished', finishedAt: '2026-11-03' }), now).text).toBe('Used up 3 Nov');
     expect(listLine(item({ ownershipStatus: 'wishlist', notes: 'for summer' }), now).text).toBe('“for summer”');
     // D42: the same product on other tabs says where else it is.

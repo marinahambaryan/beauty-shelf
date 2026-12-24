@@ -97,7 +97,7 @@ export function Bottle({
             <Text style={[styles.labelText, { fontSize: 6 * scale, lineHeight: 7 * Math.max(scale, 1) }]} numberOfLines={1} ellipsizeMode="clip">
               {title}
             </Text>
-            <View style={styles.labelRule} />
+            {title || subtitle ? <View style={styles.labelRule} /> : null}
             <Text style={[styles.labelSub, { fontSize: 5 * scale, lineHeight: 6 * Math.max(scale, 1) }]} numberOfLines={1} ellipsizeMode="clip">
               {subtitle}
             </Text>

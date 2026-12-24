@@ -4,7 +4,7 @@ import { Alert, Animated, LayoutAnimation, Pressable, StyleSheet, Text, View, ty
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ActionToast } from '@/components/action-toast';
-import { DraggableShelf, type ShelfDropTarget } from '@/components/draggable-shelf';
+import { DraggableShelf, type ShelfDropTarget, type ShelfPageScroll } from '@/components/draggable-shelf';
 import { HaveTray, TRAY_HEIGHT, TrayGhost, type TrayItem } from '@/components/have-tray';
 import { KindFilter } from '@/components/kind-filter';
 import { NeedsCard } from '@/components/needs-you';
@@ -193,6 +193,29 @@ export default function HomeScreen() {
   const trayOpen = editing;
   useHideTabBar(trayOpen);
   const dropTarget = useRef<ShelfDropTarget>(null);
+  // Carrying a product to a ledge out of sight: the shelf scrolls the page through this.
+  const place = useRef({ y: 0, content: 0, view: 0, header: 0 });
+  const pageScroll = useRef<ShelfPageScroll>({
+    edges: () => ({ top: place.current.header, bottom: place.current.header + place.current.view }),
+    by: () => 0,
+  });
+  useLayoutEffect(() => {
+    // While you rearrange, the tray covers the bottom of the page.
+    const covered = trayOpen ? TRAY_HEIGHT + insets.bottom : 0;
+    pageScroll.current = {
+      edges: () => ({ top: place.current.header, bottom: place.current.header + place.current.view - covered }),
+      by: (dy) => {
+        const p = place.current;
+        const y = Math.max(0, Math.min(p.content - p.view, p.y + dy));
+        const moved = y - p.y;
+        if (moved) {
+          p.y = y;
+          scroller.current?.scrollTo({ y, animated: false });
+        }
+        return moved;
+      },
+    };
+  });
   const page = useRef<ComponentRef<typeof View>>(null);
   const origin = useRef({ x: 0, y: 0 });
   const [ghost, setGhost] = useState<TrayItem | null>(null);
@@ -233,7 +256,10 @@ export default function HomeScreen() {
 
   return (
     <View ref={page} style={styles.page}>
-      <View style={[styles.header, scrolled && styles.headerOver, { paddingTop: insets.top + space.sm }]}>
+      <View
+        onLayout={(e) => (place.current.header = e.nativeEvent.layout.height)}
+        style={[styles.header, scrolled && styles.headerOver, { paddingTop: insets.top + space.sm }]}
+      >
         <View style={styles.titleRow}>
           <Text style={[styles.tabLabel, styles.tabLabelOn, styles.title]} accessibilityRole="header">
             Routine
@@ -260,7 +286,16 @@ export default function HomeScreen() {
         topStrip={false}
         scrollEnabled={!dragging}
         scrollEventThrottle={32}
-        onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 4)}
+        onScroll={(e) => {
+          const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+          setScrolled(contentOffset.y > 4);
+          // While a product is held the shelf does the scrolling, and knows better than this late report.
+          if (!dragging) place.current.y = contentOffset.y;
+          place.current.content = contentSize.height;
+          place.current.view = layoutMeasurement.height;
+        }}
+        onContentSizeChange={(_w, h) => (place.current.content = h)}
+        onLayout={(e) => (place.current.view = e.nativeEvent.layout.height)}
         contentStyle={[styles.content, trayOpen && { paddingBottom: TRAY_HEIGHT + insets.bottom + space.xl }]}
       >
         {arranged ? (
@@ -347,6 +382,7 @@ export default function HomeScreen() {
                 holdToDrag={!shownKind}
                 onDragChange={setDragging}
                 dropTarget={dropTarget}
+                scroll={pageScroll}
               />
             </View>
           </>

@@ -125,7 +125,8 @@ export function listLine(item: ProfileItem, now: Date = new Date(), tab: Ownersh
   if (item.openedOn) {
     return { text: withNote(`Opened ${short(item.openedOn, now)}${best ? ` · best before ${monthYear(best)}` : ''}`), warn: false };
   }
-  return { text: withNote('Not opened yet'), warn: false };
+  // It may be open: nobody said when. A date on the pack is still worth showing.
+  return { text: withNote(best ? `Best before ${monthYear(best)}` : 'No opening date'), warn: false };
 }
 
 /** A tab's custom order after moving one item, from what's on screen now. */
