@@ -44,7 +44,7 @@ import { personalProductSchema, type PersonalProductForm, type PersonalProductIn
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
 import { addNewToCatalogue } from '@/data/submissions';
-import { findNames, findOnline, onlineMessage, shopName, takeOnlineChoice, type OnlineFailure, type OnlinePhoto } from '@/data/find-online';
+import { chosenFirst, findNames, findOnline, nameForPhoto, onlineMessage, shopName, takeOnlineChoice, type OnlineFailure, type OnlinePhoto, type PhotoSource } from '@/data/find-online';
 import { distinctiveWords, isShortName, type NameCandidate } from '@/domain/product-names';
 import { normalize as norm, sameName } from '@/domain/duplicates';
 import { packReadMessage, readPack } from '@/data/read-pack';
@@ -101,6 +101,8 @@ export default function AddManuallyScreen() {
   const [found, setFound] = useState<{ key: string; photos: OnlinePhoto[]; failed: OnlineFailure | null } | null>(null);
   const [foundAttempt, setFoundAttempt] = useState(0);
   const [pickedOnline, setPickedOnline] = useState<string | null>(null);
+  // The page that photo is from: its title is the first full name offered (D112).
+  const [pickedSource, setPickedSource] = useState<{ source: PhotoSource; thumb: string | null } | null>(null);
   // Their own photo set aside while a found one is used, so tapping it again brings theirs back.
   const [mineBefore, setMineBefore] = useState<string | null>(null);
   // A found photo's cut-out, made as soon as it's picked so the photo square shows it standing on
@@ -194,6 +196,7 @@ export default function AddManuallyScreen() {
       if (!choice.photo) return;
       setPolaroid(Boolean(choice.polaroid));
       setPickedOnline(choice.photo);
+      setPickedSource(choice.source ? { source: choice.source, thumb: choice.photoThumb } : null);
       setLoadingOnline(true);
       const thumb = choice.photoThumb;
       photoFromUrl(choice.photo)
@@ -245,6 +248,7 @@ export default function AddManuallyScreen() {
       setFromShop(false);
       setFromOnline(false);
       setPickedOnline(null);
+      setPickedSource(null);
       setMineBefore(null);
       setFormCut(null);
       return;
@@ -259,6 +263,7 @@ export default function AddManuallyScreen() {
         setFromOnline(true);
         setPolaroid(false);
         setPickedOnline(p.full);
+        setPickedSource({ source: { title: p.title, page: p.page, host: p.host }, thumb: p.thumb });
         setReadError(null);
         setFilledFromPhoto(false);
         setFormCut({ photo: x.uri, pending: true, uri: null, base64: null, reason: null });
@@ -307,6 +312,7 @@ export default function AddManuallyScreen() {
     setFromShop(false);
     setPolaroid(false);
     setPickedOnline(null);
+    setPickedSource(null);
     setMineBefore(null);
     setFormCut(null);
     setFromOnline(false);
@@ -422,7 +428,9 @@ export default function AddManuallyScreen() {
         // Only the best-known one's word: more and too little is left to find.
         const exclude = known.length ? distinctiveWords(known[0]!, ask.typed).slice(0, 1) : [];
         void findNames(requireSupabase(), { brand: ask.brand, name: ask.typed, shade: values.shade || null, exclude }).then((found) => {
-          const names = found.filter((n) => !known.some((k) => sameName(n.name, k)));
+          // The chosen photo's own page names it first (D112).
+          const fromPhoto = pickedOnline && pickedSource ? nameForPhoto(pickedSource.source, { full: pickedOnline, thumb: pickedSource.thumb }, ask.brand, ask.typed) : null;
+          const names = chosenFirst(found, fromPhoto).filter((n) => !known.some((k) => sameName(n.name, k)));
           // Nothing here and nothing online: "Keep what you typed" would be the only choice, so it's added.
           if (!closes.length && !names.length) {
             setWhich(null);

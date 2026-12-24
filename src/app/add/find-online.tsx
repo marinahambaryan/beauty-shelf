@@ -131,6 +131,7 @@ export default function FindOnlineScreen() {
       photoThumb: chosen ? chosen.thumb : null,
       shops: shopsToOffer.filter((s) => kept.has(s.url)).map((s) => ({ url: s.url, shop: shopName(s.host) })),
       polaroid: Boolean(chosen && cutUriNow && look === 'polaroid'),
+      source: chosen ? { title: chosen.title, page: chosen.page, host: chosen.host } : null,
     });
     goBack('/add/manual');
   };

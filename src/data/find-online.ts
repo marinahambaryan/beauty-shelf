@@ -1,6 +1,7 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
-import { nameCandidates, type NameCandidate } from '@/domain/product-names';
+import { sameName } from '@/domain/duplicates';
+import { brandAsWritten, nameCandidates, nameFromTitle, type NameCandidate } from '@/domain/product-names';
 import type { Supabase } from '@/lib/supabase';
 
 /** A product photo found online. Only ever kept as the person's own private Polaroid (D81). */
@@ -67,6 +68,36 @@ export async function findNames(db: Supabase, q: OnlineQuery): Promise<NameCandi
   return nameCandidates(q.brand, q.name, [...result.found.shops, ...photoPages], result.found.photos);
 }
 
+/** The page a chosen photo came from: its title names the product (D112). */
+export type PhotoSource = { title: string; page: string; host: string };
+
+/**
+ * The name the chosen photo's own page gives the product (D112), as a full-name choice with
+ * that page as its shop. Null when its title (or, without one, its address) doesn't name it.
+ */
+export function nameForPhoto(
+  source: PhotoSource,
+  photo: { full: string; thumb: string | null },
+  brand: string,
+  typed: string,
+): NameCandidate | null {
+  const title = source.title || slugTitle(source.page);
+  const name = title ? nameFromTitle(title, brand, typed) : null;
+  if (!name) return null;
+  return { name, brand: brandAsWritten(title, brand), shops: [{ url: source.page, host: source.host }], photo: photo.full, photoThumb: photo.thumb };
+}
+
+/**
+ * Full names with the chosen photo's first (D112). If another site uses the same name, they're
+ * one choice: its shops are added and the chosen photo stays.
+ */
+export function chosenFirst(names: readonly NameCandidate[], chosen: NameCandidate | null): NameCandidate[] {
+  if (!chosen) return [...names];
+  const same = names.find((n) => sameName(n.name, chosen.name));
+  const shops = [...chosen.shops, ...(same?.shops ?? []).filter((s) => !chosen.shops.some((c) => c.host === s.host))];
+  return [{ ...chosen, brand: chosen.brand ?? same?.brand ?? null, shops }, ...names.filter((n) => n !== same)];
+}
+
 /** The product part of a page address as words: ".../products/birch-moisturizing-toner?x" → "birch moisturizing toner". */
 export function slugTitle(url: string): string {
   try {
@@ -106,6 +137,8 @@ export type OnlineChoice = {
   shops: { url: string; shop: string }[];
   /** They chose to show it as a Polaroid over its cut-out (D85). */
   polaroid?: boolean;
+  /** The page the chosen photo is from (D112). */
+  source?: PhotoSource | null;
 };
 
 let pending: OnlineChoice | null = null;
