@@ -32,20 +32,32 @@ export type ProfileItem = {
   position: number | null;
   createdAt: string;
   updatedAt: string;
+  /** When it arrived where it is now, and when it went on your list (D111; kept by the database). */
+  movedInAt?: string | null;
+  listedAt?: string | null;
 };
 
-const newestFirst = (a: ProfileItem, b: ProfileItem) => b.createdAt.localeCompare(a.createdAt);
+/**
+ * When a product arrived on this tab (D111): moved into Have, put on your list, used up. So
+ * "Recently added" shows a product you just moved at the top, not where it first came in.
+ */
+export function arrivedOn(item: ProfileItem, tab?: OwnershipStatus): string {
+  const moved = item.movedInAt ?? item.createdAt;
+  if (tab === 'wishlist') return item.ownershipStatus === 'wishlist' ? moved : (item.listedAt ?? moved);
+  if (tab === 'finished') return item.ownershipStatus === 'finished' ? moved : (item.finishedAt ?? moved);
+  return moved;
+}
 
 /**
  * One tab's items in the chosen order. Custom: items you haven't placed yet (just added
  * or just moved here) first, newest first, then your order. Expiring: opened items by
  * best-before date, soonest first, then the rest by name.
  */
-export function sortProfile<T extends ProfileItem>(items: readonly T[], sort: ProfileSort): T[] {
+export function sortProfile<T extends ProfileItem>(items: readonly T[], sort: ProfileSort, tab?: OwnershipStatus): T[] {
   const copy = [...items];
   switch (sort) {
     case 'added':
-      return copy.sort(newestFirst);
+      return copy.sort((a, b) => arrivedOn(b, tab).localeCompare(arrivedOn(a, tab)));
     case 'expiring': {
       const byName = sortLibrary(copy, 'name');
       const dated = byName

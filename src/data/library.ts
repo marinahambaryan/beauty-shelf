@@ -86,13 +86,16 @@ export type LibraryEntry = {
   position: number | null;
   createdAt: string;
   updatedAt: string;
+  /** When it arrived where it is, and when it went on your list (D111). */
+  movedInAt: string | null;
+  listedAt: string | null;
   version: number;
 };
 
 const LIBRARY_SELECT = `
   id, catalog_variant_id, personal_product_id, photo_path, ownership_status, usage_status, rating, notes, repurchase_intent,
   finished_at, opened_on, lasts_months, pack_expires_on, keep_own_photo, show_polaroid, position, created_at, updated_at, version,
-  archived_at, archive_reason, archive_note, lent_to, remind_on, on_list, times_used_up,
+  archived_at, archive_reason, archive_note, lent_to, remind_on, on_list, times_used_up, moved_in_at, listed_at,
   product_variants(label, image_url, product_id, products(name, category, image_url, image_credit, source_url, is_public, brands(name))),
   personal_products(brand_name, name, category, variant_label, image_path, source_url, linked_variant_id,
     linked:product_variants(label, image_url, product_id, products(name, image_url, image_needs_review, image_credit, source_url, is_public, brands(name))))
@@ -135,6 +138,8 @@ export async function listLibrary(db: Supabase): Promise<LibraryEntry[]> {
       timesUsedUp: row.times_used_up,
       position: row.position,
       createdAt: row.created_at,
+      movedInAt: row.moved_in_at,
+      listedAt: row.listed_at,
       updatedAt: row.updated_at,
       version: row.version,
     };

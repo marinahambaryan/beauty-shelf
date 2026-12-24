@@ -87,7 +87,7 @@ export default function ProfileScreen() {
     for (const e of data) for (const t of TAB_ORDER) if (isIn(e, t)) c[t] += 1;
     return c;
   }, [data]);
-  const items = useMemo(() => sortProfile(data.filter((e) => isIn(e, status)), sort), [data, status, sort]);
+  const items = useMemo(() => sortProfile(data.filter((e) => isIn(e, status)), sort, status), [data, status, sort]);
 
   const shelfProducts = useMemo(
     () =>
