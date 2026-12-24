@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
-import { archiveLine } from '@/domain/archive';
+import { archivedTitle } from '@/domain/archive';
 import type { LibraryEntry } from '@/data/library';
 import { useUpdateItem } from '@/data/mutations';
 import {
@@ -119,7 +119,7 @@ export function ArchivedPanel({ entry, ready }: { entry: LibraryEntry; ready: ()
         <Icon name="archive" size={14} color={colors.inkSoft} strokeWidth={2} />
         <Text style={styles.panelKicker}>ARCHIVED</Text>
       </View>
-      <Text style={styles.panelTitle}>{archiveLine({ ...entry, archiveNote: null })}</Text>
+      <Text style={styles.panelTitle}>{archivedTitle(entry)}</Text>
       {lent && entry.remindOn ? <Text style={styles.panelSub}>{`We’ll remind you on ${dateLabel(entry.remindOn)}`}</Text> : null}
       {entry.archiveNote ? <Text style={styles.panelNote}>{entry.archiveNote}</Text> : null}
       {error ? <Notice>{error}</Notice> : null}

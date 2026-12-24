@@ -237,7 +237,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: space.xl },
   title: { ...text.section, color: colors.ink },
   hint: { ...text.caption, color: colors.inkSoft },
-  chips: { marginTop: 10, paddingLeft: space.xl },
+  chips: { marginTop: 10, paddingHorizontal: space.xl },
   strip: { gap: 10, paddingHorizontal: space.xl, paddingTop: space.md },
   card: { width: 76 },
   cardArt: {

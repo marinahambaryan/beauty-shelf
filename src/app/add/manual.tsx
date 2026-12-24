@@ -1124,14 +1124,14 @@ export default function AddManuallyScreen() {
             <WhenPicker question="About when did you use it up?" value={usedOn} onChange={(iso) => put({ usedUp: 'date', finishedOn: iso })} />
           </ExpiryRow>
           <ExpiryRow
-            label="Buy again"
-            value={extras.again ? (extras.again === 'unsure' ? 'Maybe' : repurchaseLabel[extras.again]) : 'Add'}
+            label="Buy again?"
+            value={extras.again ? repurchaseLabel[extras.again] : 'Add'}
             sub={extras.again === 'yes' || extras.again === 'unsure' ? 'It goes in Want too' : undefined}
             open={openRow === 'again'}
             onPress={() => toggle('again')}
           >
             <Chips
-              options={REPURCHASE_INTENTS.map((r) => ({ value: r, label: r === 'unsure' ? 'Maybe' : repurchaseLabel[r] }))}
+              options={REPURCHASE_INTENTS.map((r) => ({ value: r, label: repurchaseLabel[r] }))}
               value={extras.again}
               onChange={(r) => put({ again: r })}
               onClear={() => put({ again: null })}
@@ -1302,9 +1302,10 @@ const styles = StyleSheet.create({
   standingNote: { ...text.caption, color: colors.inkSoft, position: 'absolute', top: space.sm, left: 0, right: 0, textAlign: 'center' },
   standChoice: { gap: space.sm },
   foundEmpty: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  foundCell: { width: 76, gap: 4, alignItems: 'center' },
+  // Four fit side by side; on the narrowest phones they get a little narrower instead of running off the card.
+  foundCell: { width: 76, flexShrink: 1, gap: 4, alignItems: 'center' },
   foundTile: {
-    width: 76,
+    width: '100%',
     height: 92,
     borderRadius: radius.md,
     borderWidth: 1,
@@ -1316,7 +1317,7 @@ const styles = StyleSheet.create({
   },
   foundTileOn: { borderWidth: 2.5, borderColor: colors.ink },
   foundImage: { width: '90%', height: '90%' },
-  foundHost: { ...text.caption, color: colors.inkSoft, maxWidth: 76 },
+  foundHost: { ...text.caption, color: colors.inkSoft, maxWidth: '100%', textAlign: 'center' },
   foundMore: { backgroundColor: colors.wash, gap: 2 },
   foundMoreLine: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   findRow: {

@@ -642,7 +642,9 @@ export function Chips<T extends string>({
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chips}
+        // Scrolls to the screen's edges, past the page's side margins.
+        style={styles.chipsScroll}
+        contentContainerStyle={[styles.chips, styles.chipsInset]}
         accessibilityRole={role}
         accessibilityLabel={accessibilityLabel}
       >
@@ -849,6 +851,8 @@ const styles = StyleSheet.create({
   showButton: { minHeight: touchTarget, justifyContent: 'center', paddingLeft: space.sm },
   notice: { padding: space.lg, borderRadius: radius.md },
   chips: { flexDirection: 'row', gap: space.sm },
+  chipsScroll: { marginHorizontal: -space.xl, flexGrow: 0 },
+  chipsInset: { paddingHorizontal: space.xl },
   chip: { minHeight: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center' },
   chipSelected: { backgroundColor: colors.ink },
   chipWithIcon: { flexDirection: 'row', gap: 6, minHeight: 40, paddingLeft: 10, paddingRight: 14 },

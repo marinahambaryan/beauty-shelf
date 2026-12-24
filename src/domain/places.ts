@@ -26,15 +26,21 @@ export function isIn(e: Placed, place: OwnershipStatus): boolean {
 
 /**
  * What "Remove from your products?" says goes with it. A product you used up leaves Empties too:
- * it's one product in several places (D42), not a copy in each.
+ * it's one product in several places (D42), not a copy in each. One you added that isn't public
+ * yet can't be found in search afterwards, so it says so.
  */
-export function removeBody(e: Placed & { notes: string | null; rating: number | null }): string {
+export function removeBody(
+  e: Placed & { notes: string | null; rating: number | null; source?: 'catalog' | 'personal'; productIsPublic?: boolean | null },
+): string {
+  const hidden = e.source === 'personal' && !e.productIsPublic;
   const used = usedUpCount(e) > 0;
   const leaves = [used ? 'Empties' : null, e.ownershipStatus === 'owned' ? 'your shelf' : null].filter(Boolean).join(' and ');
   return [
     e.notes || e.rating ? 'Your notes and rating go too.' : null,
     leaves ? `It leaves ${leaves} too${used ? ', and its used-up count goes' : ''}.` : null,
-    'It stays in Beauty Shelf, and a review you shared stays.',
+    hidden
+      ? 'It isn’t in search yet, so to have it back you’d add it again.'
+      : 'It stays in Beauty Shelf, and a review you shared stays.',
   ]
     .filter(Boolean)
     .join(' ');
