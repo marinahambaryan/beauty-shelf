@@ -102,10 +102,11 @@ describe('privacy', () => {
     await admin.query(`insert into storage.objects (bucket_id, name) values
       ('product-photos', $1), ('product-photos', $2)`, [`${alice}/a.jpg`, `${alice}/private.jpg`]);
     const sub = await submit(alice, pp);
-    const seen = await as(owner, (q) => q(`select name from storage.objects where bucket_id = 'product-photos'`));
+    // Only this person's: the other test files share the database, and their shared photos are for admins to see.
+    const seen = await as(owner, (q) => q(`select name from storage.objects where bucket_id = 'product-photos' and name like $1`, [`${alice}/%`]));
     assert.deepEqual(seen.map((r) => r.name), [`${alice}/a.jpg`]);
     await as(owner, (q) => q('select admin_reject_submission($1)', [sub]));
-    const after = await as(owner, (q) => q(`select name from storage.objects where bucket_id = 'product-photos'`));
+    const after = await as(owner, (q) => q(`select name from storage.objects where bucket_id = 'product-photos' and name like $1`, [`${alice}/%`]));
     assert.deepEqual(after, []);
   });
 
