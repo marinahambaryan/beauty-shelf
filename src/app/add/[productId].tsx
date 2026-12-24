@@ -117,7 +117,7 @@ export default function AddProductScreen() {
             {photo ? (
               <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="contain" transition={150} />
             ) : (
-              <Bottle uri={null} category={p.category} name={p.name} sub={shown && !single ? variantName(shown) : null} scale={2} />
+              <Bottle uri={null} category={p.category} name={p.name} sub={variant && !single ? variantName(variant) : null} scale={2} />
             )}
           </View>
           <CreditBadge credit={shown?.imageUrl ? null : (p.imageCredit ?? null)} sourceUrl={p.sourceUrl} />

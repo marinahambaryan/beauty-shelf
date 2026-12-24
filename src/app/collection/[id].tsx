@@ -164,7 +164,7 @@ function Detail({ collection, library }: { collection: CollectionSummary; librar
             isShelf
               ? 'Tap the pencil to choose what stands on your shelf.'
               : isShopping
-                ? 'Add products you want to buy from your library, or from a product page.'
+                ? 'Add products you want to buy from Want or Have, or from a product page.'
                 : 'Add products from your library.'
           }
           action={isShelf ? undefined : <Button label="Add products" onPress={addProducts} />}
@@ -337,7 +337,7 @@ function ShoppingList({ items }: { items: DisplayItem[] }) {
             </View>
             {it.checked && confirming !== it.key ? (
               <View style={styles.bought}>
-                <TextAction label="Bought it — add to library" onPress={() => setConfirming(it.key)} />
+                <TextAction label="Bought it: move to Have" onPress={() => setConfirming(it.key)} />
               </View>
             ) : null}
             {confirming === it.key ? (

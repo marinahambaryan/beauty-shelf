@@ -522,14 +522,18 @@ function Editor({
           {/* Added yourself: only the people who have it see it until an admin publishes it (D88). */}
           {entry.personalProductId && entry.productId ? (
             entry.productIsPublic === false ? (
-              <View
-                style={styles.inCatalogue}
-                accessible
-                accessibilityLabel="Only you. Only people who have this product can see it, until it's published."
+              <Pressable
+                style={({ pressed }) => [styles.inCatalogue, pressed && styles.pressed]}
+                hitSlop={8}
+                onPress={() =>
+                  Alert.alert('Only you see it for now', 'Once we’ve checked it, others can find it in search. Your notes, dates and rating stay private.', [{ text: 'OK' }])
+                }
+                accessibilityRole="button"
+                accessibilityLabel="Only you for now. What this means"
               >
                 <Icon name="lock" size={13} strokeWidth={2.4} />
-                <Text style={styles.inCatalogueLabel}>Only you</Text>
-              </View>
+                <Text style={styles.inCatalogueLabel}>Only you for now</Text>
+              </Pressable>
             ) : (
               <View style={styles.inCatalogue} accessible accessibilityLabel="Public. Anyone can find it.">
                 <Icon name="globe" size={13} strokeWidth={2.4} />

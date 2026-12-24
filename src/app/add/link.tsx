@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FunctionsFetchError } from '@supabase/supabase-js';
@@ -8,8 +8,11 @@ import { FunctionsFetchError } from '@supabase/supabase-js';
 import { Icon } from '@/components/icons';
 import { AppText, Button, Notice, Screen, TextField, TopBar } from '@/components/ui';
 import { catalogImageUrl } from '@/data/images';
+import { useLibrary } from '@/data/queries';
 import { linkErrorMessage, LinkLookupError, lookupLink, type LinkLookup } from '@/data/links';
 import { normaliseLink, siteOf } from '../../../supabase/functions/_shared/product-page';
+import { entryByProduct } from '@/domain/duplicates';
+import { ownershipLabel } from '@/domain/library';
 import { requireSupabase } from '@/lib/supabase';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
@@ -55,6 +58,12 @@ export default function AddFromLinkScreen() {
   const [link, setLink] = useState(params.url ?? '');
   const [state, setState] = useState<State>({ phase: 'idle' });
   const looking = state.phase === 'looking';
+  // You may have the product the link is for already: say so, and open it rather than add a second.
+  const library = useLibrary();
+  const have = useMemo(() => {
+    const id = state.phase === 'match' ? state.result.match?.productId : undefined;
+    return id ? (entryByProduct(library.data ?? []).get(id) ?? null) : null;
+  }, [library.data, state]);
 
   // Goes up when the page is closed or the link is changed: an answer for before that opens nothing.
   const turn = useRef(0);
@@ -132,9 +141,9 @@ export default function AddFromLinkScreen() {
 
       {state.phase === 'match' && state.result.match ? (
         <View style={styles.match}>
-          <Text style={styles.kicker}>ALREADY IN THE CATALOGUE</Text>
+          <Text style={styles.kicker}>{have ? 'YOU ALREADY ADDED IT' : 'ALREADY IN THE CATALOGUE'}</Text>
           <Text style={styles.title} accessibilityRole="header">
-            Is it this one?
+            {have ? `It’s in ${have.archivedAt ? 'Archived' : ownershipLabel[have.ownershipStatus]}` : 'Is it this one?'}
           </Text>
           <View style={styles.card}>
             <View style={styles.thumb}>
@@ -147,14 +156,17 @@ export default function AddFromLinkScreen() {
             <View style={styles.flex}>
               <Text style={styles.cardBrand}>{state.result.match.brand}</Text>
               <Text style={styles.cardName}>{state.result.match.name}</Text>
+              {have?.variant ? <Text style={styles.cardBrand}>{have.variant}</Text> : null}
             </View>
           </View>
           <Text style={styles.small}>
             {state.result.match.variantId ? 'Same barcode as your link. ' : 'Same brand and name as your link. '}
-            Adding this one keeps ratings and reviews together.
+            {have ? 'Open it, or add another shade, size or a spare.' : 'Adding this one keeps ratings and reviews together.'}
           </Text>
+          {have ? <Button label="Open it" onPress={() => router.replace({ pathname: '/item/[id]', params: { id: have.id } })} /> : null}
           <Button
-            label="Add this one"
+            label={have ? 'Add another one' : 'Add this one'}
+            variant={have ? 'secondary' : 'primary'}
             onPress={() => {
               const m = state.result.match!;
               router.replace({ pathname: '/add/[productId]', params: { productId: m.productId, ...(m.variantId ? { variantId: m.variantId } : {}) } });

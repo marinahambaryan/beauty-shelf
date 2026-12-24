@@ -1,4 +1,4 @@
-import { catalogueQueries, closestFit, entryByProduct, findSame, nameFits, normalize, sameBrand, sameName, sameProduct } from '../duplicates';
+import { catalogueQueries, closestFit, entryByProduct, findAllSame, findSame, nameFits, normalize, sameBrand, sameName, sameProduct } from '../duplicates';
 
 describe('same product (D69)', () => {
   test('normalize', () => {
@@ -40,6 +40,16 @@ describe('same product (D69)', () => {
     expect(findSame(items, { brand: 'cerave', name: 'moisturising cream' })?.id).toBe(2);
     expect(findSame(items.slice(0, 1), { brand: 'cerave', name: 'moisturising cream' })?.id).toBe(1);
     expect(findSame(items, { brand: 'Purito', name: 'Cream' })).toBeNull();
+  });
+  test('two shades of the same product: the one in Have comes first, archived last', () => {
+    const p = { brand: 'Rare Beauty', name: 'Soft Pinch Liquid Blush', archivedAt: null };
+    const shades = [
+      { ...p, id: 'old', ownershipStatus: 'owned' as const, archivedAt: '2026-01-01' },
+      { ...p, id: 'want', ownershipStatus: 'wishlist' as const },
+      { ...p, id: 'have', ownershipStatus: 'owned' as const },
+    ];
+    expect(findSame(shades, p)?.id).toBe('have');
+    expect(findAllSame(shades, p).map((s) => s.id)).toEqual(['have', 'want', 'old']);
   });
   test('catalogue queries, most precise first', () => {
     expect(catalogueQueries({ brand: 'Purito Seoul', name: 'Bamboo Panthenol Cream' })).toEqual([

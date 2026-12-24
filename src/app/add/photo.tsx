@@ -11,7 +11,7 @@ import { searchBrandFor, searchCatalogueFor } from '@/data/find-existing';
 import type { LibraryEntry } from '@/data/library';
 import { useLibrary } from '@/data/queries';
 import { packReadMessage, readPack, type PackGuess, type PackRead } from '@/data/read-pack';
-import { entryByProduct, findSame } from '@/domain/duplicates';
+import { entryByProduct, findAllSame } from '@/domain/duplicates';
 import { categoryLabel, ownershipLabel } from '@/domain/library';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
@@ -48,9 +48,12 @@ export default function SearchByPhotoScreen() {
   const library = useLibrary();
   const entries = useMemo(() => library.data ?? [], [library.data]);
 
-  const take = async (source: 'camera' | 'library') => {
+  // "Try another photo" goes back to where this one came from.
+  const from = useRef<'camera' | 'library'>('camera');
+  const take = async (source: 'camera' | 'library', unasked = false) => {
+    from.current = source;
     try {
-      const photo = await pickPhoto(source);
+      const photo = await pickPhoto(source, { unasked });
       if (!photo) return;
       setState({ phase: 'reading', uri: photo.uri });
       const result = await readPack(requireSupabase(), photo.uri);
@@ -69,7 +72,7 @@ export default function SearchByPhotoScreen() {
   useEffect(() => {
     if (opened.current) return;
     opened.current = true;
-    void take('camera');
+    void take('camera', true);
   });
 
   const done = state.phase === 'done' ? state : null;
@@ -91,12 +94,15 @@ export default function SearchByPhotoScreen() {
     setState((s) => (s.phase === 'done' && s.uri === done.uri ? { ...s, answer: 'yes', results, brandOnly: false, searching: false } : s));
   };
   // Yours already: one you added yourself with the same brand and name, or a catalogue product in your library.
-  const mine: LibraryEntry | null = useMemo(() => {
-    if (!known.brand || !known.name) return null;
-    return findSame(entries, { brand: known.brand, name: known.name });
+  // Every shade or spare of it, so the right one can be opened.
+  const mine: LibraryEntry[] = useMemo(() => {
+    if (!known.brand || !known.name) return [];
+    return findAllSame(entries, { brand: known.brand, name: known.name });
   }, [entries, known.brand, known.name]);
   const inLibrary = useMemo(() => entryByProduct(entries), [entries]);
-  const results = (done?.results ?? []).filter((r) => r.productId !== mine?.productId);
+  const results = (done?.results ?? []).filter((r) => !mine.some((m) => m.productId === r.productId));
+  const anotherOf = mine.find((m) => m.productId && m.productIsPublic !== false)?.productId ?? null;
+  const shownCount = mine.length + results.length;
 
   const addMine = () => {
     if (!done) return;
@@ -107,7 +113,7 @@ export default function SearchByPhotoScreen() {
         photo: done.uri,
         // Shown what's there and none was it, so it isn't asked again. With nothing shown (the search
         // may have failed) the form checks once more before saving.
-        ...(mine || results.length ? { checked: '1' } : {}),
+        ...(shownCount ? { checked: '1' } : {}),
         ...(known.brand ? { brand: known.brand } : {}),
         ...(known.name ? { name: known.name } : {}),
         ...(read?.variant ? { variant: read.variant } : {}),
@@ -154,9 +160,9 @@ export default function SearchByPhotoScreen() {
                 ) : null}
               </>
             ) : (
-              <Text style={styles.soft}>{done?.error ?? 'We couldn’t read the name on this photo.'}</Text>
+              <Text style={styles.soft}>{asking ? 'The name isn’t printed on it.' : (done?.error ?? 'We couldn’t read the name on this photo.')}</Text>
             )}
-            {done ? <TextAction label="Try another photo" onPress={() => void take('camera')} /> : null}
+            {done ? <TextAction label="Try another photo" onPress={() => void take(from.current)} /> : null}
           </View>
         </View>
       )}
@@ -167,7 +173,7 @@ export default function SearchByPhotoScreen() {
           <Text style={[styles.title, styles.centerText]} accessibilityRole="header">
             {`Is it ${guess.brand} ${guess.name}?`}
           </Text>
-          <Text style={[styles.soft, styles.centerText]}>Our guess from how the pack looks. Its name isn’t printed on it.</Text>
+          <Text style={[styles.soft, styles.centerText]}>Our guess, from how the pack looks.</Text>
           <View style={styles.guessButtons}>
             <Button label="Yes, that’s it" onPress={() => void answer(true)} />
             <Button label="No, something else" variant="secondary" onPress={() => void answer(false)} />
@@ -175,20 +181,27 @@ export default function SearchByPhotoScreen() {
         </View>
       ) : null}
 
-      {done && !asking && (mine || results.length) ? (
+      {done && !asking && shownCount ? (
         <Text style={[styles.title, styles.question]} accessibilityRole="header">
-          Is it one of these?
+          {shownCount === 1 ? 'Is it this one?' : 'Is it one of these?'}
         </Text>
       ) : null}
 
-      {done && !asking && mine ? (
+      {done && !asking && mine.length ? (
         <View style={styles.section}>
           <Text style={styles.kicker}>ALREADY YOURS</Text>
-          <ResultRow
-            entryOrProduct={{ brand: mine.brand, name: mine.name, uri: mine.imageUrl, own: mine.ownPhoto, category: mine.category }}
-            where={mine.archivedAt ? 'Archived' : ownershipLabel[mine.ownershipStatus]}
-            onPress={() => openEntry(mine.id)}
-          />
+          {mine.map((m) => (
+            <ResultRow
+              key={m.id}
+              entryOrProduct={{ brand: m.brand, name: m.name, uri: m.imageUrl, own: m.ownPhoto, category: m.category }}
+              variant={m.variant}
+              where={m.archivedAt ? 'Archived' : ownershipLabel[m.ownershipStatus]}
+              onPress={() => openEntry(m.id)}
+            />
+          ))}
+          {anotherOf ? (
+            <TextAction label="Add another shade or a spare" onPress={() => router.push({ pathname: '/add/[productId]', params: { productId: anotherOf } })} />
+          ) : null}
         </View>
       ) : null}
 
@@ -222,16 +235,14 @@ export default function SearchByPhotoScreen() {
 
       {done && !asking && !searching ? (
         <View style={styles.section}>
-          {mine || results.length ? null : (
-            <Text style={styles.title}>{known.name ? 'Not in Beauty Shelf yet' : 'Add it as new'}</Text>
-          )}
+          {shownCount || !known.name ? null : <Text style={styles.title}>Not in Beauty Shelf yet</Text>}
           <Button
-            label={mine || results.length ? 'None of these · add it as new' : 'Add it as new'}
-            variant={mine || results.length ? 'secondary' : 'primary'}
+            label={shownCount ? shownCount === 1 ? 'No, add it as new' : 'None of these · add it as new' : known.name ? 'Add it as new' : 'Type the name'}
+            variant={shownCount ? 'secondary' : 'primary'}
             onPress={addMine}
           />
           <Text style={[styles.soft, styles.centerText]}>
-            {known.name ? 'The form opens filled in from your photo.' : 'Your photo comes with you. Type the name.'}
+            {known.name ? 'The form opens filled in from your photo.' : 'Your photo comes with you.'}
           </Text>
           <TextAction label="Paste a link instead" onPress={() => router.replace('/add/link')} />
         </View>
@@ -242,10 +253,12 @@ export default function SearchByPhotoScreen() {
 
 function ResultRow({
   entryOrProduct: p,
+  variant,
   where,
   onPress,
 }: {
   entryOrProduct: { brand: string; name: string; uri: string | null; own: boolean; category: CatalogSearchResult['category'] };
+  variant?: string | null;
   where: string | null;
   onPress: () => void;
 }) {
@@ -253,7 +266,7 @@ function ResultRow({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={[p.brand, p.name, where ? `in your library, ${where}` : null].filter(Boolean).join(', ')}
+      accessibilityLabel={[p.brand, p.name, variant, where ? `already in ${where}` : null].filter(Boolean).join(', ')}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <View style={styles.thumb}>
@@ -266,7 +279,7 @@ function ResultRow({
         <Text style={styles.rowName} numberOfLines={2}>
           {p.name}
         </Text>
-        {where ? <Text style={styles.soft}>{`In ${where}`}</Text> : null}
+        {variant || where ? <Text style={styles.soft}>{[variant, where ? `In ${where}` : null].filter(Boolean).join(' · ')}</Text> : null}
       </View>
       <Icon name="chevronRight" size={16} />
     </Pressable>

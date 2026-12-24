@@ -103,10 +103,17 @@ export function entryByProduct<T extends Shelved>(entries: readonly T[]): Map<st
   return out;
 }
 
-/** The first of `items` that is the same product, preferring ones that aren't archived. */
-export function findSame<T extends BrandAndName & { archivedAt?: string | null }>(items: readonly T[], q: BrandAndName): T | null {
-  const same = items.filter((i) => sameProduct(i, q));
-  return same.find((i) => !i.archivedAt) ?? same[0] ?? null;
+type MaybeShelved = BrandAndName & { archivedAt?: string | null; ownershipStatus?: Shelved['ownershipStatus'] };
+
+/** Every one of `items` that is the same product (two shades, a spare): Have first, then Want, then Empties, archived last. */
+export function findAllSame<T extends MaybeShelved>(items: readonly T[], q: BrandAndName): T[] {
+  const rank = (i: T) => (i.ownershipStatus ? PLACE_ORDER[i.ownershipStatus] : 0) + (i.archivedAt ? 3 : 0);
+  return items.filter((i) => sameProduct(i, q)).sort((a, b) => rank(a) - rank(b));
+}
+
+/** The one of `items` that is the same product, the one in Have when there are several. */
+export function findSame<T extends MaybeShelved>(items: readonly T[], q: BrandAndName): T | null {
+  return findAllSame(items, q)[0] ?? null;
 }
 
 /**

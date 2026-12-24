@@ -1,5 +1,6 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
+import { Alert, Linking } from 'react-native';
 
 /** Long edge of a stored photo: plenty for a shelf card, and keeps uploads well under 5 MB. */
 const MAX_EDGE = 1600;
@@ -16,11 +17,22 @@ export class CameraPermissionError extends Error {
  * Opens the photo library (or camera) and returns a JPEG resized to at most 1600 px on its
  * long edge, or null if the person cancelled. Converting here means HEIC and large
  * originals never reach storage, so the 5 MB cap is a safety net rather than a hurdle.
+ * `unasked`: the camera opens by itself, so a refusal from before is left alone.
  */
-export async function pickPhoto(source: 'library' | 'camera'): Promise<PickedPhoto | null> {
+export async function pickPhoto(source: 'library' | 'camera', { unasked = false } = {}): Promise<PickedPhoto | null> {
   const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, exif: false };
   let result: ImagePicker.ImagePickerResult;
   if (source === 'camera') {
+    // Refused earlier: the system won't ask again, so offer the way to turn it on.
+    const before = await ImagePicker.getCameraPermissionsAsync();
+    if (!before.granted && !before.canAskAgain && process.env.EXPO_OS !== 'web') {
+      if (unasked) return null;
+      Alert.alert('Allow the camera?', 'Beauty Shelf can’t use the camera. Turn it on in Settings, or choose a photo instead.', [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Open Settings', onPress: () => void Linking.openSettings() },
+      ]);
+      return null;
+    }
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) throw new CameraPermissionError();
     result = await ImagePicker.launchCameraAsync(options);

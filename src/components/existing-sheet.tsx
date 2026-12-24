@@ -37,10 +37,10 @@ export function ExistingSheet({
         mine || product ? (
           <View style={styles.body}>
             <Text style={styles.kicker}>
-              {existing?.loose ? (mine ? 'YOU HAVE ONE LIKE IT' : 'IN THE CATALOGUE') : mine ? 'ALREADY IN YOUR LIBRARY' : 'ALREADY IN THE CATALOGUE'}
+              {existing?.loose ? (mine ? 'YOU HAVE ONE LIKE IT' : 'IN THE CATALOGUE') : mine ? 'YOU ALREADY ADDED IT' : 'ALREADY IN THE CATALOGUE'}
             </Text>
             <Text style={styles.title} accessibilityRole="header">
-              {mine ? (existing?.loose ? `Is it this one, in ${where}?` : `You have this in ${where}`) : 'Is it this one?'}
+              {mine ? (existing?.loose ? `Is it this one, in ${where}?` : `It’s in ${where}`) : 'Is it this one?'}
             </Text>
             <View style={styles.card} accessible accessibilityLabel={[mine?.brand ?? product?.brand, mine?.name ?? product?.name, mine?.variant].filter(Boolean).join(', ')}>
               <View style={styles.thumb}>

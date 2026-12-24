@@ -415,7 +415,7 @@ function ResultRow({
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={[result.brand, result.name, where ? `in your library, ${where}` : null].filter(Boolean).join(', ')}
+        accessibilityLabel={[result.brand, result.name, where ? `already in ${where}` : null].filter(Boolean).join(', ')}
         accessibilityHint={existing ? 'Opens the one you already have' : 'Opens the product'}
         style={({ pressed }) => [styles.row, styles.flex, pressed && styles.pressed]}
       >
@@ -454,7 +454,7 @@ function TopRatedRow({ product, existing, onPress }: { product: TopRated; existi
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${product.brand}, ${product.name}, rated ${product.average} by ${product.ratings} people${existing ? `, in your library, ${(existing.archivedAt ? 'Archived' : ownershipLabel[existing.ownershipStatus])}` : ''}`}
+      accessibilityLabel={`${product.brand}, ${product.name}, rated ${product.average} by ${product.ratings} people${existing ? `, already in ${(existing.archivedAt ? 'Archived' : ownershipLabel[existing.ownershipStatus])}` : ''}`}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <Thumb uri={product.imageUrl} category={product.category} name={product.name} />

@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router, useFocusEffect, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Switch, Text, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Switch, Text, View, type ScrollViewInstance, type TextInputInstance } from 'react-native';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 
 import { CATEGORY_ICON, Icon } from '@/components/icons';
@@ -92,6 +92,7 @@ export default function AddManuallyScreen() {
   const add = useAddManually();
   const [photo, setPhoto] = useState<string | null>(params.photo ?? null);
   const scroller = useRef<ScrollViewInstance>(null);
+  const nameField = useRef<TextInputInstance>(null);
   // From a link, the shop's first photo is kept privately as your photo, shown as a Polaroid
   // until the catalogue has its own (D66). Everything added goes into the catalogue straight away (D81).
   // Shops kept on Find it online, saved under Where to buy (D81).
@@ -752,6 +753,8 @@ export default function AddManuallyScreen() {
                 autoCapitalize="words"
                 maxLength={120}
                 returnKeyType="next"
+                submitBehavior="submit"
+                onSubmitEditing={() => nameField.current?.focus()}
               />
             )}
           />
@@ -760,6 +763,7 @@ export default function AddManuallyScreen() {
             name="name"
             render={({ field, fieldState }) => (
               <TextField
+                ref={nameField}
                 label="Product name"
                 autoCorrect={false}
                 hint={missing.has('name') && !field.value ? 'We couldn’t read the name.' : undefined}
@@ -775,7 +779,7 @@ export default function AddManuallyScreen() {
                 maxLength={200}
                 multiline
                 blurOnSubmit
-                returnKeyType="next"
+                returnKeyType="done"
               />
             )}
           />
@@ -967,7 +971,7 @@ export default function AddManuallyScreen() {
             )}
           />
           {variants.length > 1 ? (
-            <Field label={`On the page · ${variants.length}`}>
+            <Field label="Or pick one from the shop’s page">
               <Chips
                 options={variants.map((v) => ({ value: v, label: v }))}
                 value={pageChoice}
@@ -1088,15 +1092,15 @@ export default function AddManuallyScreen() {
             </ExpiryRow>
             <View style={[styles.switchRow, shelfFull && styles.disabled]}>
               <View style={styles.flex}>
-                <Text style={styles.rowLabel}>Routine shelf</Text>
-                <Text style={styles.small}>{shelfFull ? `Full (${SHELF_CAPACITY}). Replace one from Home.` : `${onShelf} of ${SHELF_CAPACITY}`}</Text>
+                <Text style={styles.rowLabel}>Add to your routine</Text>
+                <Text style={styles.small}>{shelfFull ? `Full (${SHELF_CAPACITY}). Replace one from Home.` : `Your shelf on Home · ${onShelf} of ${SHELF_CAPACITY} places taken`}</Text>
               </View>
               {/* The same switch as "Where is it?" (D42). */}
               <Switch
                 value={toShelf && !shelfFull}
                 onValueChange={setToShelf}
                 disabled={shelfFull}
-                accessibilityLabel="Put it on my routine shelf"
+                accessibilityLabel="Add to your routine"
                 trackColor={{ false: colors.ledge, true: colors.ink }}
                 thumbColor={colors.ground}
                 ios_backgroundColor={colors.ledge}
@@ -1279,8 +1283,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs + 2,
-    paddingLeft: space.md,
-    paddingRight: space.lg,
+    paddingHorizontal: space.md,
     borderRadius: radius.full,
     borderWidth: 1.5,
     borderStyle: 'dashed',
