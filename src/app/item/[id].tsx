@@ -56,6 +56,7 @@ import {
 import { finishedDateSchema, noteSchema, openedDateSchema } from '@/domain/validation';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
+import { showToast } from '@/lib/toast';
 import { colors, fonts, radius, space, stone, text } from '@/theme/tokens';
 
 /** The editor keeps text fields as typed; they are validated on save. */
@@ -112,7 +113,11 @@ export default function ItemScreen() {
     return (
       <Screen bottomInset>
         <TopBar onBack={() => goBack()} />
-        <EmptyState title="This isn’t in your products" body="It may have been removed on another device." />
+        <EmptyState
+          title="This isn’t in your products"
+          body="It may have been removed, here or on another device."
+          action={<Button label="Go to my products" variant="secondary" onPress={() => router.replace('/profile')} />}
+        />
       </Screen>
     );
   }
@@ -163,7 +168,16 @@ function ItemPlaces({ entry, visible, dirty, onClose }: { entry: LibraryEntry; v
     placed.mutate({ id: entry.id, version: entry.version, patch });
   };
   const askDelete = () => {
-    const removeIt = () => remove.mutate(entry, { onSuccess: () => goBack() });
+    // Back where you came from, with a message (D115). It waits on the save itself: this sheet
+    // is gone as soon as the product leaves your list, and with it any onSuccess.
+    const removeIt = () =>
+      remove.mutateAsync(entry).then(
+        () => {
+          goBack('/profile');
+          showToast(`Removed ${entry.name}`);
+        },
+        () => undefined,
+      );
     if (process.env.EXPO_OS === 'web') {
       if (globalThis.confirm?.(`Remove ${entry.name} from your products?`)) removeIt();
       return;
@@ -290,7 +304,14 @@ function Editor({
   const deleteBody = hasExperience
     ? 'Your notes and rating go too, and it leaves your shelf. It stays in Beauty Shelf, and a review you shared stays.'
     : 'It leaves your shelf too. It stays in Beauty Shelf, and a review you shared stays.';
-  const doDelete = () => remove.mutate(entry, { onSuccess: () => goBack() });
+  const doDelete = () =>
+    remove.mutateAsync(entry).then(
+      () => {
+        goBack('/profile');
+        showToast(`Removed ${entry.name}`);
+      },
+      () => undefined,
+    );
   const askDelete = () => {
     if (process.env.EXPO_OS === 'web') return setConfirmInline(true);
     Alert.alert(deleteTitle, deleteBody, [

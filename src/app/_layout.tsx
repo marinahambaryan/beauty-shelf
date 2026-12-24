@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { GlobalToast } from '@/components/global-toast';
 import { AppText, Screen } from '@/components/ui';
 import { onCutoutSaved } from '@/data/cutout';
 import { keys } from '@/data/queries';
@@ -64,6 +65,7 @@ export default function RootLayout() {
           <QueryClientProvider client={queryClient}>
             <AuthProvider>
               <RootNavigator />
+              <GlobalToast />
             </AuthProvider>
           </QueryClientProvider>
         )}

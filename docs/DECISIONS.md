@@ -741,3 +741,7 @@ A photo picked on Find it online came back to New product as the plain photo: th
 ## D114 · Taking a product out of Empties (25 Dec 2026)
 
 "Not used up?" on the Empties row of "Where is it?" read as plain text; it's now an outlined button. Tapping it turns the same sheet into "Take it out of Empties? Its used-up date goes too." with three rows, each saying what it means: **Back to Have** (you still have it) · **Move to Want** (you'd like to get it) · **I never had it**, in red (removes it from your products, after the usual "Remove … from your products?" question) · and Cancel, which goes back. It replaces the iPhone alert, whose buttons had no explanation and no way to say it was never yours. One sheet that changes, not a second one on top. Canvas: "Taking a product out of Empties (25 Dec)".
+
+## D115 · After removing a product: back where you came from, with a message (25 Dec 2026)
+
+"I never had it" (D114) removed the product but left you on "This isn't in your products": the sheet that asked was gone as soon as the product left your list, and its "go back" never ran. Removing a product, from that sheet or from ⋯ › Remove from my products, now waits on the save itself, goes back to the screen you came from (Profile if there's none) and shows "Removed {name}" there, for 4 seconds, without Undo (it's deleted). The message comes from one app-wide spot (`lib/toast.ts`, `GlobalToast` in the root layout) that any screen can use. The "isn't in your products" page, for when you do land there, now has a Go to my products button.
