@@ -14,7 +14,7 @@ import { FromEveryone, RatingLine, YourReview } from '@/components/reviews';
 import { CreditBadge } from '@/components/photo-credit';
 import { ShopStack } from '@/components/where-to-buy';
 import { PhotoSoon } from '@/components/photo-soon';
-import { PlacesSheet, Stickers } from '@/components/places';
+import { PlacesSheet, Stickers, type TakeOut } from '@/components/places';
 import { onYourList } from '@/domain/places';
 import { CatalogueStatus, SendToCatalogue } from '@/components/send-to-catalogue';
 import { Bottle, Polaroid } from '@/components/shelf';
@@ -162,7 +162,12 @@ function ItemPlaces({ entry, visible, dirty, onClose }: { entry: LibraryEntry; v
     }
     placed.mutate({ id: entry.id, version: entry.version, patch });
   };
-  const askDelete = () =>
+  const askDelete = () => {
+    const removeIt = () => remove.mutate(entry, { onSuccess: () => goBack() });
+    if (process.env.EXPO_OS === 'web') {
+      if (globalThis.confirm?.(`Remove ${entry.name} from your products?`)) removeIt();
+      return;
+    }
     Alert.alert(
       `Remove ${entry.name} from your products?`,
       entry.notes || entry.rating
@@ -170,9 +175,10 @@ function ItemPlaces({ entry, visible, dirty, onClose }: { entry: LibraryEntry; v
         : 'It leaves your shelf too. It stays in Beauty Shelf, and a review you shared stays.',
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Remove', style: 'destructive', onPress: () => remove.mutate(entry, { onSuccess: () => goBack() }) },
+        { text: 'Remove', style: 'destructive', onPress: removeIt },
       ],
     );
+  };
   // Have off (D71): used it up, or never had it? Only a used-up product goes in Empties.
   const usedUp = () =>
     place({ ownership_status: 'finished', usage_status: null, finished_at: entry.finishedAt?.slice(0, 10) === todayISO() ? entry.finishedAt : todayISO() });
@@ -192,15 +198,11 @@ function ItemPlaces({ entry, visible, dirty, onClose }: { entry: LibraryEntry; v
       { text: 'I never had it', onPress: neverHad },
     ]);
   };
-  // In Empties by mistake (D71): back to Have or Want, its used-up date and history line removed.
-  const notUsedUp = () => {
-    const back = (to: 'owned' | 'wishlist') => place({ ownership_status: to, finished_at: null });
-    if (process.env.EXPO_OS === 'web') return back(onYourList(entry) ? 'wishlist' : 'owned');
-    Alert.alert('Take it out of Empties?', 'Its used-up date goes too.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Back to Have', onPress: () => back('owned') },
-      { text: 'Move to Want', onPress: () => back('wishlist') },
-    ]);
+  // In Empties by mistake (D71): back to Have or Want, its used-up date and history line removed;
+  // or never yours at all (D114): remove it, after the usual question.
+  const takeOut = (to: TakeOut) => {
+    if (to === 'never') return askDelete();
+    place({ ownership_status: to, finished_at: null });
   };
   return (
     <PlacesSheet
@@ -211,7 +213,7 @@ function ItemPlaces({ entry, visible, dirty, onClose }: { entry: LibraryEntry; v
       onClose={onClose}
       onHave={(have) => (have ? place({ ownership_status: 'owned' }) : turnHaveOff())}
       onList={(on) => place({ on_list: on })}
-      onNotUsedUp={notUsedUp}
+      onTakeOut={takeOut}
     />
   );
 }

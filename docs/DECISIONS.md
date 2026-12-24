@@ -737,3 +737,7 @@ Also found: on 24 Dec read-pack failed with "invalid x-api-key" from Anthropic, 
 ## D113 · The cut-out made on Find it online comes back to the form (25 Dec 2026)
 
 A photo picked on Find it online came back to New product as the plain photo: the cut-out made there (shown on its preview step) was dropped, so the form's thumbnail showed the photo, not how it will stand, and the add sent no cut-out either. Find it online now hands back its cut-out with the choice (`OnlineChoice.cutout`); the form shows it on the glass as it does for a photo picked on the form, and adds it with the product. If Find it online hadn't finished one, the form makes it ("Cutting out…").
+
+## D114 · Taking a product out of Empties (25 Dec 2026)
+
+"Not used up?" on the Empties row of "Where is it?" read as plain text; it's now an outlined button. Tapping it turns the same sheet into "Take it out of Empties? Its used-up date goes too." with three rows, each saying what it means: **Back to Have** (you still have it) · **Move to Want** (you'd like to get it) · **I never had it**, in red (removes it from your products, after the usual "Remove … from your products?" question) · and Cancel, which goes back. It replaces the iPhone alert, whose buttons had no explanation and no way to say it was never yours. One sheet that changes, not a second one on top. Canvas: "Taking a product out of Empties (25 Dec)".

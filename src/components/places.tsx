@@ -1,12 +1,13 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import type { LibraryEntry } from '@/data/library';
 import { dateLabel } from '@/domain/library';
 import { onYourList, placesSentence, stickersOf, usedUpCount, type Sticker } from '@/domain/places';
-import { colors, space, text } from '@/theme/tokens';
+import { colors, fonts, space, text } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
 import { Sheet } from './sheet';
-import { Button, Notice, TextAction } from './ui';
+import { Button, Notice } from './ui';
 
 const TILT: Record<Sticker['kind'], string> = { have: '-3deg', list: '2deg', usedUp: '-1deg', archived: '-2deg' };
 /** The collection icons on the stickers (D58); archived has none. */
@@ -58,7 +59,7 @@ export function PlacesSheet({
   onClose,
   onHave,
   onList,
-  onNotUsedUp,
+  onTakeOut,
 }: {
   entry: LibraryEntry;
   visible: boolean;
@@ -68,9 +69,14 @@ export function PlacesSheet({
   onClose: () => void;
   onHave: (have: boolean) => void;
   onList: (on: boolean) => void;
-  /** Takes it out of Empties when it was put there by mistake (D71). */
-  onNotUsedUp: () => void;
+  /**
+   * Takes it out of Empties when it was put there by mistake (D71): back to Have, to Want, or
+   * "I never had it", which removes it from your products after asking (D114).
+   */
+  onTakeOut: (to: TakeOut) => void;
 }) {
+  // "Not used up?" turns this sheet into the question, instead of opening another on top.
+  const [asking, setAsking] = useState(false);
   const have = entry.ownershipStatus === 'owned';
   const inWant = entry.ownershipStatus === 'wishlist';
   const times = usedUpCount(entry);
@@ -79,8 +85,35 @@ export function PlacesSheet({
       ? 'Not yet'
       : `${times === 1 ? 'Once' : `${times} times`}${entry.finishedAt ? ` · last on ${dateLabel(entry.finishedAt.slice(0, 10))}` : ''}`;
   return (
-    <Sheet visible={visible} onClose={onClose}>
-      {(close) => (
+    <Sheet
+      visible={visible}
+      onClose={() => {
+        setAsking(false);
+        onClose();
+      }}
+    >
+      {(close) =>
+        asking ? (
+          <>
+            <Text style={styles.title} accessibilityRole="header">
+              Take it out of Empties?
+            </Text>
+            <Text style={styles.sub}>Its used-up date goes too.</Text>
+            <Choice icon="have" title="Back to Have" sub="You still have it." disabled={busy} onPress={() => (setAsking(false), onTakeOut('owned'))} />
+            <Choice icon="want" title="Move to Want" sub="You’d like to get it." disabled={busy} onPress={() => (setAsking(false), onTakeOut('wishlist'))} />
+            <Choice
+              icon="minus"
+              title="I never had it"
+              sub="Remove it from your products. Asks first."
+              danger
+              disabled={busy}
+              onPress={() => onTakeOut('never')}
+            />
+            <View style={styles.done}>
+              <Button label="Cancel" variant="secondary" onPress={() => setAsking(false)} />
+            </View>
+          </>
+        ) : (
         <>
           <Text style={styles.title} accessibilityRole="header">
             Where is it?
@@ -109,7 +142,18 @@ export function PlacesSheet({
               <Text style={styles.rowTitle}>Empties</Text>
               <Text style={styles.rowSub}>{usedLine}</Text>
             </View>
-            {entry.ownershipStatus === 'finished' ? <TextAction label="Not used up?" onPress={onNotUsedUp} disabled={busy} /> : null}
+            {entry.ownershipStatus === 'finished' ? (
+              // A real button, outlined, so it doesn't read as a note (D114).
+              <Pressable
+                onPress={() => setAsking(true)}
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityLabel="Not used up? Take it out of Empties"
+                style={({ pressed }) => [styles.outlined, (pressed || busy) && styles.outlinedPressed]}
+              >
+                <Text style={styles.outlinedLabel}>Not used up?</Text>
+              </Pressable>
+            ) : null}
           </View>
 
           {error ? <Notice>{error}</Notice> : null}
@@ -117,8 +161,46 @@ export function PlacesSheet({
             <Button label="Done" onPress={() => close()} />
           </View>
         </>
-      )}
+        )
+      }
     </Sheet>
+  );
+}
+
+export type TakeOut = 'owned' | 'wishlist' | 'never';
+
+/** One answer to "Take it out of Empties?": a row you tap, with a line on what it means. */
+function Choice({
+  icon,
+  title,
+  sub,
+  danger = false,
+  disabled,
+  onPress,
+}: {
+  icon: IconName;
+  title: string;
+  sub: string;
+  danger?: boolean;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const tone = danger ? colors.danger : colors.ink;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${sub}`}
+      style={({ pressed }) => [styles.row, (pressed || disabled) && styles.outlinedPressed]}
+    >
+      <Icon name={icon} size={22} color={tone} />
+      <View style={styles.flex}>
+        <Text style={[styles.rowTitle, { color: tone }]}>{title}</Text>
+        <Text style={styles.rowSub}>{sub}</Text>
+      </View>
+      <Icon name="chevronRight" size={14} color={colors.inkMuted} />
+    </Pressable>
   );
 }
 
@@ -158,6 +240,9 @@ function Row({
 }
 
 const styles = StyleSheet.create({
+  outlined: { height: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1.5, borderColor: colors.ink, justifyContent: 'center' },
+  outlinedPressed: { opacity: 0.55 },
+  outlinedLabel: { fontFamily: fonts.semibold, fontSize: 14, color: colors.ink },
   pressed: { opacity: 0.6 },
   flex: { flex: 1 },
   stickers: { position: 'absolute', left: 14, bottom: 14, alignItems: 'flex-start', gap: 6 },
