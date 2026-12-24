@@ -712,3 +712,12 @@ Migration `20261223000000_catalogue_photo_cleanup` (`admin_catalog_photos`, `adm
 ## D109 · Fonts built into the app (23 Dec 2026)
 
 The app loaded its 8 font files (Geist 300–800, Caveat 500/600) before the first screen. They're now built into iOS and Android by the `expo-font` plugin in `app.json`, so the first screen doesn't wait for them, and the JS bundle no longer carries them. iOS finds a built-in font by its PostScript name ("Geist-Bold"), Android by its file name ("Geist_700Bold"), so `fonts` in `theme/tokens.ts` picks the name per platform. The web still loads them at start-up (`theme/fonts.ts`; `fonts.native.ts` is empty). Needs a new development or store build: a build made before this shows the system font.
+
+## D110 · Swipe a product on Profile (24 Dec 2026)
+
+In Profile's list view, swipe a product left to show its actions; nothing happens until one is tapped (a long swipe only stretches, it never acts). One row is open at a time; a tap on the row closes it.
+- **Have:** Want (unless it's on the list already) · **Used up**.
+- **Want:** Remove · **Got it** (to Have). Remove asks first when the product is only in Want, as it then leaves your products.
+- **Empties:** Got it (while it's in Empties) · **Buy again** (unless it's in Want already).
+
+After Used up, the message says "Marked as used up" with **Undo**, **Buy again** and **I have another one**. Undo clears the used-up date (the count goes back down, D71). I have another one moves it back to Have and clears the opening date, keeping the empty counted and dated; since moving out of Empties takes a product off the list, a Buy again tapped first is put back after. Once a follow-up is tapped, Undo goes. The rules are in `domain/swipe.ts` (tested); every action is also a screen-reader action on the row. The first row peeks once per device to show that rows swipe (`lib/swipe-hint.ts`). Shelf view doesn't swipe.

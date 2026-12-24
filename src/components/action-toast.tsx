@@ -1,0 +1,82 @@
+import { useEffect } from 'react';
+import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { colors, fonts, space, text } from '@/theme/tokens';
+
+export type ToastButton = { label: string; onPress: () => void };
+
+/**
+ * A short message at the bottom of the screen after a quick change (D110): what happened,
+ * Undo, and up to two follow-ups ("Buy again", "I have another one"). It goes by itself after
+ * a while, and is read out to screen readers when it appears.
+ */
+export function ActionToast({
+  message,
+  undo,
+  buttons = [],
+  busy = false,
+  onDismiss,
+  seconds = 8,
+}: {
+  message: string;
+  undo?: () => void;
+  buttons?: readonly ToastButton[];
+  busy?: boolean;
+  onDismiss: () => void;
+  seconds?: number;
+}) {
+  useEffect(() => {
+    AccessibilityInfo.announceForAccessibility(message);
+  }, [message]);
+  useEffect(() => {
+    if (busy) return;
+    const t = setTimeout(onDismiss, seconds * 1000);
+    return () => clearTimeout(t);
+  }, [message, busy, seconds, onDismiss]);
+
+  return (
+    <View style={styles.wrap} pointerEvents="box-none">
+      <View style={styles.toast} accessibilityLiveRegion="polite">
+        <View style={styles.top}>
+          <Text style={styles.message} numberOfLines={2}>
+            {message}
+          </Text>
+          {undo ? (
+            <Pressable onPress={undo} disabled={busy} accessibilityRole="button" style={({ pressed }) => [styles.undo, pressed && styles.pressed]}>
+              <Text style={styles.undoLabel}>Undo</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        {buttons.length ? (
+          <View style={styles.buttons}>
+            {buttons.map((b) => (
+              <Pressable
+                key={b.label}
+                onPress={b.onPress}
+                disabled={busy}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.button, (pressed || busy) && styles.pressed]}
+              >
+                <Text style={styles.buttonLabel}>{b.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  // Above the floating tab bar and the + button.
+  wrap: { position: 'absolute', left: space.xl, right: space.xl, bottom: 112, zIndex: 20 },
+  toast: { borderRadius: 16, backgroundColor: colors.ink, paddingVertical: space.sm, paddingLeft: space.lg, paddingRight: space.xs, gap: space.xs },
+  top: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 36 },
+  message: { ...text.bodySm, flex: 1, color: colors.ground },
+  undo: { height: 44, paddingHorizontal: space.md, justifyContent: 'center' },
+  undoLabel: { fontFamily: fonts.semibold, fontSize: 14, color: colors.ground, textDecorationLine: 'underline' },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingBottom: space.xs, paddingRight: space.sm },
+  button: { height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: colors.ground, justifyContent: 'center' },
+  buttonLabel: { fontFamily: fonts.semibold, fontSize: 14, color: colors.ink },
+  pressed: { opacity: 0.6 },
+});

@@ -1,24 +1,29 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { ActionToast, type ToastButton } from '@/components/action-toast';
 import { AddButton, AddSheet } from '@/components/add-sheet';
 import { Icon, STATUS_ICON, type IconName } from '@/components/icons';
 import { openItem } from '@/components/ProductRow';
 import { ProfileMenu } from '@/components/profile-menu';
 import { Bottle, ledgesOf, ShelfLedge, type ShelfProduct } from '@/components/shelf';
 import { EmptyWords, PillButton } from '@/components/empty-shelf';
+import { SwipeRow } from '@/components/swipe-row';
 import { ErrorState, LoadingState, Screen } from '@/components/ui';
 import type { LibraryEntry } from '@/data/library';
+import { useDeleteItem, useUpdateItem } from '@/data/mutations';
 import { useLibrary, useProfile, useRecentEvents, useShelf } from '@/data/queries';
-import { OWNERSHIP_STATUSES, ownershipLabel, type OwnershipStatus } from '@/domain/library';
+import { OWNERSHIP_STATUSES, ownershipLabel, type ItemPatch, type OwnershipStatus } from '@/domain/library';
 import { hasNewSince } from '@/domain/events';
-import { isIn } from '@/domain/places';
+import { isIn, onYourList } from '@/domain/places';
+import { anotherOnePatch, swipeActions, swipeDone, swipePatch, undoUsedUpPatch, type SwipeAction, type SwipeKey } from '@/domain/swipe';
 import { listLine, PROFILE_SORTS, profileSortHint, profileSortLabel, shelfNote, sortProfile } from '@/domain/profile';
 import { useAuth } from '@/lib/auth';
 import { useDiarySeen } from '@/lib/diary-seen';
 import { toAppError } from '@/lib/errors';
 import { setProfileSort, setProfileView, useProfilePrefs, type ProfileView } from '@/lib/profile-prefs';
+import { markSwipeHintSeen, useSwipeHintSeen } from '@/lib/swipe-hint';
 import { colors, fonts, space, text } from '@/theme/tokens';
 
 const ROW_HEIGHT = 72;
@@ -111,6 +116,18 @@ export default function ProfileScreen() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const emptyAction = EMPTY[status].action;
+
+  // Swipe a row left for its actions (D110); one row open at a time.
+  const swipe = useSwipeActions();
+  const hintSeen = useSwipeHintSeen();
+  const showList = !library.isPending && !library.isError && items.length > 0 && prefs.view === 'list';
+  const first = items[0];
+  const peekFirst = showList && !hintSeen && first !== undefined && swipeActions(first, status).length > 0;
+  useEffect(() => {
+    if (!peekFirst) return;
+    const t = setTimeout(markSwipeHintSeen, 2500);
+    return () => clearTimeout(t);
+  }, [peekFirst]);
 
   return (
     <View style={styles.flex}>
@@ -258,17 +275,116 @@ export default function ProfileScreen() {
         </View>
       ) : (
         <View>
-          {items.map((e) => (
-            <ListRow key={e.id} entry={e} tab={status} inRoutine={inRoutine.has(e.id)} />
-          ))}
+          {items.map((e, i) => {
+            const actions = swipeActions(e, status);
+            return (
+              <SwipeRow
+                key={e.id}
+                actions={actions}
+                open={swipe.openId === e.id}
+                onOpenChange={(open) => swipe.setOpenId(open ? e.id : null)}
+                onAction={(key) => swipe.run(e, key)}
+                peek={peekFirst && i === 0}
+              >
+                <ListRow entry={e} tab={status} inRoutine={inRoutine.has(e.id)} actions={actions} onAction={(key) => swipe.run(e, key)} />
+              </SwipeRow>
+            );
+          })}
         </View>
       )}
     </Screen>
     {/* + in the bottom-right corner, above the tab bar: photo, link or by hand (D69). */}
     <AddButton onPress={() => setAddOpen(true)} />
     <AddSheet visible={addOpen} onClose={() => setAddOpen(false)} />
+    {swipe.toast ? (
+      <ActionToast
+        key={swipe.toast.key}
+        message={swipe.toast.message}
+        undo={swipe.toast.undo}
+        buttons={swipe.toast.buttons}
+        busy={swipe.busy}
+        onDismiss={swipe.dismiss}
+      />
+    ) : null}
     </View>
   );
+}
+
+type Toast = { key: number; message: string; undo?: () => void; buttons?: ToastButton[] };
+
+/**
+ * What the swipe actions do (D110), and the message after each. "Used up" offers Undo, and
+ * "Buy again" and "I have another one"; once one is tapped Undo goes, since the change has
+ * moved on. Each save uses the version the last one returned.
+ */
+function useSwipeActions() {
+  const update = useUpdateItem();
+  const remove = useDeleteItem();
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [toast, setToast] = useState<Toast | null>(null);
+  const show = (t: Omit<Toast, 'key'>) => setToast({ ...t, key: Date.now() });
+  const failed = (e: unknown) => show({ message: toAppError(e).message });
+  const save = (id: string, version: number, patch: ItemPatch) => update.mutateAsync({ id, version, patch });
+
+  const afterUsedUp = (entry: LibraryEntry, version: number, did: { want?: boolean; another?: boolean } = {}) => {
+    const buttons: ToastButton[] = [];
+    if (!did.want && !did.another && !onYourList(entry)) {
+      buttons.push({
+        label: 'Buy again',
+        onPress: () => save(entry.id, version, { on_list: true }).then((v) => afterUsedUp(entry, v, { ...did, want: true }), failed),
+      });
+    }
+    if (!did.another) {
+      buttons.push({
+        label: 'I have another one',
+        // Moving out of Empties takes it off the list, so Buy again is put back after.
+        onPress: () =>
+          save(entry.id, version, anotherOnePatch)
+            .then((v) => (did.want ? save(entry.id, v, { on_list: true }) : v))
+            .then((v) => afterUsedUp(entry, v, { ...did, another: true }), failed),
+      });
+    }
+    const message = did.another
+      ? `Used up, and the new one is in Have${did.want ? ' and Want' : ''}`
+      : did.want
+        ? 'Marked as used up and added to Want'
+        : 'Marked as used up';
+    show({
+      message,
+      undo: did.want || did.another ? undefined : () => save(entry.id, version, undoUsedUpPatch).then(() => show({ message: 'Back in Have' }), failed),
+      buttons,
+    });
+  };
+
+  const run = (entry: LibraryEntry, key: SwipeKey) => {
+    setOpenId(null);
+    const patch = swipePatch(entry, key);
+    if (patch === 'delete') {
+      const go = () => remove.mutate(entry, { onSuccess: () => show({ message: `Removed ${entry.name}` }), onError: failed });
+      if (process.env.EXPO_OS === 'web') {
+        if (globalThis.confirm?.(`Remove ${entry.name} from your products?`)) go();
+        return;
+      }
+      Alert.alert(
+        `Remove ${entry.name} from your products?`,
+        entry.notes || entry.rating
+          ? 'Your notes and rating go too. It stays in Beauty Shelf, and a review you shared stays.'
+          : 'It stays in Beauty Shelf, and a review you shared stays.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Remove', style: 'destructive', onPress: go },
+        ],
+      );
+      return;
+    }
+    save(entry.id, entry.version, patch).then((v) => {
+      if (key === 'usedUp') return afterUsedUp(entry, v);
+      show({ message: swipeDone[key] });
+    }, failed);
+  };
+
+  const dismiss = useCallback(() => setToast(null), []);
+  return { openId, setOpenId, run, toast, dismiss, busy: update.isPending || remove.isPending };
 }
 
 function ViewButton({ view, icon, label, current }: { view: ProfileView; icon: IconName; label: string; current: ProfileView }) {
@@ -286,11 +402,26 @@ function ViewButton({ view, icon, label, current }: { view: ProfileView; icon: I
   );
 }
 
-function ListRow({ entry, tab, inRoutine }: { entry: LibraryEntry; tab: OwnershipStatus; inRoutine: boolean }) {
+function ListRow({
+  entry,
+  tab,
+  inRoutine,
+  actions,
+  onAction,
+}: {
+  entry: LibraryEntry;
+  tab: OwnershipStatus;
+  inRoutine: boolean;
+  actions: readonly SwipeAction[];
+  onAction: (key: SwipeKey) => void;
+}) {
   const line = listLine(entry, new Date(), tab);
   return (
     <Pressable
       onPress={() => openItem(entry.id)}
+      // The swipe actions, for screen readers and Switch Control (D110).
+      accessibilityActions={actions.map((a) => ({ name: a.key, label: a.label }))}
+      onAccessibilityAction={(ev) => onAction(ev.nativeEvent.actionName as SwipeKey)}
       accessibilityRole="button"
       accessibilityLabel={[describeEntry(entry), inRoutine ? 'In your routine' : null, line.text].filter(Boolean).join('. ')}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
