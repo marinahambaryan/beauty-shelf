@@ -230,7 +230,7 @@ function Editor({
         <EmptyState title="Nothing in your routine" body="Add the products you use every day from Have, below." />
       )}
 
-      {save.isError ? <Notice>{toAppError(save.error).message}</Notice> : null}
+      {save.isError ? <Notice>{conflict ? 'This changed on another device. Reload to see the latest version.' : toAppError(save.error).message}</Notice> : null}
       {conflict ? <Button label="Reload routine" variant="secondary" onPress={onReload} /> : null}
 
       <Section label="In your routine" right={`${placements.length} of ${SHELF_CAPACITY}`}>

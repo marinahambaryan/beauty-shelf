@@ -39,7 +39,7 @@ export function toAppError(error: unknown): AppError {
     return { kind: 'network', message: 'You appear to be offline. Nothing was saved — try again when you’re connected.' };
   }
   if (message === 'version_conflict') {
-    return { kind: 'conflict', message: 'This changed on another device. Reload to see the latest version.' };
+    return { kind: 'conflict', message: 'This changed on another device. You’re seeing the latest now, so try again.' };
   }
   if (message === 'photo_too_large' || /payload too large|exceeded the maximum allowed size/i.test(message)) {
     return { kind: 'photo', message: 'That photo is over 5 MB. Choose a smaller one.' };
@@ -110,6 +110,12 @@ export function toAppError(error: unknown): AppError {
     if (detail) return { kind: 'unknown', message: `Something went wrong. Try again.\n\nDetails: ${detail}` };
   }
   return { kind: 'unknown', message: 'Something went wrong. Try again.' };
+}
+
+/** Refused because it changed, or was removed, on another device: only the newer version helps. */
+export function changedElsewhere(error: unknown): boolean {
+  const { kind } = toAppError(error);
+  return kind === 'conflict' || kind === 'not_found';
 }
 
 /** For the signed-out screens, where there is nothing to save: the same messages, without "Nothing was saved". */

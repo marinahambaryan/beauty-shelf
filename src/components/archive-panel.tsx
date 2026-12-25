@@ -22,7 +22,7 @@ import {
   monthsIn,
 } from '@/domain/library';
 import { dismissCard, undismissCard, useDismissedCards } from '@/lib/dismissed-cards';
-import { toAppError } from '@/lib/errors';
+import { changedElsewhere, toAppError } from '@/lib/errors';
 import { showToast } from '@/lib/toast';
 import { colors, fonts, radius, space, stone, text } from '@/theme/tokens';
 import { Icon } from './icons';
@@ -43,7 +43,8 @@ function useSave(entry: LibraryEntry, ready: () => boolean) {
       if (!ready()) return;
       update.mutateAsync({ id: entry.id, version: entry.version, patch }).then(
         () => (done ? showToast(done) : undefined),
-        () => undefined,
+        // The page starts fresh from the newer version, and this panel's own message would go with it.
+        (e) => (changedElsewhere(e) ? showToast(toAppError(e).message) : undefined),
       );
     },
     busy: update.isPending,

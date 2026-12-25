@@ -4,6 +4,7 @@ import { restorePatch, type ItemPatch, type OwnershipStatus } from '@/domain/lib
 import { undoUsedUp } from '@/domain/swipe';
 import type { PersonalProductInput } from '@/domain/validation';
 import { useUserId } from '@/lib/auth';
+import { changedElsewhere } from '@/lib/errors';
 import { requireSupabase } from '@/lib/supabase';
 import {
   addManually,
@@ -176,12 +177,17 @@ export function useAddManually() {
   });
 }
 
-export function useUpdateItem() {
+/**
+ * Changes one product. Refused because it changed on another device, it fetches the newer version,
+ * or every next try would be refused too. `keepsEdits` is for the editor: its page says so itself,
+ * with Reload.
+ */
+export function useUpdateItem({ keepsEdits = false }: { keepsEdits?: boolean } = {}) {
   const refresh = useRefreshLibrary();
   return useMutation({
     mutationFn: (input: { id: string; version: number; patch: ItemPatch }) => updateLibraryItem(requireSupabase(), input),
-    // Not on error: a stale save keeps the person's edits on screen until they choose Reload.
     onSuccess: () => refresh(),
+    onError: (e) => (!keepsEdits && changedElsewhere(e) ? refresh() : undefined),
   });
 }
 

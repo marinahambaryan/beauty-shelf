@@ -57,7 +57,7 @@ import {
   type ItemPatch,
 } from '@/domain/library';
 import { finishedDateSchema, noteSchema, openedDateSchema } from '@/domain/validation';
-import { toAppError } from '@/lib/errors';
+import { changedElsewhere, toAppError } from '@/lib/errors';
 import { anotherOne } from '@/lib/another-one';
 import { goBack } from '@/lib/navigation';
 import { showToast } from '@/lib/toast';
@@ -94,6 +94,11 @@ const SAVE_BAR = 140;
 const saveFirst = () => {
   if (process.env.EXPO_OS === 'web') globalThis.alert?.('Save or discard your changes first');
   else Alert.alert('Save or discard your changes first');
+};
+
+/** The editor starts fresh from the newer version, and its own message would go with it. */
+const sayChanged = (e: unknown) => {
+  if (changedElsewhere(e)) showToast(toAppError(e).message);
 };
 
 export default function ItemScreen() {
@@ -342,7 +347,7 @@ function Editor({
   const toggle = (row: Exclude<Open, null>) => setOpen((o) => (o === row ? null : row));
   const [menuOpen, setMenuOpen] = useState(false);
   const insets = useSafeAreaInsets();
-  const update = useUpdateItem();
+  const update = useUpdateItem({ keepsEdits: true });
   useToday();
   const archiver = useUpdateItem();
 
@@ -417,7 +422,7 @@ function Editor({
     if (dirty) return saveFirst();
     archiver.mutateAsync({ id: entry.id, version: entry.version, patch: archived ? restorePatch() : archivePatch() }).then(
       () => (archived ? showToast(`Back in ${ownershipLabel[entry.ownershipStatus]}`) : undefined),
-      () => undefined,
+      sayChanged,
     );
   };
   // A spare, or another shade or size: the product's shades when it's in the catalogue, else New product filled in.
@@ -699,7 +704,7 @@ function Editor({
                     if (!ready()) return;
                     archiver.mutateAsync({ id: entry.id, version: entry.version, patch: { ownership_status: 'owned' } }).then(
                       () => showToast('Moved to Have'),
-                      () => {},
+                      sayChanged,
                     );
                   }}
                   accessibilityHint="Moves it to Have"
