@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
 import { RatingInput } from '@/components/rating';
-import { AppText, Button, ErrorState, LoadingState, Notice, Screen, Section, TextField, TopBar, useAnnounce } from '@/components/ui';
+import { AppText, Button, LoadingState, Notice, Screen, Section, TextField, TopBar, useAnnounce } from '@/components/ui';
 import { useDeleteReview, useSaveReview } from '@/data/mutations';
 import { useLibraryItem, useMyReview, useProfile } from '@/data/queries';
 import type { MyReview } from '@/data/reviews';
@@ -11,6 +11,7 @@ import { displayNameSchema, reviewBodySchema } from '@/domain/validation';
 import { useAuth } from '@/lib/auth';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
+import { useLeaveEmptyPage } from '@/lib/use-leave-empty-page';
 import { colors, radius, space } from '@/theme/tokens';
 
 /**
@@ -22,21 +23,21 @@ export default function ReviewScreen() {
   const mine = useMyReview(params.productId);
   const profile = useProfile();
 
-  if (mine.isPending || profile.isPending) {
-    return (
-      <Screen card bottomInset>
-        <TopBar onBack={() => goBack()} icon="close" backLabel="Close" title="Your rating" />
-        <LoadingState />
-      </Screen>
-    );
-  }
   // Without knowing whether you already have a review, an empty form could write over it.
-  const unread = mine.data === undefined ? mine : profile.data === undefined ? profile : null;
-  if (unread) {
+  const read = mine.data !== undefined && profile.data !== undefined;
+  useLeaveEmptyPage({
+    reads: [mine, profile],
+    found: read,
+    gone: 'This product isn’t in the catalogue any more.',
+    what: 'Your review',
+    again: { pathname: '/review/[productId]', params },
+  });
+
+  if (!read) {
     return (
       <Screen card bottomInset>
         <TopBar onBack={() => goBack()} icon="close" backLabel="Close" title="Your rating" />
-        <ErrorState message={toAppError(unread.error).message} onRetry={() => unread.refetch()} />
+        <LoadingState closes />
       </Screen>
     );
   }

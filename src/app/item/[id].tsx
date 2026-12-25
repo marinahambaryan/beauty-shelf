@@ -17,6 +17,7 @@ import { PlacesSheet, Stickers, type TakeOut } from '@/components/places';
 import { onYourList, removeBody } from '@/domain/places';
 import { CatalogueStatus, SendToCatalogue } from '@/components/send-to-catalogue';
 import { MenuRow } from '@/components/menu-row';
+import { ReportRow, ReportSheet } from '@/components/report-problem';
 import { Sheet } from '@/components/sheet';
 import { Bottle, Polaroid } from '@/components/shelf';
 import { StandChoice } from '@/components/stand-choice';
@@ -25,8 +26,6 @@ import {
   AppText,
   Button,
   Chips,
-  EmptyState,
-  ErrorState,
   IconButton,
   LoadingState,
   Notice,
@@ -39,7 +38,7 @@ import { Text } from '@/components/text';
 import type { LibraryEntry } from '@/data/library';
 import type { ShelfSpot } from '@/data/collections';
 import { undoneMessage, useDeleteItem, useShelfSpots, useUndoLeftHave, useUpdateItem } from '@/data/mutations';
-import { useLibrary, useLibraryItem, useRatingSummary } from '@/data/queries';
+import { keys, useLibrary, useLibraryItem, useRatingSummary } from '@/data/queries';
 import {
   archivePatch,
   categoryLabel,
@@ -63,6 +62,7 @@ import { anotherOne } from '@/lib/another-one';
 import { goBack } from '@/lib/navigation';
 import { showToast } from '@/lib/toast';
 import { useKeyboardHeight } from '@/lib/use-keyboard-height';
+import { useLeaveEmptyPage } from '@/lib/use-leave-empty-page';
 import { useToday } from '@/lib/use-today';
 import { colors, fonts, radius, space, stone, text } from '@/theme/tokens';
 
@@ -111,7 +111,7 @@ export default function ItemScreen() {
   const params = useLocalSearchParams<{ id: string; added?: string; existing?: string; partial?: string }>();
   const item = useLibraryItem(params.id);
   // Being removed: it leaves the list before the page has gone back, so the page keeps showing it
-  // instead of "This isn't in your products" on the way out.
+  // instead of closing itself as if it had gone by surprise.
   const [removed, setRemoved] = useState<LibraryEntry | null>(null);
   const entry = item.entry ?? removed ?? undefined;
   // Lives here, not in the editor, so it survives the editor starting fresh after a save.
@@ -151,31 +151,21 @@ export default function ItemScreen() {
   // Also outside the Editor, so a save doesn't jump back to Yours.
   const [tab, setTab] = useState<Tab>('yours');
 
-  if (item.isPending) {
-    return (
-      <Screen bottomInset>
-        <TopBar onBack={() => goBack()} />
-        <LoadingState label="Loading product" />
-      </Screen>
-    );
-  }
-  if (item.isLoadingError) {
-    return (
-      <Screen bottomInset>
-        <TopBar onBack={() => goBack()} />
-        <ErrorState message={toAppError(item.error).message} onRetry={() => item.refetch()} />
-      </Screen>
-    );
-  }
+  useLeaveEmptyPage({
+    reads: [item],
+    found: Boolean(entry),
+    id: params.id,
+    gone: 'This product isn’t in your products any more.',
+    what: 'This product',
+    again: { pathname: '/item/[id]', params },
+    refresh: [keys.collections],
+  });
+
   if (!entry) {
     return (
       <Screen bottomInset>
         <TopBar onBack={() => goBack()} />
-        <EmptyState
-          title="This isn’t in your products"
-          body="It may have been removed, here or on another device."
-          action={<Button label="Go to my products" variant="secondary" onPress={() => router.replace('/profile')} />}
-        />
+        <LoadingState label="Loading product" closes />
       </Screen>
     );
   }
@@ -403,6 +393,7 @@ function Editor({
   const [open, setOpen] = useState<Open>(() => (carried().notes === undefined ? null : 'note'));
   const toggle = (row: Exclude<Open, null>) => setOpen((o) => (o === row ? null : row));
   const [menuOpen, setMenuOpen] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardHeight();
   const update = useUpdateItem({ keepsEdits: true });
@@ -934,10 +925,13 @@ function Editor({
               sub={archived ? `To ${ownershipLabel[entry.ownershipStatus]}` : 'Put it away without using it up'}
               onPress={() => close(archived ? bringBack : () => archive())}
             />
+            {/* Not while only you see it: an admin looks at it anyway before it's published (D88). */}
+            {entry.productId && entry.productIsPublic !== false ? <ReportRow onPress={() => close(() => setReporting(true))} /> : null}
             <MenuRow icon="trash" title="Remove from my products" sub="With your note, dates and photo" danger last onPress={() => close(askDelete)} />
           </>
         )}
       </Sheet>
+      {entry.productId ? <ReportSheet visible={reporting} onClose={() => setReporting(false)} productId={entry.productId} productName={entry.name} /> : null}
 
       {dirty || update.isError ? (
         // Above the keyboard while you write a note: behind it, nothing showed how to save.

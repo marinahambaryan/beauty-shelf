@@ -3,12 +3,13 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { displayItems, LookArt, lookOf } from '@/components/collection-looks';
 import { Icon } from '@/components/icons';
-import { AppText, EmptyState, LoadingState, Notice, Screen, TopBar } from '@/components/ui';
+import { AppText, LoadingState, Notice, Screen, TopBar } from '@/components/ui';
 import { useAddToCollection, useRemoveFromCollection } from '@/data/mutations';
 import { useCollections, useLibrary } from '@/data/queries';
 import { countLabel, memberOf, refFor } from '@/domain/collections';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
+import { useLeaveEmptyPage } from '@/lib/use-leave-empty-page';
 import { colors, radius, space } from '@/theme/tokens';
 
 /** "Save to…" from a product page: tick the collections this product belongs in. Each tap saves. */
@@ -24,14 +25,20 @@ export default function PickCollectionsScreen() {
   const targets = (collections.data ?? []).filter((c) => c.type !== 'shelf');
   const busy = add.isPending || take.isPending;
   const failure = add.error ?? take.error;
+  useLeaveEmptyPage({
+    reads: [library, collections],
+    found: Boolean(entry && collections.data),
+    id: entryId,
+    gone: 'This product isn’t in your products any more.',
+    what: 'Your collections',
+    again: { pathname: '/collection/pick', params: { entry: entryId } },
+  });
 
   return (
     <Screen card bottomInset>
       <TopBar onBack={back} icon="close" backLabel="Close" title="Save to collection" />
-      {collections.isPending || library.isPending ? (
-        <LoadingState />
-      ) : !entry ? (
-        <EmptyState title="This isn’t in your products" body="It may have been deleted on another device." />
+      {!entry || !collections.data ? (
+        <LoadingState closes />
       ) : (
         <>
           <AppText variant="bodySoft" style={styles.center} numberOfLines={2}>

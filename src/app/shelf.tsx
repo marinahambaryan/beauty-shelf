@@ -8,7 +8,6 @@ import {
   AppText,
   Button,
   EmptyState,
-  ErrorState,
   IconButton,
   LoadingState,
   Notice,
@@ -28,6 +27,7 @@ import { collectionNameSchema } from '@/domain/validation';
 import { setCurrentShelf } from '@/lib/current-shelf';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
+import { useLeaveEmptyPage } from '@/lib/use-leave-empty-page';
 import { colors, fonts, radius, space } from '@/theme/tokens';
 
 /** Handwriting on the glass stays short: a word or two, like a label. */
@@ -49,32 +49,6 @@ export default function ShelfEditorScreen() {
   // without a word, and after Clear the page came back full of products instead of closing.
   const [held, setHeld] = useState<CollectionSummary | null>();
 
-  // Only one routine exists now (D30), so the editor is always "Edit routine".
-  const title = 'Edit routine';
-  if (library.isPending || shelves.isPending) {
-    return (
-      <Screen card bottomInset>
-        <TopBar onBack={() => goBack()} icon="close" backLabel="Close" title={title} />
-        <LoadingState label="Loading your routine" />
-      </Screen>
-    );
-  }
-  // Only when there's nothing to show: a refresh that fails mustn't take the changes you're making.
-  const error = (library.isLoadingError ? library.error : null) ?? (shelves.isLoadingError ? shelves.error : null);
-  if (error) {
-    return (
-      <Screen card bottomInset>
-        <TopBar onBack={() => goBack()} icon="close" backLabel="Close" title={title} />
-        <ErrorState
-          message={toAppError(error).message}
-          onRetry={() => {
-            void library.refetch();
-            void shelves.refetch();
-          }}
-        />
-      </Screen>
-    );
-  }
   const found: CollectionSummary | null = creating
     ? null
     : params.id
@@ -84,11 +58,24 @@ export default function ShelfEditorScreen() {
   // A first save can fail half way: the routine is made but empty, so the next Save fills that one.
   // If it has products they came from another phone: no version is 0, so Save offers Reload.
   const target = stored ?? (found && { ...found, version: found.items.length ? 0 : found.version });
-  if (params.id && !stored) {
+  // Not when a refresh fails: that mustn't take the changes you're making.
+  const ready = library.data !== undefined && shelves.data !== undefined && !(params.id && !stored);
+  useLeaveEmptyPage({
+    reads: [library, shelves],
+    found: ready,
+    id: params.id,
+    gone: 'This routine isn’t here any more.',
+    what: 'Your routine',
+    again: { pathname: '/shelf', params },
+  });
+
+  // Only one routine exists now (D30), so the editor is always "Edit routine".
+  const title = 'Edit routine';
+  if (!ready) {
     return (
       <Screen card bottomInset>
         <TopBar onBack={() => goBack()} icon="close" backLabel="Close" title={title} />
-        <EmptyState title="This shelf isn’t here" body="It may have been deleted on another device." />
+        <LoadingState label="Loading your routine" closes />
       </Screen>
     );
   }

@@ -849,3 +849,16 @@ Marina's choice. The same place was called "Routine", "your shelf" and "your she
 
 ## D122 · No "new" count on the Diary (25 Dec 2026)
 Marina's choice. Profile's menu said "18 new" next to Diary, with a dot on the menu button (D60, D61). It counted things you did yourself, so nothing in it was news. The label and the dot are gone, with the code that remembered when you last looked.
+
+## D123 · Report a problem with a catalogue product (25 Dec 2026)
+Marina's choice, from the mock. **Report a problem** sits in a product's ⋯ menu, above Remove, and opens "What's wrong?": Wrong photo, Wrong details, Listed twice or Something else, then Send report. It uses `report_product` from D81, which had no screen until now, and the admin console lists every reported product with its reasons (`admin_reported_products`), not only the ones people added themselves. The page of a product you don't have yet gets a ⋯ button for it, since mistakes are often noticed in search. Nothing is picked at first, so a quick tap doesn't send the wrong reason. A product only you see has no such line (D88: an admin checks it before publishing). Reports hold a reason but no note, so Something else says only that something is off. Migration `20261225111448_admin_reported_products` is on hosted.
+
+## D124 · No page just for a message (25 Dec 2026)
+Marina's choice. Tapping a product that had left the catalogue opened an empty page saying so. Now a pushed page with nothing to show closes itself, and the message at the bottom (D115) says why.
+- **It isn't there any more:** "This product isn’t in the catalogue any more.", "…in your products any more.", "This collection / This routine isn’t here any more." The lists it was opened from are read again, so it leaves them.
+- **It didn't load, and nothing saved has it:** "This product didn’t load. Check your connection." with **Try again**, which opens the page again. The connection is blamed only when it is the connection; a struggling server is said as such, and anything else is just "didn’t load". This takes the place of the "You're offline" page (D39) on these pages.
+- **Opened from a link, with nothing behind it:** Search takes its place, with the same message.
+- **Before saying it's gone, the server is asked.** The saved copy on the phone may be older than what you're opening.
+- **No message for what you removed yourself.** Only the page in front closes; when two pages about the same thing close one after the other, it's said once.
+- **Kept as they are:** Home, Search and Profile say it on the page, since there's nowhere to go back to; empty lists too ("No reviews yet"); and the page for a link the app doesn't know.
+- One hook does it for every page (`src/lib/use-leave-empty-page.ts`); the rules are in `src/lib/empty-page.ts`, with tests. Without a connection it can take about 8 seconds to say so the first time, because the Supabase client tries four times before it gives up.

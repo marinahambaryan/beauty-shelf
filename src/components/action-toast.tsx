@@ -1,14 +1,13 @@
 import { useEffect } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 
+import type { ToastButton } from '@/lib/toast';
 import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { colors, fonts, space, text } from '@/theme/tokens';
 import { Text } from './text';
 
 /** Room for the search bar or the Save bar that sits on the keyboard. */
 const BAR = 72;
-
-export type ToastButton = { label: string; onPress: () => void };
 
 /**
  * A short message at the bottom of the screen after a quick change (D110): what happened,

@@ -39,6 +39,7 @@ export type IconName =
   | 'usedUp'
   | 'archive'
   | 'info'
+  | 'flag'
   | 'have'
   | 'want'
   | 'empties'
@@ -191,6 +192,8 @@ export function Icon({
         </>
       ) : name === 'archive' ? (
         <Path {...stroke} d="M3 7h18v4H3zM5 11v9h14v-9M10 15h4" />
+      ) : name === 'flag' ? (
+        <Path {...stroke} d="M6 21V4M6 4.5h11.5l-2.5 4 2.5 4H6" />
       ) : name === 'arrowRight' ? (
         <Path {...stroke} d="M5 12h14M13 6l6 6-6 6" />
       ) : name === 'have' ? (

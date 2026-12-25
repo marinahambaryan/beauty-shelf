@@ -773,10 +773,11 @@ export function UnderlineTabs<T extends string>({
 // ---------------------------------------------------------------------------
 // Loading / error / empty states
 // ---------------------------------------------------------------------------
-export function LoadingState({ label = 'Loading' }: { label?: string }) {
+/** `closes`: the page closes itself without a connection, and says so then (D124). */
+export function LoadingState({ label = 'Loading', closes = false }: { label?: string; closes?: boolean }) {
   const online = useOnline();
   // Offline with nothing saved yet: say so instead of spinning (D39).
-  if (!online) {
+  if (!online && !closes) {
     return (
       <View style={styles.state} accessibilityRole="text">
         <AppText variant="section">You’re offline</AppText>

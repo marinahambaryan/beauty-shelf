@@ -17,7 +17,7 @@ const PROBE_EVERY_MS = 8000;
 const PROBE_TIMEOUT_MS = 5000;
 
 let timer: ReturnType<typeof setTimeout> | null = null;
-let probing = false;
+let probing: Promise<boolean> | null = null;
 
 async function serverAnswers(): Promise<boolean> {
   if ('missing' in env) return true;
@@ -34,16 +34,20 @@ async function serverAnswers(): Promise<boolean> {
   }
 }
 
-async function probe() {
-  if (probing) return;
-  probing = true;
+/** Asks the server now. Asking again while it's being asked waits for the same answer. */
+export function checkConnection(): Promise<boolean> {
+  probing ??= probe().finally(() => (probing = null));
+  return probing;
+}
+
+async function probe(): Promise<boolean> {
   // Coming back to the app asks at once: the check already waiting mustn't go on as a second one.
   if (timer) clearTimeout(timer);
   timer = null;
   const up = await serverAnswers();
-  probing = false;
   if (up) onlineManager.setOnline(true);
-  else if (!onlineManager.isOnline() && !timer) timer = setTimeout(probe, PROBE_EVERY_MS);
+  else if (!onlineManager.isOnline() && !timer) timer = setTimeout(checkConnection, PROBE_EVERY_MS);
+  return up;
 }
 
 export const isNetworkError = (error: unknown) => toAppError(error).kind === 'network';
@@ -52,7 +56,7 @@ export const isNetworkError = (error: unknown) => toAppError(error).kind === 'ne
 export function reportFailure(error: unknown) {
   if (!isNetworkError(error) || !onlineManager.isOnline()) return;
   onlineManager.setOnline(false);
-  if (!timer) timer = setTimeout(probe, PROBE_EVERY_MS);
+  if (!timer) timer = setTimeout(checkConnection, PROBE_EVERY_MS);
 }
 
 /**
@@ -68,7 +72,7 @@ export function retryRead(failureCount: number, error: unknown) {
 }
 
 AppState.addEventListener('change', (state) => {
-  if (state === 'active' && !onlineManager.isOnline()) void probe();
+  if (state === 'active' && !onlineManager.isOnline()) void checkConnection();
 });
 
 const subscribe = (onChange: () => void) => onlineManager.subscribe(onChange);

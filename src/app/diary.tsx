@@ -3,13 +3,13 @@ import { StyleSheet } from 'react-native';
 
 import { Diary } from '@/components/diary';
 import { EmptyWords } from '@/components/empty-shelf';
-import { ErrorState, LoadingState, Screen, TopBar } from '@/components/ui';
+import { LoadingState, Screen, TopBar } from '@/components/ui';
 import { Text } from '@/components/text';
 import { useLibrary, useRecentEvents } from '@/data/queries';
 import { whichShade } from '@/domain/attention';
 import { diaryGroups } from '@/domain/events';
-import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
+import { useLeaveEmptyPage } from '@/lib/use-leave-empty-page';
 import { useToday } from '@/lib/use-today';
 import { colors, space, text } from '@/theme/tokens';
 
@@ -34,18 +34,21 @@ export default function DiaryScreen() {
     [events.data, library.data, today],
   );
 
+  // Its lines take the products' names from the library.
+  useLeaveEmptyPage({
+    reads: [events, library],
+    found: events.data !== undefined && library.data !== undefined,
+    what: 'Your diary',
+    again: '/diary',
+  });
+
   return (
     <Screen bottomInset>
       <TopBar onBack={() => goBack('/profile')} title="Diary" />
       {events.data?.length ? <Text style={styles.lead}>Everything you did, newest first</Text> : null}
-      {events.isPending || library.isPending ? (
-        <LoadingState label="Loading your diary" />
-      ) : events.isLoadingError ? (
-        <ErrorState message={toAppError(events.error).message} onRetry={() => events.refetch()} />
-      ) : library.isLoadingError ? (
-        // Its lines take the products' names from here.
-        <ErrorState message={toAppError(library.error).message} onRetry={() => library.refetch()} />
-      ) : !events.data?.length ? (
+      {!events.data || !library.data ? (
+        <LoadingState label="Loading your diary" closes />
+      ) : !events.data.length ? (
         <EmptyWords title="Nothing here yet" body="Add, open or finish a product and it shows up here." />
       ) : (
         <>

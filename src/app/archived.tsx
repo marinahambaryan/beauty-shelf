@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { EmptyWords } from '@/components/empty-shelf';
 import { Bottle } from '@/components/shelf';
-import { Chips, ErrorState, LoadingState, Screen, TopBar } from '@/components/ui';
+import { Chips, LoadingState, Screen, TopBar } from '@/components/ui';
 import { Text } from '@/components/text';
 import { useUpdateItem } from '@/data/mutations';
 import { useLibrary } from '@/data/queries';
@@ -13,6 +13,7 @@ import { archiveReasonLabel, restorePatch, type ArchiveReason } from '@/domain/l
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
 import { showToast } from '@/lib/toast';
+import { useLeaveEmptyPage } from '@/lib/use-leave-empty-page';
 import { useToday } from '@/lib/use-today';
 import { colors, space, text } from '@/theme/tokens';
 
@@ -44,14 +45,14 @@ export default function ArchivedScreen() {
   const shown = current === 'all' ? archived : archived.filter((e) => (e.archiveReason ?? 'none') === current);
   const label = (f: Filter) => (f === 'all' ? 'All' : f === 'none' ? 'No reason' : f === 'lent' ? 'Lent' : archiveReasonLabel[f]);
 
+  useLeaveEmptyPage({ reads: [library], found: library.data !== undefined, what: 'Your archive', again: '/archived' });
+
   return (
     <Screen bottomInset>
       <TopBar onBack={() => goBack('/profile')} title="Archived" />
       {archived.length ? <Text style={styles.lead}>Products you put away without using them up. Nothing here is deleted; open one to bring it back.</Text> : null}
-      {library.isPending ? (
-        <LoadingState label="Loading your archive" />
-      ) : library.isLoadingError ? (
-        <ErrorState message={toAppError(library.error).message} onRetry={() => library.refetch()} />
+      {!library.data ? (
+        <LoadingState label="Loading your archive" closes />
       ) : !archived.length ? (
         <EmptyWords title="Nothing archived" body="When something expires, doesn’t suit you or goes to a friend, archive it from its page (⋯)." />
       ) : (

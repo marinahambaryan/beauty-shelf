@@ -72,6 +72,9 @@ export function toAppError(error: unknown): AppError {
   if (message === 'too_many_added') {
     return { kind: 'validation', message: 'You added a lot of new products today. This one stays in your products; add it to the catalogue tomorrow.' };
   }
+  if (message === 'too_many_reports') {
+    return { kind: 'validation', message: 'You’ve sent a lot of reports today. Try again tomorrow.' };
+  }
   if (message === 'already_in_catalogue') {
     return { kind: 'validation', message: 'This product is already in the catalogue.' };
   }

@@ -1,7 +1,7 @@
 import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { AppState } from 'react-native';
 
-import { reportFailure, retryRead } from '../connectivity';
+import { checkConnection, reportFailure, retryRead } from '../connectivity';
 import { restoreCache, saveCache, shouldKeep } from '../query-persist';
 
 const mockStore = new Map<string, string>();
@@ -88,6 +88,24 @@ describe('going offline', () => {
     await jest.advanceTimersByTimeAsync(8000);
     expect(onlineManager.isOnline()).toBe(true);
     expect(global.fetch).toHaveBeenCalledWith('https://x.supabase.co/auth/v1/health', expect.anything());
+  });
+});
+
+describe('checkConnection', () => {
+  test('asks once for everyone waiting, and puts the app back online', async () => {
+    reportFailure(offlineError);
+    const answers = [checkConnection(), checkConnection()];
+    expect(await Promise.all(answers)).toEqual([true, true]);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(onlineManager.isOnline()).toBe(true);
+  });
+  test('stays offline, and keeps asking, while the server is out of reach', async () => {
+    reportFailure(offlineError);
+    jest.mocked(global.fetch).mockRejectedValueOnce(offlineError);
+    expect(await checkConnection()).toBe(false);
+    expect(onlineManager.isOnline()).toBe(false);
+    await jest.advanceTimersByTimeAsync(8000);
+    expect(onlineManager.isOnline()).toBe(true);
   });
 });
 

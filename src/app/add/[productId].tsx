@@ -7,16 +7,19 @@ import { CreditBadge } from '@/components/photo-credit';
 import { FromEveryone, RatingLine } from '@/components/reviews';
 import { Bottle } from '@/components/shelf';
 import { ProductPhoto } from '@/components/product-photo';
+import { ReportRow, ReportSheet } from '@/components/report-problem';
+import { Sheet } from '@/components/sheet';
 import { ShopStack } from '@/components/where-to-buy';
-import { AppText, Button, EmptyState, ErrorState, IconButton, LoadingState, Notice, Screen, Section, TextAction, TopBar } from '@/components/ui';
+import { AppText, Button, IconButton, LoadingState, Notice, Screen, Section, TextAction, TopBar } from '@/components/ui';
 import { Text } from '@/components/text';
 import type { CatalogVariant } from '@/data/catalog';
 import { useAddVariant } from '@/data/mutations';
-import { useCatalogProduct, useLibrary } from '@/data/queries';
+import { keys, useCatalogProduct, useLibrary } from '@/data/queries';
 import { categoryLabel, ownershipLabel, variantKind, type OwnershipStatus } from '@/domain/library';
 import { toAppError } from '@/lib/errors';
 import { anotherOne } from '@/lib/another-one';
 import { goBack } from '@/lib/navigation';
+import { useLeaveEmptyPage } from '@/lib/use-leave-empty-page';
 import { colors, fonts, space, text } from '@/theme/tokens';
 
 const variantName = (v: CatalogVariant) => v.label ?? v.shadeName ?? v.sizeLabel ?? 'Standard';
@@ -52,6 +55,8 @@ export default function AddProductScreen() {
   const variant = single ? variants[0] : variants.find((v) => v.id === picked);
   const [needsChoice, setNeedsChoice] = useState(false);
   const [adding, setAdding] = useState<OwnershipStatus | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [reporting, setReporting] = useState(false);
 
   // Which of this product's shades/sizes are already in your products, and where.
   const owned = useMemo(() => {
@@ -73,23 +78,21 @@ export default function AddProductScreen() {
     );
   };
 
-  if (product.isPending) {
-    return (
-      <Screen bottomInset>
-        <TopBar onBack={() => goBack('/search')} />
-        <LoadingState label="Loading product" />
-      </Screen>
-    );
-  }
+  useLeaveEmptyPage({
+    reads: [product],
+    found: Boolean(product.data),
+    gone: 'This product isn’t in the catalogue any more.',
+    what: 'This product',
+    again: { pathname: '/add/[productId]', params: { productId, ...(variantId ? { variantId } : {}), ...(another ? { another } : {}) } },
+    // The search results, Top rated and your products it may have been opened from.
+    refresh: [['catalog', 'search'], keys.topRated, keys.library],
+  });
+
   if (!product.data) {
     return (
       <Screen bottomInset>
         <TopBar onBack={() => goBack('/search')} />
-        {product.isError ? (
-          <ErrorState message={toAppError(product.error).message} onRetry={() => product.refetch()} />
-        ) : (
-          <EmptyState title="This product isn’t in the catalogue" body="It may have been removed. Search again, or type it in." />
-        )}
+        <LoadingState label="Loading product" closes />
       </Screen>
     );
   }
@@ -107,6 +110,8 @@ export default function AddProductScreen() {
       {/* Stays put while the page scrolls, like on your own product's page. First here, so a screen reader starts with Back. */}
       <View style={[styles.header, { height: insets.top + HEADER }, pastPhoto && styles.headerSolid]} pointerEvents="box-none">
         <IconButton icon="back" tone="white" size={44} iconSize={20} onPress={() => goBack('/search')} accessibilityLabel="Back" />
+        {/* Only holds Report a problem, so not while only you see it: an admin looks at it anyway before it's published (D88). */}
+        {p.isPublic ? <IconButton icon="more" tone="white" size={44} iconSize={20} onPress={() => setMenuOpen(true)} accessibilityLabel="More" /> : null}
       </View>
       <Screen
         bottomInset
@@ -218,6 +223,15 @@ export default function AddProductScreen() {
           </View>
         </View>
       </View>
+
+      {p.isPublic ? (
+        <>
+          <Sheet visible={menuOpen} onClose={() => setMenuOpen(false)}>
+            {(close) => <ReportRow onPress={() => close(() => setReporting(true))} last />}
+          </Sheet>
+          <ReportSheet visible={reporting} onClose={() => setReporting(false)} productId={p.id} productName={p.name} />
+        </>
+      ) : null}
     </View>
   );
 }
@@ -251,6 +265,7 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
     flexDirection: 'row',
     alignItems: 'flex-end',
+    justifyContent: 'space-between',
   },
   headerSolid: { backgroundColor: colors.ground, borderBottomWidth: 1, borderColor: colors.rule },
   titleBlock: { gap: 2, marginTop: -space.xs },

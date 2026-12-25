@@ -33,6 +33,8 @@ export type CatalogProduct = {
   /** Photo credit and where the details came from, for imported products (D43). */
   imageCredit: string | null;
   sourceUrl: string | null;
+  /** False while only you see it, until an admin publishes it. */
+  isPublic: boolean;
   variants: CatalogVariant[];
 };
 
@@ -91,7 +93,7 @@ export function supabaseCatalog(db: Supabase): CatalogProvider {
       const { data, error } = await db
         .from('products')
         .select(
-          'id, name, category, description, image_url, image_credit, source_url, brands(name), product_variants(id, label, shade_name, size_label, image_url, is_default, sort_order)',
+          'id, name, category, description, image_url, image_credit, source_url, is_public, brands(name), product_variants(id, label, shade_name, size_label, image_url, is_default, sort_order)',
         )
         .eq('id', productId)
         .maybeSingle();
@@ -106,6 +108,7 @@ export function supabaseCatalog(db: Supabase): CatalogProvider {
         imageUrl: catalogImageUrl(data.image_url),
         imageCredit: data.image_credit,
         sourceUrl: data.source_url,
+        isPublic: data.is_public,
         variants: [...data.product_variants]
           .sort((a, b) => a.sort_order - b.sort_order)
           .map((v) => ({

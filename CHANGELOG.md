@@ -3,6 +3,8 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **No page just for a message**: when a product, collection or routine isn't there any more, or didn't load, its page closes itself. You're back where you tapped, and a message at the bottom says why, with **Try again** when it didn't load. (D124)
+- **Report a problem** in a product's ⋯ menu: wrong photo, wrong details, listed twice or something else. A product you don't have yet has a ⋯ button for it too. (D123)
 - **No "18 new" next to Diary**, and no dot on Profile's menu button: it only counted what you did yourself. (D122)
 - **One name for Home's products: your routine**, instead of "Routine", "your shelf" and "your shelf on Home". (D121)
 - **More fixes from using the app**: a product whose photo can't be loaded is drawn instead of leaving a gap; choosing a shade you already have keeps the buttons in reach; reminders about lent products can start again; shop links give cleaner brands and names; Search offers all categories when one has no match. Search forgives a stray full stop and hyphens; a connection that hangs counts as offline after 20 seconds; unknown links open the app's own page. Part of the link reading needs `product-from-link` deployed. (D120)

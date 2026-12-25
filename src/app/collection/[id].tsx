@@ -11,7 +11,6 @@ import {
   AppText,
   Button,
   EmptyState,
-  ErrorState,
   IconButton,
   LoadingState,
   Notice,
@@ -37,6 +36,7 @@ import { countLabel, moved } from '@/domain/collections';
 import { collectionNameSchema } from '@/domain/validation';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
+import { useLeaveEmptyPage } from '@/lib/use-leave-empty-page';
 import { colors, radius, space, text } from '@/theme/tokens';
 
 const backToCollections = () => goBack({ pathname: '/profile', params: { tab: 'collections' } });
@@ -48,28 +48,24 @@ export default function CollectionScreen() {
   const library = useLibrary();
   const collection = collections.data?.find((c) => c.id === id);
 
-  if (collections.isPending || library.isPending) {
+  useLeaveEmptyPage({
+    reads: [collections, library],
+    found: Boolean(collection && library.data),
+    id,
+    gone: 'This collection isn’t here any more.',
+    what: 'This collection',
+    again: { pathname: '/collection/[id]', params: { id } },
+  });
+
+  if (!collection || !library.data) {
     return (
       <Screen bottomInset>
         <TopBar onBack={backToCollections} />
-        <LoadingState label="Loading collection" />
+        <LoadingState label="Loading collection" closes />
       </Screen>
     );
   }
-  const error = collections.error ?? library.error;
-  if (error || !collection) {
-    return (
-      <Screen bottomInset>
-        <TopBar onBack={backToCollections} />
-        {error ? (
-          <ErrorState message={toAppError(error).message} onRetry={() => void collections.refetch()} />
-        ) : (
-          <EmptyState title="This collection isn’t here" body="It may have been deleted on another device." />
-        )}
-      </Screen>
-    );
-  }
-  return <Detail collection={collection} library={library.data ?? []} />;
+  return <Detail collection={collection} library={library.data} />;
 }
 
 type Panel = null | 'menu' | 'rename' | 'look' | 'delete';
@@ -83,6 +79,7 @@ function Detail({ collection, library }: { collection: CollectionSummary; librar
   const [editing, setEditing] = useState(false);
 
   const update = useUpdateCollection();
+  // Once it's deleted the page closes itself (useLeaveEmptyPage).
   const remove = useDeleteCollection();
   const order = useSetCollectionOrder();
   const take = useRemoveFromCollection();
@@ -145,7 +142,7 @@ function Detail({ collection, library }: { collection: CollectionSummary; librar
         <View style={styles.confirm} accessibilityRole="alert">
           <AppText variant="section">{`Delete “${collection.name}”?`}</AppText>
           <AppText variant="body">The products stay in your library. Only the collection goes.</AppText>
-          <Button label="Delete" variant="danger" loading={remove.isPending} onPress={() => remove.mutate(collection.id, { onSuccess: backToCollections })} />
+          <Button label="Delete" variant="danger" loading={remove.isPending} onPress={() => remove.mutate(collection.id)} />
           <Button label="Cancel" variant="plain" onPress={() => setPanel(null)} disabled={remove.isPending} />
         </View>
       ) : null}

@@ -4,8 +4,10 @@ import { restorePatch, type ItemPatch, type OwnershipStatus } from '@/domain/lib
 import { undoUsedUp } from '@/domain/swipe';
 import type { PersonalProductInput } from '@/domain/validation';
 import { useUserId } from '@/lib/auth';
+import { markRemovedHere } from '@/lib/empty-page';
 import { changedElsewhere } from '@/lib/errors';
 import { requireSupabase } from '@/lib/supabase';
+import { showToast } from '@/lib/toast';
 import {
   addManually,
   applyToNewItem,
@@ -41,7 +43,7 @@ import { removePhotos, uploadPhoto } from './photos';
 import { keys } from './queries';
 import { deleteReview, saveReview, type MyReview } from './reviews';
 import { updateDisplayName } from './profile';
-import { addNewToCatalogue, sendToCatalogue } from './submissions';
+import { addNewToCatalogue, reportProduct, sendToCatalogue, type ReportReason } from './submissions';
 
 /** Anything that changes the library refreshes the lists, counts and shelf that show it. */
 /** Reloads the library and collections, e.g. after a product added yourself joins the catalogue. */
@@ -261,6 +263,7 @@ export function useDeleteItem() {
       await removePhotos(db, [entry.photoPath, entry.source === 'personal' ? entry.imagePath : null]);
     },
     onSuccess: (_data, entry) => {
+      markRemovedHere(entry.id);
       queryClient.setQueryData<LibraryEntry[]>(keys.library, (old) => old?.filter((e) => e.id !== entry.id));
       // Not waited for: it's gone from the list already, and the page it was on goes back at once.
       void refresh();
@@ -321,6 +324,7 @@ export function useDeleteCollection() {
   return useMutation({
     mutationFn: (id: string) => deleteCollection(requireSupabase(), id),
     onSuccess: (_d, id) => {
+      markRemovedHere(id);
       queryClient.setQueryData<CollectionSummary[]>(keys.collections, (old) => old?.filter((c) => c.id !== id));
       return queryClient.invalidateQueries({ queryKey: keys.collections });
     },
@@ -408,6 +412,15 @@ export function useSendToCatalogue(personalProductId: string) {
       void queryClient.invalidateQueries({ queryKey: keys.submission(personalProductId) });
       refresh();
     },
+  });
+}
+
+/** Tells the admins something is off with a catalogue product (D123). The thanks shows even if the sheet was closed first. */
+export function useReportProduct() {
+  return useMutation({
+    // `name` is for the message if it fails after the sheet was closed.
+    mutationFn: ({ productId, reason }: { productId: string; name: string; reason: ReportReason }) => reportProduct(requireSupabase(), productId, reason),
+    onSuccess: () => showToast('Thanks. We’ll check it.'),
   });
 }
 

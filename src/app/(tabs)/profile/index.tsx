@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 
-import { ActionToast, type ToastButton } from '@/components/action-toast';
+import { ActionToast } from '@/components/action-toast';
 import { AddButton, AddSheet } from '@/components/add-sheet';
 import { Icon, STATUS_ICON, type IconName } from '@/components/icons';
 import { openItem } from '@/components/ProductRow';
@@ -26,7 +26,7 @@ import { useAuth } from '@/lib/auth';
 import { toAppError } from '@/lib/errors';
 import { setProfileSort, setProfileView, useProfilePrefs, type ProfileView } from '@/lib/profile-prefs';
 import { markSwipeHintSeen, useSwipeHintSeen } from '@/lib/swipe-hint';
-import { useToast } from '@/lib/toast';
+import { useToast, type ToastButton } from '@/lib/toast';
 import { useMore } from '@/lib/use-more';
 import { useToday } from '@/lib/use-today';
 import { whichShade } from '@/domain/attention';

@@ -71,8 +71,8 @@ export async function addNewToCatalogue(
   }
 }
 
-/** Something's wrong with a catalogue product: admins see it under Recently added (D81). */
-export type ReportReason = 'wrong_photo' | 'duplicate' | 'wrong_details';
+/** Something's wrong with a catalogue product: the admin console lists it with its reasons (D81, D123). */
+export type ReportReason = 'wrong_photo' | 'duplicate' | 'wrong_details' | 'other';
 export async function reportProduct(db: Supabase, productId: string, reason: ReportReason): Promise<void> {
   const { error } = await db.rpc('report_product', { p_product_id: productId, p_reason: reason });
   if (error) throw error;

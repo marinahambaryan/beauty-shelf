@@ -14,6 +14,7 @@ import { memberOf, refFor } from '@/domain/collections';
 import { LIBRARY_VIEWS, libraryViewLabel, matchesQuery, ownershipLabel, type LibraryView } from '@/domain/library';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
+import { useLeaveEmptyPage } from '@/lib/use-leave-empty-page';
 import { colors, radius, space } from '@/theme/tokens';
 
 /** Add products to a collection: pick any number from your library, then add them together. */
@@ -55,19 +56,20 @@ export default function AddToCollectionScreen() {
     add.mutate({ collectionId: collection.id, items }, { onSuccess: back });
   };
 
-  if (collections.isPending || library.isPending) {
+  useLeaveEmptyPage({
+    reads: [collections, library],
+    found: Boolean(collection && library.data),
+    id,
+    gone: 'This collection isn’t here any more.',
+    what: 'This collection',
+    again: { pathname: '/collection/add', params: { id } },
+  });
+
+  if (!collection || !library.data) {
     return (
       <Screen card bottomInset>
         <TopBar onBack={back} icon="close" backLabel="Close" title="Add products" />
-        <LoadingState />
-      </Screen>
-    );
-  }
-  if (!collection) {
-    return (
-      <Screen card bottomInset>
-        <TopBar onBack={back} icon="close" backLabel="Close" title="Add products" />
-        <EmptyState title="This collection isn’t here" body="It may have been deleted on another device." />
+        <LoadingState closes />
       </Screen>
     );
   }
