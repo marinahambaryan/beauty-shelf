@@ -1,5 +1,5 @@
 import { useLocalSearchParams, usePreventRemove } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, StyleSheet, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 
 import { Bottle, ledgesOf, ShelfLedge } from '@/components/shelf';
@@ -44,8 +44,9 @@ export default function ShelfEditorScreen() {
   const shelves = useShelves();
   const current = useShelf();
   const creating = params.new === '1';
-  // While a save or Clear runs, the routine it started from: the list changes before they finish, and
-  // an editor started afresh from it would never close (after Clear it came back full of products).
+  // The routine you started changing, kept until you save or tap Reload. A newer one (from another
+  // phone, or from the save or Clear itself) would start the editor afresh: your changes would go
+  // without a word, and after Clear the page came back full of products instead of closing.
   const [held, setHeld] = useState<CollectionSummary | null>();
 
   // Only one routine exists now (D30), so the editor is always "Edit routine".
@@ -80,6 +81,9 @@ export default function ShelfEditorScreen() {
       ? (shelves.shelves.find((s) => s.id === params.id) ?? null)
       : current.shelf;
   const stored = held === undefined ? found : held;
+  // A first save can fail half way: the routine is made but empty, so the next Save fills that one.
+  // If it has products they came from another phone: no version is 0, so Save offers Reload.
+  const target = stored ?? (found && { ...found, version: found.items.length ? 0 : found.version });
   if (params.id && !stored) {
     return (
       <Screen card bottomInset>
@@ -90,18 +94,22 @@ export default function ShelfEditorScreen() {
   }
   return (
     <Editor
-      // A save here or on another device starts the editor fresh from what was stored.
+      // Until you change something, a newer version starts the editor fresh from what was stored.
       key={stored ? `${stored.id}:${stored.version}` : 'new'}
       title={title}
       library={library.data ?? []}
-      shelf={stored ? { id: stored.id, version: stored.version, name: stored.name } : null}
+      shelf={target ? { id: target.id, version: target.version, name: target.name } : null}
       firstShelf={shelves.shelves.length === 0}
-      otherShelves={shelves.shelves.filter((s) => s.id !== stored?.id)}
+      otherShelves={shelves.shelves.filter((s) => s.id !== target?.id)}
       initial={
         stored ? stored.items.flatMap((i) => (i.libraryItemId ? [{ libraryItemId: i.libraryItemId, note: i.note }] : [])) : null
       }
-      onReload={() => void shelves.refetch()}
-      onBusy={(busy) => setHeld(busy ? stored : undefined)}
+      onReload={() => {
+        void shelves.refetch().then((latest) => {
+          if (latest.isSuccess) setHeld(undefined);
+        });
+      }}
+      onHold={() => setHeld(stored)}
     />
   );
 }
@@ -114,7 +122,7 @@ function Editor({
   otherShelves,
   initial,
   onReload,
-  onBusy,
+  onHold,
 }: {
   title: string;
   library: readonly LibraryEntry[];
@@ -124,8 +132,8 @@ function Editor({
   /** null: a shelf that doesn't exist yet. */
   initial: ShelfPlacement[] | null;
   onReload: () => void;
-  /** A save or Clear started, or failed. After one that worked the page closes. */
-  onBusy: (busy: boolean) => void;
+  /** From here on, a newer version waits until Save or Reload. */
+  onHold: () => void;
 }) {
   const byId = useMemo(() => new Map(library.map((e) => [e.id, e])), [library]);
   const [name, setName] = useState(shelf?.name ?? (firstShelf ? 'My shelf' : ''));
@@ -147,8 +155,19 @@ function Editor({
   const cleaned = placements.map((p) => ({ ...p, note: p.note?.trim() || null }));
   const dirty = JSON.stringify(cleaned) !== JSON.stringify(initial ?? []) || name.trim() !== (shelf?.name ?? '');
   // A first routine starts filled in: closing it untouched has nothing to ask about.
-  const [start] = useState({ placements: JSON.stringify(cleaned), name: name.trim() });
-  const changed = JSON.stringify(cleaned) !== start.placements || name.trim() !== start.name;
+  const [start, setStart] = useState({ placements: cleaned, name: name.trim() });
+  const changed = JSON.stringify(cleaned) !== JSON.stringify(start.placements) || name.trim() !== start.name;
+  useEffect(() => {
+    if (changed) onHold();
+    // Once, at your first change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [changed]);
+  // Removed on another phone: with it, every save would fail, and its row isn't here to take off.
+  const still = (p: ShelfPlacement) => byId.has(p.libraryItemId);
+  if (!placements.every(still)) {
+    setPlacements(placements.filter(still));
+    setStart({ ...start, placements: start.placements.filter(still) });
+  }
   const [leaving, setLeaving] = useState(false);
   const allowLeaving = usePreventRemove(changed && !leaving && !save.isPending && !remove.isPending, ({ repeat }) => {
     const discard = () => {
@@ -191,7 +210,7 @@ function Editor({
     const parsed = collectionNameSchema.safeParse(name);
     if (!parsed.success) return setNameError(parsed.error.issues[0]?.message);
     setNameError(undefined);
-    onBusy(true);
+    onHold();
     save.mutate(
       { shelf, placements: cleaned, name: parsed.data },
       {
@@ -199,19 +218,17 @@ function Editor({
           setCurrentShelf(id);
           leave();
         },
-        onError: () => onBusy(false),
       },
     );
   };
   const doDelete = () => {
     if (!shelf) return;
-    onBusy(true);
+    onHold();
     remove.mutate(shelf.id, {
       onSuccess: () => {
         setCurrentShelf(otherShelves[0]?.id ?? null);
         leave();
       },
-      onError: () => onBusy(false),
     });
   };
   const askDelete = () => {
@@ -271,7 +288,7 @@ function Editor({
         <EmptyState title="Nothing in your routine" body="Add the products you use every day from Have, below." />
       )}
 
-      {save.isError ? <Notice>{conflict ? 'This changed on another device. Reload to see the latest version.' : toAppError(save.error).message}</Notice> : null}
+      {save.isError ? <Notice>{conflict ? 'Your routine changed on another device. Reload to see the latest version. What you changed here won’t be kept.' : toAppError(save.error).message}</Notice> : null}
       {conflict ? <Button label="Reload routine" variant="secondary" onPress={onReload} /> : null}
 
       <Section label="In your routine" right={`${placements.length} of ${SHELF_CAPACITY}`}>
