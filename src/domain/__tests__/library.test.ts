@@ -1,4 +1,4 @@
-import { lentReminder, matchesQuery, productTitle, remindsAhead, sortLibrary, statusPatch } from '../library';
+import { lentReminder, matchesQuery, productTitle, remindsAhead, sortLibrary, statusPatch, toWantPatch } from '../library';
 
 describe('statusPatch', () => {
   it('clears usage state when leaving Owned', () => {
@@ -100,4 +100,8 @@ describe('a reminder about something lent', () => {
     expect(lentReminder('2026-12-01', false, '2027-01-24', now)).toBe('2026-12-01');
     expect(lentReminder(null, true, '2027-01-24', now)).toBe('2027-01-24');
   });
+});
+
+test('moved to Want because you never had it: no opening or pack date waits for the next one (D125)', () => {
+  expect(toWantPatch).toEqual({ ownership_status: 'wishlist', opened_on: null, pack_expires_on: null });
 });

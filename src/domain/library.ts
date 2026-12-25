@@ -179,6 +179,12 @@ export type ItemPatch = Partial<{
  */
 export const newOnePatch: ItemPatch = { opened_on: null, pack_expires_on: null };
 
+/**
+ * Into Want because you never had it, or it wasn't used up after all: any opening and pack dates
+ * were a mistake, and would come back with the one you buy later.
+ */
+export const toWantPatch: ItemPatch = { ownership_status: 'wishlist', ...newOnePatch };
+
 /** Archive now; the reason, note and who has it are optional (D37). */
 export function archivePatch(
   reason: ArchiveReason | null = null,

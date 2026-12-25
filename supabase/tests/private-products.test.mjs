@@ -73,6 +73,16 @@ test('publishing makes it findable and tells the people who have it', async () =
   assert.equal(ev.rows[0].n, 1);
 });
 
+test('removing a product you added: a private one goes from the catalogue, a public one stays (D125)', async () => {
+  const mine = await add(ana, 'Undone Mist');
+  const shared = await add(ana, 'Published Mist');
+  await as(boss, (q) => q('select admin_publish_product($1)', [shared.product]));
+  for (const { item } of [mine, shared]) await as(ana, (q) => q('delete from library_items where id = $1', [item]));
+  const left = await admin.query('select id from products where id = any($1)', [[mine.product, shared.product]]);
+  assert.deepEqual(left.rows.map((r) => r.id), [shared.product]);
+  assert.deepEqual(await finds(cleo, 'published mist'), ['Published Mist']);
+});
+
 test('kept private: out of the queue, with hints when more people add it or it changes', async () => {
   const { product } = await add(ana, 'Odd Balm');
   await as(boss, (q) => q('select admin_keep_private($1, $2)', [product, 'too vague']));

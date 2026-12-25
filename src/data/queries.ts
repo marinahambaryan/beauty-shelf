@@ -1,14 +1,17 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 
+import type { ProductEvent } from '@/domain/events';
 import type { ProductCategory } from '@/domain/library';
 import { pickShelf, useCurrentShelfId } from '@/lib/current-shelf';
+import { useHiddenProducts } from '@/lib/removing';
 import { requireSupabase } from '@/lib/supabase';
 import { listShopLinks, supabaseCatalog } from './catalog';
-import { listCollections } from './collections';
+import { listCollections, type CollectionSummary } from './collections';
 import { listRecentEvents } from './events';
 import { getMyReview, getRatingSummary, listReviews, listTopRated } from './reviews';
-import { libraryCounts, listLibrary } from './library';
+import { collectionsWithout, withoutProducts } from './hidden';
+import { libraryCounts, listLibrary, type LibraryEntry } from './library';
 import { getProfile } from './profile';
 import { getSubmission } from './submissions';
 
@@ -31,13 +34,33 @@ export const keys = {
   topRated: ['reviews', 'top'] as const,
 };
 
-export const useLibrary = () => useQuery({ queryKey: keys.library, queryFn: () => listLibrary(requireSupabase()) });
+/** Your products. One you just removed is out of every list at once, while Undo can still bring it back. */
+export function useLibrary() {
+  const hidden = useHiddenProducts();
+  return useQuery({
+    queryKey: keys.library,
+    queryFn: () => listLibrary(requireSupabase()),
+    select: useCallback((all: LibraryEntry[]) => withoutProducts(all, (e) => e.id, hidden), [hidden]),
+  });
+}
 export const useLibraryCounts = () =>
   useQuery({ queryKey: keys.libraryCounts, queryFn: () => libraryCounts(requireSupabase()) });
-export const useRecentEvents = () =>
-  useQuery({ queryKey: keys.recentEvents, queryFn: () => listRecentEvents(requireSupabase(), 100) });
-export const useCollections = () =>
-  useQuery({ queryKey: keys.collections, queryFn: () => listCollections(requireSupabase()) });
+export function useRecentEvents() {
+  const hidden = useHiddenProducts();
+  return useQuery({
+    queryKey: keys.recentEvents,
+    queryFn: () => listRecentEvents(requireSupabase(), 100),
+    select: useCallback((all: ProductEvent[]) => withoutProducts(all, (e) => e.libraryItemId, hidden), [hidden]),
+  });
+}
+export function useCollections() {
+  const hidden = useHiddenProducts();
+  return useQuery({
+    queryKey: keys.collections,
+    queryFn: () => listCollections(requireSupabase()),
+    select: useCallback((all: CollectionSummary[]) => collectionsWithout(all, hidden), [hidden]),
+  });
+}
 export const useProfile = () => useQuery({ queryKey: keys.profile, queryFn: () => getProfile(requireSupabase()) });
 /** Your shelves, oldest first, read from the collections list. */
 export function useShelves() {

@@ -48,4 +48,6 @@ export function didntLoad(what: string, error: unknown): string {
 /** Products and collections removed on this phone since the app opened. Ids are never used twice. */
 const removed = new Set<string>();
 export const markRemovedHere = (id: string) => void removed.add(id);
+/** Undone, or it didn't work. */
+export const unmarkRemovedHere = (id: string) => void removed.delete(id);
 export const wasRemovedHere = (id: string | undefined) => id !== undefined && removed.has(id);

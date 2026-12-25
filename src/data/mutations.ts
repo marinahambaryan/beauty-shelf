@@ -6,6 +6,7 @@ import type { PersonalProductInput } from '@/domain/validation';
 import { useUserId } from '@/lib/auth';
 import { markRemovedHere } from '@/lib/empty-page';
 import { changedElsewhere } from '@/lib/errors';
+import { finishRemoval, removeWithUndo } from '@/lib/removing';
 import { requireSupabase } from '@/lib/supabase';
 import { showToast } from '@/lib/toast';
 import {
@@ -69,8 +70,10 @@ function useRefreshAfterAdd() {
 export function useAddVariant() {
   const refresh = useRefreshLibrary();
   return useMutation({
-    mutationFn: (input: { variantId: string; status: OwnershipStatus; notes: string | null }) =>
-      addVariantToLibrary(requireSupabase(), input),
+    mutationFn: async (input: { variantId: string; status: OwnershipStatus; notes: string | null }) => {
+      await finishRemoval();
+      return addVariantToLibrary(requireSupabase(), input);
+    },
     onSuccess: () => refresh(),
   });
 }
@@ -98,6 +101,7 @@ export function useAddCatalogueFromForm() {
       routine?: { shelfId: string | null };
     }): Promise<{ libraryItemId: string; created: boolean; partial: boolean }> => {
       const db = requireSupabase();
+      await finishRemoval();
       const r = await addVariantToLibrary(db, { variantId: input.variantId, status: input.status, notes: input.notes });
       let partial = false;
       if (!r.created) return { ...r, partial };
@@ -138,6 +142,7 @@ export function useCombineEntries() {
   return useMutation({
     mutationFn: async ({ keepId, dropId }: { keepId: string; dropId: string }): Promise<void> => {
       const db = requireSupabase();
+      await finishRemoval();
       // The one on the shelf may be the one that goes: its place and note go to the one that stays.
       const spots = spotsOf(dropId);
       await combineEntries(db, keepId, dropId);
@@ -171,6 +176,7 @@ export function useAddManually() {
       },
     ): Promise<{ id: string; partial: boolean }> => {
       const db = requireSupabase();
+      await finishRemoval();
       const id = await addManually(db, userId, input);
       let partial = false;
       try {
@@ -220,6 +226,7 @@ export function useUndoLeftHave() {
   return useMutation({
     mutationFn: async (input: { before: LibraryEntry; version: number; did: 'usedUp' | 'tossed'; spots: ShelfSpot[] }): Promise<{ whole: boolean }> => {
       const db = requireSupabase();
+      await finishRemoval();
       const { first, then } = input.did === 'usedUp' ? undoUsedUp(input.before) : { first: restorePatch(), then: null };
       const version = await updateLibraryItem(db, { id: input.before.id, version: input.version, patch: first });
       let whole = true;
@@ -252,23 +259,31 @@ export function useSetPhoto() {
   });
 }
 
-export function useDeleteItem() {
+/** Deletes a product, and takes it off the lists on screen. */
+function useDeleteNow() {
   const queryClient = useQueryClient();
   const refresh = useRefreshLibrary();
-  return useMutation({
-    mutationFn: async (entry: LibraryEntry) => {
-      const db = requireSupabase();
-      await deleteLibraryItem(db, entry.id);
-      // A manually added product is deleted with its only entry, so its photo goes too.
-      await removePhotos(db, [entry.photoPath, entry.source === 'personal' ? entry.imagePath : null]);
-    },
-    onSuccess: (_data, entry) => {
-      markRemovedHere(entry.id);
-      queryClient.setQueryData<LibraryEntry[]>(keys.library, (old) => old?.filter((e) => e.id !== entry.id));
-      // Not waited for: it's gone from the list already, and the page it was on goes back at once.
-      void refresh();
-    },
-  });
+  return async (entry: LibraryEntry) => {
+    const db = requireSupabase();
+    await deleteLibraryItem(db, entry.id);
+    // A manually added product is deleted with its only entry, so its photo goes too.
+    await removePhotos(db, [entry.photoPath, entry.source === 'personal' ? entry.imagePath : null]);
+    markRemovedHere(entry.id);
+    queryClient.setQueryData<LibraryEntry[]>(keys.library, (old) => old?.filter((e) => e.id !== entry.id));
+    // Not waited for: it's gone from the list already, and the page it was on goes back at once.
+    void refresh();
+  };
+}
+
+/** At once: Undo right after adding, and Remove without a connection, which has to say it failed. */
+export function useDeleteItem() {
+  return useMutation({ mutationFn: useDeleteNow() });
+}
+
+/** "Remove from my products", with Undo (D125): "Removed …" shows at the bottom of any screen. */
+export function useRemoveWithUndo() {
+  const deleteNow = useDeleteNow();
+  return (entry: LibraryEntry, name = entry.name) => removeWithUndo({ id: entry.id, name, run: () => deleteNow(entry) });
 }
 
 export function useSaveShelf() {
@@ -281,6 +296,7 @@ export function useSaveShelf() {
       name: string;
     }) => {
       const db = requireSupabase();
+      await finishRemoval();
       const saved = await saveShelfLayout(db, input.shelf, input.placements, input.name);
       if (input.shelf && input.shelf.name !== input.name) {
         await updateCollection(db, { id: saved.id, version: saved.version, patch: { name: input.name } });

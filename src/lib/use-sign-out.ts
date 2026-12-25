@@ -5,10 +5,12 @@ import { Image } from 'expo-image';
 import { forgetSignedPhotos } from '@/data/photos';
 import { signingOut, useAuth } from './auth';
 import { forgetCache } from './query-persist';
+import { finishRemoval } from './removing';
 import { requireSupabase, sessionStorageKey, storedSession } from './supabase';
 
 /** supabase-js refreshes a token this close to expiring before it does anything else. */
 const REFRESH_MARGIN_MS = 90_000;
+const REMOVAL_WAIT_MS = 3000;
 
 /**
  * Ends the sign-in on this phone and drops what was kept for it: the offline copy (D39), the
@@ -20,6 +22,10 @@ export async function endSession(userId: string | undefined) {
   const drop = async () => {
     if (sessionStorageKey) await AsyncStorage.removeItem(sessionStorageKey).catch(() => undefined);
   };
+  // A product just removed is deleted first, while still signed in; not for long, without a connection.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([finishRemoval(), new Promise((done) => (timer = setTimeout(done, REMOVAL_WAIT_MS)))]);
+  clearTimeout(timer);
   signingOut(true);
   // With an expired token supabase-js first asks for a new one, and offline it gives up there,
   // still signed in. Without a saved session it only signs out here.

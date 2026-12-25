@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
@@ -14,7 +15,7 @@ import { ErrorState, LoadingState, Screen } from '@/components/ui';
 import { Text, TEXT_GROWS_LITTLE } from '@/components/text';
 import type { ShelfSpot } from '@/data/collections';
 import type { LibraryEntry } from '@/data/library';
-import { undoneMessage, useDeleteItem, useShelfSpots, useUndoLeftHave, useUpdateItem } from '@/data/mutations';
+import { undoneMessage, useDeleteItem, useRemoveWithUndo, useShelfSpots, useUndoLeftHave, useUpdateItem } from '@/data/mutations';
 import { useLibrary, useProfile, useShelf } from '@/data/queries';
 import { OWNERSHIP_STATUSES, ownershipLabel, type ItemPatch, type OwnershipStatus } from '@/domain/library';
 import { initialOf } from '@/domain/initial';
@@ -330,6 +331,7 @@ type Toast = { key: number; message: string; undo?: () => void; buttons?: ToastB
 function useSwipeActions(products: readonly LibraryEntry[]) {
   const update = useUpdateItem();
   const remove = useDeleteItem();
+  const removeUndoably = useRemoveWithUndo();
   const undo = useUndoLeftHave();
   const spotsOf = useShelfSpots();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -383,7 +385,14 @@ function useSwipeActions(products: readonly LibraryEntry[]) {
     const patch = swipePatch(entry, key);
     if (patch === 'delete') {
       const name = `${entry.name}${whichShade(entry, products)}`;
-      const go = () => whileSaving(entry.id, remove.mutateAsync(entry).then(() => show({ message: `Removed ${name}` }), failed));
+      const go = () => {
+        // Without a connection it's tried at once, to say here that it didn't work.
+        if (!onlineManager.isOnline()) {
+          return whileSaving(entry.id, remove.mutateAsync(entry).then(() => show({ message: `Removed ${name}` }), failed));
+        }
+        setToast(null);
+        removeUndoably(entry, name);
+      };
       if (process.env.EXPO_OS === 'web') {
         if (globalThis.confirm?.(`Remove ${name} from your products? ${removeBody(entry, spotsOf(entry.id).length > 0)}`)) go();
         return;

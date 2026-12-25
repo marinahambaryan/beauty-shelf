@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Undo after removing a product**: "Removed …" has Undo for 8 seconds, which brings back everything: notes, dates, its place in your routine and its Diary lines. A public product you added stays in the catalogue when you remove it from yours, and "I never had it" clears its opening and pack dates. D125
 - **No page just for a message**: when a product, collection or routine isn't there any more, or didn't load, its page closes itself. You're back where you tapped, and a message at the bottom says why, with **Try again** when it didn't load. (D124)
 - **Report a problem** in a product's ⋯ menu: wrong photo, wrong details, listed twice or something else. A product you don't have yet has a ⋯ button for it too. (D123)
 - **No "18 new" next to Diary**, and no dot on Profile's menu button: it only counted what you did yourself. (D122)

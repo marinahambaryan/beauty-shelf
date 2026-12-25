@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Dimensions, Linking, Pressable, StyleSheet, View, type ScrollViewInstance } from 'react-native';
@@ -37,7 +38,7 @@ import {
 import { Text } from '@/components/text';
 import type { LibraryEntry } from '@/data/library';
 import type { ShelfSpot } from '@/data/collections';
-import { undoneMessage, useDeleteItem, useShelfSpots, useUndoLeftHave, useUpdateItem } from '@/data/mutations';
+import { undoneMessage, useDeleteItem, useRemoveWithUndo, useShelfSpots, useUndoLeftHave, useUpdateItem } from '@/data/mutations';
 import { keys, useLibrary, useLibraryItem, useRatingSummary } from '@/data/queries';
 import {
   archivePatch,
@@ -47,6 +48,7 @@ import {
   expiresOn,
   itemPatch,
   newOnePatch,
+  toWantPatch,
   ownershipLabel,
   REPURCHASE_INTENTS,
   repurchaseLabel,
@@ -124,6 +126,12 @@ export default function ItemScreen() {
   const [firstVersion, setFirstVersion] = useState<number | null>(null);
   if (entry && firstVersion === null) setFirstVersion(entry.version);
   const remove = useDeleteItem();
+  const removeUndoably = useRemoveWithUndo();
+  // After a render, so unsaved changes on a product you removed don't ask to be kept first.
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    if (leaving) goBack('/profile');
+  }, [leaving]);
   // Left while it was still being removed: going back then would close another page.
   const here = useRef(true);
   useEffect(() => {
@@ -169,10 +177,15 @@ export default function ItemScreen() {
       </Screen>
     );
   }
-  // Back where you came from, with a message (D115). One way out for ⋯, "Where is it?" and Undo;
-  // when it fails the page stays, and says why.
+  // Back where you came from, with a message (D115). One way out for ⋯, "Where is it?" and Undo.
+  // Remove can be undone (D125). Undo of an add, and Remove while offline, happen at once: when
+  // that fails the page stays, and says why.
   const removeIt = (message?: string) => {
     setRemoved(entry);
+    if (message && onlineManager.isOnline()) {
+      removeUndoably(entry);
+      return setLeaving(true);
+    }
     remove.mutateAsync(entry).then(
       () => {
         if (here.current) goBack('/profile');
@@ -292,10 +305,10 @@ function ItemPlaces({
   const usedUp = () =>
     place({ ownership_status: 'finished', usage_status: null, finished_at: entry.finishedAt?.slice(0, 10) === todayISO() ? entry.finishedAt : todayISO() });
   const neverHad = () => {
-    if (onYourList(entry)) return place({ ownership_status: 'wishlist' });
+    if (onYourList(entry)) return place(toWantPatch);
     Alert.alert(`Where should ${entry.name} go?`, 'Move it to Want, or remove it from your products.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Move to Want', onPress: () => place({ ownership_status: 'wishlist' }) },
+      { text: 'Move to Want', onPress: () => place(toWantPatch) },
       { text: 'Remove it', style: 'destructive', onPress: askDelete },
     ]);
   };
@@ -326,7 +339,7 @@ function ItemPlaces({
         },
       );
     }
-    place({ ownership_status: to, finished_at: null });
+    place({ ...(to === 'wishlist' ? toWantPatch : { ownership_status: to }), finished_at: null });
   };
   return (
     <PlacesSheet
