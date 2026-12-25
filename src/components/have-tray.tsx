@@ -97,7 +97,7 @@ export function HaveTray({
           <Notice tone="info">Your routine holds 18 products. Remove one to add another.</Notice>
         </View>
       ) : items.length === 0 ? (
-        <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.empty}>Everything in Have is on your routine.</Text>
+        <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.empty}>Everything in Have is in your routine.</Text>
       ) : (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
           {shown.map((item) => (
