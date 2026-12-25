@@ -39,7 +39,7 @@ export function ActionToast({
     <View style={styles.wrap} pointerEvents="box-none">
       <View style={styles.toast} accessibilityLiveRegion="polite">
         <View style={styles.top}>
-          <Text style={styles.message} numberOfLines={2}>
+          <Text style={[styles.message, !undo && styles.alone]} numberOfLines={2}>
             {message}
           </Text>
           {undo ? (
@@ -74,6 +74,8 @@ const styles = StyleSheet.create({
   toast: { borderRadius: 16, backgroundColor: colors.ink, paddingVertical: space.sm, paddingLeft: space.lg, paddingRight: space.xs, gap: space.xs },
   top: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 36 },
   message: { ...text.bodySm, flex: 1, color: colors.ground },
+  // Undo brings its own space on the right.
+  alone: { paddingRight: space.md },
   undo: { height: 44, paddingHorizontal: space.md, justifyContent: 'center' },
   undoLabel: { fontFamily: fonts.semibold, fontSize: 14, color: colors.ground, textDecorationLine: 'underline' },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingBottom: space.xs, paddingRight: space.sm },
