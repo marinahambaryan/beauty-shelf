@@ -6,7 +6,8 @@ export function archiveLine(
   e: { archiveReason: ArchiveReason | null; archivedAt: string | null; archiveNote: string | null; lentTo: string | null },
   now: Date = new Date(),
 ): string {
-  const when = e.archivedAt ? whenLabel(e.archivedAt, now) : '';
+  // "Expired · today" would say it expired today; this is the day it was put away.
+  const when = e.archivedAt ? `${e.archiveReason === 'expired' ? 'archived ' : ''}${whenLabel(e.archivedAt, now)}` : '';
   const why =
     e.archiveReason === 'lent' ? `Lent${e.lentTo ? ` to ${e.lentTo}` : ''}` : e.archiveReason ? archiveReasonLabel[e.archiveReason] : 'Archived';
   return [why, when, e.archiveNote ? `“${e.archiveNote}”` : null].filter(Boolean).join(' · ');

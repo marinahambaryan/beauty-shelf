@@ -95,7 +95,7 @@ describe('archiveLine', () => {
   const now = new Date(2026, 10, 15, 12, 0);
   it('reads like a person', () => {
     expect(archiveLine({ archiveReason: 'expired', archivedAt: new Date(2026, 10, 15, 9).toISOString(), archiveNote: 'barely used it', lentTo: null }, now)).toBe(
-      'Expired · today · “barely used it”',
+      'Expired · archived today · “barely used it”',
     );
     expect(archiveLine({ archiveReason: 'lent', archivedAt: new Date(2026, 10, 3, 9).toISOString(), archiveNote: null, lentTo: 'Ani' }, now)).toBe('Lent to Ani · 3 Nov');
     expect(archiveLine({ archiveReason: null, archivedAt: new Date(2026, 10, 14, 9).toISOString(), archiveNote: null, lentTo: null }, now)).toBe('Archived · yesterday');

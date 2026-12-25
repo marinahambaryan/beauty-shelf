@@ -11,3 +11,7 @@ test('under the ARCHIVED heading, no reason leaves just the date', () => {
   expect(archivedTitle(base, now)).toBe('Today');
   expect(archivedTitle({ ...base, archiveReason: 'lent', lentTo: 'Ani' }, now)).toBe('Lent to Ani · today');
 });
+
+test('something expired says the date is when you archived it', () => {
+  expect(archivedTitle({ ...base, archiveReason: 'expired' }, now)).toBe('Expired · archived today');
+});
