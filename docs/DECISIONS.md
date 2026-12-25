@@ -780,3 +780,16 @@ Both are tested locally. The app works the same without them until they're deplo
 - **Home's reminders:** every answer now says what it did and has Undo, also Later, Skip, Still using it and Keep both, which hid the card for good without a word. An undone "Opened today" still leaves its line in the Diary; the database writes those.
 - **A shelf that didn't save** says so under the title, where it's always in sight, for 8 seconds. It was at the top of the page, scrolled away, so a product you added offline just jumped back to the tray.
 - **Small ones:** the Have tray lost a handle that did nothing; Archived rows show brand and shade and say nothing is deleted; Search's field and Browse tiles end at the page's edge; "Added to Have and the catalogue" is just "Added to Have", as a new product starts private (D88).
+
+## D120 · A third round of using the app (25 Dec 2026)
+
+- **A product whose photo can't be loaded is drawn** (`components/product-photo.tsx`), on the shelf, in lists, on Home's cards, in the Diary and on its own page. It left a gap.
+- **Shop links:** the brand and name are tidied: "Anua US" and "COSRX Official" lose the ending, Amazon's long titles are cut to the name, and a brand we know is taken off the front of the name. A link that lands on the shop's front page says it couldn't be read. The app does the tidying itself too, so it works before `product-from-link` is deployed; the front-page check needs the deploy.
+- **A shade you have:** the bar at the bottom says "Joy is already in Have." with **Open it** and **Add another**. The buttons used to vanish, with the answer below the list of shades. **Add another one** on a link or a photo goes straight to the form.
+- **Adding from Search** fills in a brand we know, and + on Profile starts the product on the tab you're on.
+- **Search in a category** with no match offers **Search all categories**, instead of saying the product isn't in Beauty Shelf.
+- **Profile's sorting:** My rating is in rating order, and each tab offers only the orders that mean something there.
+- **Lent products:** asking to be reminded again starts a new month. With the old date kept, no reminder came. A past reminder date isn't shown.
+- **Archived products** promise no expiry reminder, and say "Expired · archived today" (it read as if it expired today).
+- **A used-up product** asks less: no After opening or Date on the pack unless they were filled in.
+- **Words:** Sign out, like Sign in; one privacy line in Sign-up and Settings ("Only ratings and reviews you share are public"); "Your email is confirmed" when the sign-up link opens the app; **Skip to the shops** when no photo is chosen.

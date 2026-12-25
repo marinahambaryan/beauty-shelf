@@ -154,7 +154,7 @@ export default function FindOnlineScreen() {
 
   if (step === 'preview' && chosen) {
     // Neighbours from your own shelf, dimmed, so the photo is seen where it will stand.
-    const neighbours = (library.data ?? []).filter((e) => e.ownershipStatus === 'owned' && e.imageUrl && e.id !== params.itemId).slice(0, 3);
+    const neighbours = (library.data ?? []).filter((e) => !e.archivedAt && e.ownershipStatus === 'owned' && e.imageUrl && e.id !== params.itemId).slice(0, 3);
     const cutUri = cutUriNow;
     const standsCut = Boolean(cutUri) && look === 'cut';
     return (
