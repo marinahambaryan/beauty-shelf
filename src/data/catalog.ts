@@ -1,3 +1,4 @@
+import { searchWords } from '@/domain/product-names';
 import type { Supabase } from '@/lib/supabase';
 import type { ProductCategory } from '@/domain/library';
 import { catalogImageUrl } from './images';
@@ -52,7 +53,7 @@ export function supabaseCatalog(db: Supabase): CatalogProvider {
   return {
     async search({ query, category, limit = 30, offset = 0 }) {
       const { data, error } = await db.rpc('search_catalog', {
-        p_query: query,
+        p_query: searchWords(query),
         p_category: category,
         p_limit: limit,
         p_offset: offset,
@@ -70,7 +71,7 @@ export function supabaseCatalog(db: Supabase): CatalogProvider {
     },
 
     async count({ query, category }) {
-      const { data, error } = await db.rpc('count_catalog', { p_query: query, p_category: category });
+      const { data, error } = await db.rpc('count_catalog', { p_query: searchWords(query), p_category: category });
       if (error) throw error;
       return data ?? 0;
     },

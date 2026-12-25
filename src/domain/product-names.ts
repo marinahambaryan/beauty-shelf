@@ -175,3 +175,13 @@ export function distinctiveWords(name: string, typed: string): string[] {
     .filter((w) => w.length >= 3 && !COMMON.has(w) && !typedWords.has(w) && !/^\d+$/.test(w))
     .slice(0, 3);
 }
+
+/**
+ * What's sent to search for something typed: without punctuation at the end of a word, or on its
+ * own. iPhones turn two spaces into a full stop, and "purito. cream" found nothing.
+ */
+export function searchWords(typed: string): string {
+  const words = typed.trim().split(/\s+/);
+  const bare = words.map((w) => w.replace(/[.,;:!?…]+$/, '')).filter(Boolean);
+  return (bare.length ? bare : words).join(' ');
+}

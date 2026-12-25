@@ -793,3 +793,5 @@ Both are tested locally. The app works the same without them until they're deplo
 - **Archived products** promise no expiry reminder, and say "Expired · archived today" (it read as if it expired today).
 - **A used-up product** asks less: no After opening or Date on the pack unless they were filled in.
 - **Words:** Sign out, like Sign in; one privacy line in Sign-up and Settings ("Only ratings and reviews you share are public"); "Your email is confirmed" when the sign-up link opens the app; **Skip to the shops** when no photo is chosen.
+- **Search ignores punctuation at the end of a word.** iPhones turn two spaces into a full stop, and "purito. cream" found nothing. The app cleans the words before it asks, so no deploy is needed.
+- **A field's error goes as soon as you change the field**, on a review, a product, the add form and your name.

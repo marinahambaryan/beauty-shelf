@@ -1,4 +1,4 @@
-import { brandAsWritten, distinctiveWords, isShortName, nameCandidates, nameFromTitle, splitBrand } from '../product-names';
+import { brandAsWritten, distinctiveWords, isShortName, nameCandidates, nameFromTitle, splitBrand, searchWords } from '../product-names';
 
 describe('short names (D82)', () => {
   test.each([
@@ -65,5 +65,18 @@ describe('splitBrand', () => {
     expect(splitBrand('peach serum anua', brands)).toEqual({ brand: '', name: 'peach serum anua' });
     expect(splitBrand('anuash serum', brands)).toEqual({ brand: '', name: 'anuash serum' });
     expect(splitBrand('essence toner', brands)).toEqual({ brand: '', name: 'essence toner' });
+  });
+});
+
+describe('searchWords', () => {
+  it('drops the full stop an iPhone makes of two spaces', () => {
+    expect(searchWords('purito. cream')).toBe('purito cream');
+    expect(searchWords('cerave, cleanser ')).toBe('cerave cleanser');
+  });
+  it('keeps punctuation inside a word, and SPF 50+', () => {
+    expect(searchWords('No.7 l’oréal spf 50+')).toBe('No.7 l’oréal spf 50+');
+  });
+  it('leaves punctuation typed on its own, so it doesn’t list everything', () => {
+    expect(searchWords('...')).toBe('...');
   });
 });
