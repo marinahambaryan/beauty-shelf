@@ -36,6 +36,17 @@ describe('attentionCards', () => {
     expect(cards[0]?.action.patch).toEqual({ ownership_status: 'finished', usage_status: null, finished_at: '2026-11-11' });
   });
 
+  test('with two shades of one product, says which; with one, leaves the shade out', () => {
+    const blush = { name: 'Soft Pinch Liquid Blush', brand: 'Rare Beauty', usageStatus: 'using' as const };
+    const hope = entry({ ...blush, id: 'a', variant: 'Hope' });
+    const other = entry({ ...blush, id: 'b', variant: 'Grateful', openedOn: '2026-11-01', lastsMonths: 12 });
+    const [two] = attentionCards([hope, other], [], none, now);
+    expect(two?.name).toBe('Soft Pinch Liquid Blush, Hope');
+    expect(two?.title).toBe('When did you open Soft Pinch Liquid Blush, Hope?');
+    expect(attentionCards([hope], [], none, now)[0]?.name).toBe('Soft Pinch Liquid Blush');
+    expect(attentionCards([hope, { ...other, archivedAt: '2026-11-02T10:00:00Z' }], [], none, now)[0]?.name).toBe('Soft Pinch Liquid Blush');
+  });
+
   test('Later before the date does not hide the card once it is past its date', () => {
     const cream = entry({ openedOn: '2026-05-15', lastsMonths: 6 });
     const soon = attentionCards([cream], [], none, now)[0]!;

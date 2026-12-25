@@ -5,7 +5,8 @@ import { useCombineEntries, useUpdateItem } from '@/data/mutations';
 import type { AttentionCard } from '@/domain/attention';
 import type { ItemPatch } from '@/domain/library';
 import { dismissCard } from '@/lib/dismissed-cards';
-import { toAppError } from '@/lib/errors';
+import { changedElsewhere, toAppError } from '@/lib/errors';
+import { showToast } from '@/lib/toast';
 import { useReduceMotion } from '@/lib/reduce-motion';
 import { colors, fonts, radius, space, text } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
@@ -115,7 +116,9 @@ export function NeedsCard({
         setCleared(true);
         saved?.(version);
       },
-      () => undefined,
+      // The newer version may not need this card any more: it would go as if this had worked, with
+      // another product's card in its place, so say which one this was.
+      (e) => (changedElsewhere(e) ? showToast(`${card.name} changed on another device, so this wasn’t saved.`) : undefined),
     );
   };
   const askCombine = ({ dropId, loses }: { dropId: string; loses: string }) => {
@@ -149,6 +152,7 @@ export function NeedsCard({
   };
   const busy = (update.isPending && update.variables?.id === card.itemId) || (combine.isPending && combine.variables?.keepId === card.itemId);
   // Only under the card it's about, not under the one you swiped to.
+  // Changed elsewhere is said over the page (above), not here too.
   const error =
     update.isError && update.variables?.id === card.itemId
       ? update.error
@@ -196,7 +200,7 @@ export function NeedsCard({
               </Text>
               {cards.length > 1 ? <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.pager}>{`${index + 1} of ${cards.length}`}</Text> : null}
             </View>
-            <Text style={styles.name} numberOfLines={1}>
+            <Text style={styles.name} numberOfLines={2}>
               {card.name}
             </Text>
           </View>
@@ -237,7 +241,7 @@ export function NeedsCard({
           ))}
         </View>
       ) : null}
-      {error ? <Notice>{toAppError(error).message}</Notice> : null}
+      {error && !(update.isError && changedElsewhere(error)) ? <Notice>{toAppError(error).message}</Notice> : null}
     </View>
   );
 }

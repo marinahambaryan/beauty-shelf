@@ -3,6 +3,9 @@ import { archivePatch, dateLabel, daysUntil, expiresInLabel, expiresOn, monthsIn
 
 /** What a card needs to know about a library entry. */
 export type AttentionEntry = {
+  brand?: string;
+  /** The shade or size, when it has one. */
+  variant?: string | null;
   id: string;
   name: string;
   version: number;
@@ -187,7 +190,12 @@ export function attentionCards(
 
   // A product you added is now public: anyone can find it (D38, D88). Say so once.
   const names = new Map(entries.map((e) => [e.id, e]));
-  const about = (e: AttentionEntry) => ({ name: shortName(e.name), imageUrl: e.imageUrl ?? null, category: e.category ?? 'other' });
+  // Two shades of one product: say which this is about. With one, the shade is only noise.
+  const sameName = (a: AttentionEntry, b: AttentionEntry) => a.name === b.name && a.brand === b.brand;
+  const shadeOf = (e: AttentionEntry) =>
+    e.variant && entries.some((o) => o.variant !== e.variant && !o.archivedAt && sameName(o, e)) ? `, ${e.variant}` : '';
+  const full = (e: AttentionEntry) => `${e.name}${shadeOf(e)}`;
+  const about = (e: AttentionEntry) => ({ name: `${shortName(e.name)}${shadeOf(e)}`, imageUrl: e.imageUrl ?? null, category: e.category ?? 'other' });
   for (const ev of recentEvents) {
     const e = names.get(ev.libraryItemId);
     if (ev.type !== 'catalogued' || !e || e.archivedAt) continue;
@@ -201,7 +209,7 @@ export function attentionCards(
       kicker: 'NOW PUBLIC',
       headline: 'Now public',
       ...about(e),
-      title: `${e.name} is now public`,
+      title: `${full(e)} is now public`,
       body: 'Anyone can find it in search now, and see everyone’s ratings. Thanks for adding it.',
       action: { label: 'See it', patch: {}, open: true },
       // It's news, not a reminder: OK just closes it.
@@ -222,7 +230,7 @@ export function attentionCards(
           headline: e.lentTo ? `Still with ${e.lentTo}` : 'Still lent',
           ...about(e),
           kicker: since >= 28 ? `LENT · ${monthsIn(since) <= 1 ? 'A MONTH' : `${monthsIn(since)} MONTHS`} AGO` : 'LENT',
-          title: `${e.lentTo ?? 'Someone'} has your ${e.name}`,
+          title: `${e.lentTo ?? 'Someone'} has your ${full(e)}`,
           body: 'Got it back? Or they can keep it.',
           action: { label: 'Got it back', patch: restorePatch('owned') },
           second: { label: 'They can keep it', patch: { archive_reason: 'gave_away', lent_to: null, remind_on: null } },
@@ -249,7 +257,7 @@ export function attentionCards(
               headline: days < 0 ? 'Past its date' : expiresInLabel(days),
               ...about(e),
               kicker: days < 0 ? 'EXPIRED' : 'EXPIRES SOON',
-              title: days < 0 ? `${e.name} is past its date` : `${e.name} expires soon`,
+              title: days < 0 ? `${full(e)} is past its date` : `${full(e)} expires soon`,
               body: `Best before ${dateLabel(best)} · ${timeLeftLabel(days)}`,
               // Past its date: Toss it archives it as expired (D37); still using it just hides the card.
               action:
@@ -271,7 +279,7 @@ export function attentionCards(
           headline: 'Opened yet?',
           ...about(e),
           kicker: bought ? 'JUST BOUGHT' : 'NO OPENING DATE',
-          title: bought ? `${e.name} is here — opened it yet?` : `When did you open ${e.name}?`,
+          title: bought ? `${full(e)} is here — opened it yet?` : `When did you open ${full(e)}?`,
           body: 'Add the date to get a reminder before it expires.',
           action: { label: 'Opened today', patch: { opened_on: today } },
           laterLabel: 'Skip',
@@ -289,7 +297,7 @@ export function attentionCards(
           headline: 'Used up. Buy again?',
           ...about(e),
           kicker: 'BUY AGAIN?',
-          title: `Used up ${e.name} — buy it again?`,
+          title: `Used up ${full(e)} — buy it again?`,
           body: 'You said you would. It stays in Empties and shows in Want until you buy it.',
           // On your list as well as Empties (D42), so its history and count stay where they are.
           action: { label: 'Add to Want', patch: { on_list: true } },
