@@ -770,7 +770,7 @@ function Editor({
                   <>
                     <Detail
                       label="Buy again?"
-                      value={form.repurchaseIntent ? repurchaseLabel[form.repurchaseIntent] : 'Not set'}
+                      value={form.repurchaseIntent ? repurchaseLabel[form.repurchaseIntent] : 'Add'}
                       open={open === 'again'}
                       onPress={() => toggle('again')}
                       onOpened={revealOpened}
@@ -788,7 +788,7 @@ function Editor({
                     {!entry.productId ? (
                       <Detail
                         label="Your rating"
-                        value={form.rating ? `${form.rating} of 5` : 'Not rated'}
+                        value={form.rating ? `${form.rating} of 5` : 'Add'}
                         open={open === 'rating'}
                         onPress={() => toggle('rating')}
                         onOpened={revealOpened}
@@ -874,7 +874,7 @@ function Detail({
     <>
       <Text style={styles.detailLabel}>{label}</Text>
       <View style={styles.detailRight}>
-        <Text style={styles.detailValue}>{value}</Text>
+        <Text style={[styles.detailValue, value === 'Add' && styles.detailEmpty]}>{value}</Text>
         {sub ? <Text style={[styles.cardSub, { textAlign: 'right' }]}>{sub}</Text> : null}
       </View>
       {onPress ? (
@@ -984,6 +984,8 @@ const styles = StyleSheet.create({
   detailLabel: { flexShrink: 0, maxWidth: '55%', ...text.body, color: colors.ink },
   detailRight: { flex: 1, alignItems: 'flex-end' },
   detailValue: { ...text.strong, color: colors.ink, textAlign: 'right' },
+  // Nothing there yet: quiet, like After opening's own "Add".
+  detailEmpty: { color: colors.inkSoft },
   chevronOpen: { transform: [{ rotate: '90deg' }] },
   chevronSpace: { width: 16 },
   detailEditor: { gap: space.md, paddingBottom: space.lg },

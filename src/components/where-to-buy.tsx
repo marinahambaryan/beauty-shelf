@@ -124,7 +124,7 @@ export function ShopStack({
             accessibilityLabel={`Where to buy: ${count}`}
             accessibilityHint="Shows the shops that sell it"
             hitSlop={8}
-            style={styles.stackButton}
+            style={[styles.stackButton, { height: CIRCLE + STACKED * (Math.min(links.length, VISIBLE) - 1) + 8 }]}
           >
             <Text style={styles.caption}>BUY</Text>
           </Pressable>
@@ -172,9 +172,10 @@ const styles = StyleSheet.create({
     top: -4,
     right: -4,
     width: CIRCLE + 64,
-    height: CIRCLE + STACKED * (VISIBLE - 1) + 8,
     justifyContent: 'center',
-    paddingLeft: 4,
+    // The caption right beside the stack, level with its middle.
+    alignItems: 'flex-end',
+    paddingRight: CIRCLE + 4 + space.sm,
   },
   caption: { fontFamily: fonts.bold, fontSize: 10, letterSpacing: 1.2, color: colors.ink },
   pressed: { opacity: 0.6 },
