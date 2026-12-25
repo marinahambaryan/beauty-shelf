@@ -75,7 +75,9 @@ export function Bottle({
   // Print only what fits whole, like a real label: the first word of the name, then the shade or size.
   const fits = (text: string, size: number) => text.length * size * 0.62 <= labelW - 6;
   const word = name.trim().split(/\s+/)[0] ?? '';
-  const title = fits(word, 6 * scale) ? word : '';
+  // A long first word is printed a little smaller before it's left out: an empty label looks broken.
+  const titleSize = [6, 5, 4.4].find((size) => fits(word, size * scale)) ?? 6;
+  const title = fits(word, titleSize * scale) ? word : '';
   const subtitle = sub && fits(sub, 5 * scale) ? sub : '';
   return (
     <View style={styles.bottle} accessible={false} importantForAccessibility="no-hide-descendants">
@@ -105,7 +107,7 @@ export function Bottle({
       >
         {labelW >= 14 && k(s.h) >= 24 ? (
           <View style={[styles.label, { width: labelW }]}>
-            <Text maxFontSizeMultiplier={1} style={[styles.labelText, { fontSize: 6 * scale, lineHeight: 7 * Math.max(scale, 1) }]} numberOfLines={1} ellipsizeMode="clip">
+            <Text maxFontSizeMultiplier={1} style={[styles.labelText, { fontSize: titleSize * scale, lineHeight: 7 * Math.max(scale, 1) }]} numberOfLines={1} ellipsizeMode="clip">
               {title}
             </Text>
             {title || subtitle ? <View style={styles.labelRule} /> : null}
