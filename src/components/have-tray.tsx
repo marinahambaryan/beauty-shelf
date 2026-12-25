@@ -3,6 +3,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'r
 import { PanResponder, ScrollView, StyleSheet, View } from 'react-native';
 
 import { CATEGORIES, categoryLabel, type ProductCategory } from '@/domain/library';
+import { useMore } from '@/lib/use-more';
 import { colors, radius, space, text } from '@/theme/tokens';
 import { Bottle } from './shelf';
 import { Chips, Notice } from './ui';
@@ -68,6 +69,7 @@ export function HaveTray({
     return CATEGORIES.filter((c) => seen.has(c));
   }, [items]);
   const shown = filter ? items.filter((i) => i.category === filter) : items;
+  const more = useMore(filter ?? 'all', shown.length, true);
 
   return (
     <View
@@ -99,8 +101,8 @@ export function HaveTray({
       ) : items.length === 0 ? (
         <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.empty}>Everything in Have is in your routine.</Text>
       ) : (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
-          {shown.map((item) => (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip} onScroll={more.onScroll} scrollEventThrottle={16}>
+          {shown.slice(0, more.count).map((item) => (
             <TrayCard
               key={item.key}
               item={item}

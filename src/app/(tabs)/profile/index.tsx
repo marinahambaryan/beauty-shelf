@@ -27,6 +27,7 @@ import { toAppError } from '@/lib/errors';
 import { setProfileSort, setProfileView, useProfilePrefs, type ProfileView } from '@/lib/profile-prefs';
 import { markSwipeHintSeen, useSwipeHintSeen } from '@/lib/swipe-hint';
 import { useToast } from '@/lib/toast';
+import { useMore } from '@/lib/use-more';
 import { useToday } from '@/lib/use-today';
 import { whichShade } from '@/domain/attention';
 import { colors, fonts, space, text } from '@/theme/tokens';
@@ -96,10 +97,12 @@ export default function ProfileScreen() {
     return c;
   }, [data]);
   const items = useMemo(() => sortProfile(data.filter((e) => isIn(e, status)), sort, status), [data, status, sort]);
+  const more = useMore(`${status}:${sort}:${prefs.view}`, items.length);
+  const drawn = useMemo(() => items.slice(0, more.count), [items, more.count]);
 
   const shelfProducts = useMemo(
     () =>
-      items.map(
+      drawn.map(
         (e): ShelfProduct => ({
           key: e.id,
           uri: e.imageUrl,
@@ -112,7 +115,7 @@ export default function ProfileScreen() {
           onPress: () => openItem(e.id),
         }),
       ),
-    [items],
+    [drawn],
   );
 
   // Products in your routine (the shelf on Home) say so here.
@@ -140,7 +143,7 @@ export default function ProfileScreen() {
 
   return (
     <View style={styles.flex}>
-    <Screen contentStyle={styles.content}>
+    <Screen contentStyle={styles.content} onScroll={more.onScroll}>
       <View style={styles.header}>
         {/* Tapping your picture or name opens Settings, as on most phones' profile pages. */}
         <Pressable
@@ -285,7 +288,7 @@ export default function ProfileScreen() {
         </View>
       ) : (
         <View>
-          {items.map((e, i) => {
+          {drawn.map((e, i) => {
             const actions = swipeActions(e, status);
             return (
               <SwipeRow
