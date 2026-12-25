@@ -27,8 +27,12 @@ export function toAppError(error: unknown): AppError {
   if ((typeof e.status === 'number' && e.status >= 500) || code === '57014') {
     return { kind: 'server', message: 'Beauty Shelf isn’t answering right now. Try again in a minute.' };
   }
+  // No answer in time: a save may still have gone through, so don't say it didn't.
+  if (/timed? ?out/i.test(message)) {
+    return { kind: 'network', message: 'The connection is too slow. Check whether this was saved before you try again.' };
+  }
   if (
-    /network request failed|failed to fetch|fetch failed|networkerror|timed? ?out/i.test(message) ||
+    /network request failed|failed to fetch|fetch failed|networkerror/i.test(message) ||
     e.name === 'AuthRetryableFetchError' ||
     e.name === 'FunctionsFetchError'
   ) {

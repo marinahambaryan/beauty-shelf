@@ -796,3 +796,5 @@ Both are tested locally. The app works the same without them until they're deplo
 - **Search ignores punctuation at the end of a word.** iPhones turn two spaces into a full stop, and "purito. cream" found nothing. The app cleans the words before it asks, so no deploy is needed.
 - **A field's error goes as soon as you change the field**, on a review, a product, the add form and your name.
 - **A link the app doesn’t know** opens a page of its own with a way back (`app/+not-found.tsx`). It was Expo’s black "Unmatched Route" page.
+- **A connection that hangs counts as offline after 20 seconds** (`lib/read-timeout.ts`), for reads only: the app says "You're offline", shows its saved copy and carries on when the server answers. It used to spin for minutes. supabase-js would repeat the read three times, so the time-out is named an abort. Photos and saves keep the phone's own limit.
+- **A save that got no answer in time** says to check whether it was saved. It said "Nothing was saved", which could be wrong.

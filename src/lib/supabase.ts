@@ -5,6 +5,7 @@ import { AppState, Platform } from 'react-native';
 
 import type { Database } from '@/data/database.types';
 import { env } from './env';
+import { withReadTimeout } from './read-timeout';
 
 export type Supabase = SupabaseClient<Database>;
 
@@ -19,6 +20,7 @@ export const supabase: Supabase | null =
           persistSession: true,
           detectSessionInUrl: false,
         },
+        global: { fetch: withReadTimeout((input, init) => fetch(input, init)) },
       });
 
 /** Where supabase-js keeps the session (its default name), read directly when offline (D39). */
