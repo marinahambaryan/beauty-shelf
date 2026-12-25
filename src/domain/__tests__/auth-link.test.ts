@@ -1,4 +1,4 @@
-import { parseAuthLink } from '../auth-link';
+import { emailInToken, parseAuthLink } from '../auth-link';
 
 describe('parseAuthLink', () => {
   it('reads tokens from the fragment', () => {
@@ -20,5 +20,17 @@ describe('parseAuthLink', () => {
   it('ignores links without auth data', () => {
     expect(parseAuthLink('beautyshelf://reset-password')).toBeNull();
     expect(parseAuthLink(null)).toBeNull();
+  });
+});
+
+describe('emailInToken', () => {
+  const token = (claims: object) => `h.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.s`;
+  it('finds the address, whatever the padding', () => {
+    for (const email of ['a@b.co', 'ab@b.co', 'abc@b.co', 'abcd@b.co']) expect(emailInToken(token({ email }))).toBe(email);
+  });
+  it('gives nothing for a token without one, or that can’t be read', () => {
+    expect(emailInToken(token({ sub: '1' }))).toBeNull();
+    expect(emailInToken('nonsense')).toBeNull();
+    expect(emailInToken('a.%%%.c')).toBeNull();
   });
 });

@@ -8,6 +8,17 @@ export type AuthLink =
   | { kind: 'code'; code: string }
   | { kind: 'error'; reason: 'expired' | 'other'; description: string | null };
 
+/** The address in a sign-in token, to fill in a form with. Never proof of who someone is. */
+export function emailInToken(accessToken: string): string | null {
+  try {
+    const part = accessToken.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/');
+    const email = (JSON.parse(atob(part.padEnd(Math.ceil(part.length / 4) * 4, '='))) as { email?: unknown }).email;
+    return typeof email === 'string' && email ? email : null;
+  } catch {
+    return null;
+  }
+}
+
 export function parseAuthLink(url: string | null | undefined): AuthLink | null {
   if (!url) return null;
   const hashAt = url.indexOf('#');

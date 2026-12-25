@@ -1,14 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { StyleSheet, View, type TextInputInstance } from 'react-native';
 
 import { AuthFrame, AuthMasthead, AuthSwitch } from '@/components/auth-frame';
 import { BackendTag } from '@/components/backend-tag';
 import { Button, Notice, PasswordField, TextAction, TextField } from '@/components/ui';
-import { parseAuthLink } from '@/domain/auth-link';
+import { emailInToken, parseAuthLink } from '@/domain/auth-link';
 import { signInSchema, type SignInInput } from '@/domain/validation';
 import { resendConfirmation } from '@/lib/auth-email';
 import { authMessage, isUnconfirmedEmail } from '@/lib/errors';
@@ -25,6 +25,13 @@ const markHandled = (url: string | null) => {
 const isDeadConfirmLink = (url: string | null) =>
   url !== null && url !== handledLink && !url.includes('reset-password') && parseAuthLink(url)?.kind === 'error';
 
+/** The link from sign-up, opened and good: the email is confirmed. Null for any other link. */
+function confirmedBy(url: string | null): { email: string | null } | null {
+  if (url === null || url === handledLink || url.includes('reset-password')) return null;
+  const link = parseAuthLink(url);
+  return link?.kind === 'tokens' && link.type === 'signup' ? { email: emailInToken(link.accessToken) } : null;
+}
+
 /** Sign in: the shelf from the first screen, email and password, and a way back in if you forgot. */
 export default function SignInScreen() {
   const [formError, setFormError] = useState<string | null>(null);
@@ -33,10 +40,16 @@ export default function SignInScreen() {
   const [resend, setResend] = useState<'idle' | 'sending' | 'sent'>('idle');
   const passwordField = useRef<TextInputInstance>(null);
   const url = Linking.useLinkingURL();
-  const { control, handleSubmit, formState, getValues } = useForm<SignInInput>({
+  const confirmed = confirmedBy(url);
+  const confirmedEmail = confirmed?.email ?? '';
+  const { control, handleSubmit, formState, getValues, setValue } = useForm<SignInInput>({
     resolver: zodResolver(signInSchema),
-    defaultValues: { email: '', password: '' },
+    defaultValues: { email: confirmedEmail, password: '' },
   });
+  // The link can also open this page while it's already there.
+  useEffect(() => {
+    if (confirmedEmail && !getValues('email')) setValue('email', confirmedEmail);
+  }, [confirmedEmail, getValues, setValue]);
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
@@ -59,11 +72,13 @@ export default function SignInScreen() {
 
   return (
     <AuthFrame footer={<AuthSwitch text="New here?" action="Create an account" onPress={() => router.push('/sign-up')} />}>
-      <AuthMasthead note="start here" title="Welcome back" body="Sign in to see your shelf." />
+      <AuthMasthead note="start here" title={confirmed ? 'Welcome' : 'Welcome back'} body="Sign in to see your shelf." />
       {formError ? (
         <Notice>{formError}</Notice>
       ) : resend === 'sent' ? (
         <Notice tone="info">Sent. Open the link on this phone, then sign in.</Notice>
+      ) : confirmed ? (
+        <Notice tone="info">Your email is confirmed.</Notice>
       ) : isDeadConfirmLink(url) ? (
         <Notice tone="info">That link has expired or was already used. Sign in, and we’ll offer a new one if you need it.</Notice>
       ) : null}
