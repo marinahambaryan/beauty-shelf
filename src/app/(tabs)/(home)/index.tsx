@@ -16,12 +16,12 @@ import { ErrorState, IconButton, LoadingState, Notice, Screen } from '@/componen
 import { Text, TEXT_GROWS_LITTLE } from '@/components/text';
 import { SHELF_CAPACITY, type ShelfPlacement } from '@/data/collections';
 import type { LibraryEntry } from '@/data/library';
-import { undoneMessage, useSaveShelf, useShelfSpots, useUndoLeftHave } from '@/data/mutations';
+import { undoneMessage, useSaveShelf, useShelfSpots, useUndoLeftHave, useUpdateItem } from '@/data/mutations';
 import { useLibrary, useRecentEvents, useShelf } from '@/data/queries';
-import { attentionCards, type AttentionCard } from '@/domain/attention';
-import { CATEGORIES, categoryLabel, type ProductCategory } from '@/domain/library';
+import { answeredMessage, attentionCards, hiddenMessage, takeBackPatch, type AttentionCard } from '@/domain/attention';
+import { CATEGORIES, categoryLabel, type ItemPatch, type ProductCategory } from '@/domain/library';
 import { moveId } from '@/domain/profile';
-import { useDismissedCards } from '@/lib/dismissed-cards';
+import { undismissCard, useDismissedCards } from '@/lib/dismissed-cards';
 import { toAppError } from '@/lib/errors';
 import { useReduceMotion } from '@/lib/reduce-motion';
 import { useHideTabBar } from '@/lib/tab-bar';
@@ -237,24 +237,35 @@ export default function HomeScreen() {
 
   // Mark used up and Toss it take the product out of Have, and off the shelf: offer Undo.
   const undo = useUndoLeftHave();
+  const takeBack = useUpdateItem();
   const spotsOf = useShelfSpots();
   const [toast, setToast] = useState<{ key: number; message: string; undo?: () => void } | null>(null);
   // The line under the title shows only once something runs under it; at the top it cut the title off from its subtitle.
   const [scrolled, setScrolled] = useState(false);
   const dismissToast = useCallback(() => setToast(null), []);
-  const beforeAnswer = (card: AttentionCard) => {
+  const show = (message: string, takeBack?: () => void) => setToast({ key: Date.now(), message, undo: takeBack });
+  const beforeAnswer = (card: AttentionCard, patch: ItemPatch) => {
     const before = data.find((e) => e.id === card.itemId);
-    if (card.kind !== 'expires' || !before) return undefined;
+    if (!before) return undefined;
+    const message = answeredMessage(card, patch);
+    const failed = (e: unknown) => show(toAppError(e).message);
+    if (card.kind !== 'expires') {
+      return (version: number) =>
+        show(message, () => takeBack.mutateAsync({ id: before.id, version, patch: takeBackPatch(before, patch) }).then(() => show('Undone'), failed));
+    }
+    // This one took it off the shelf too: Undo puts it back where it stood.
     const spots = spotsOf(before.id);
-    const did = card.action.patch.archived_at ? 'tossed' : 'usedUp';
-    const show = (message: string, takeBack?: () => void) => setToast({ key: Date.now(), message, undo: takeBack });
+    const did = patch.archived_at ? 'tossed' : 'usedUp';
     return (version: number) =>
-      show(did === 'tossed' ? 'Archived as expired' : 'Marked as used up', () =>
-        undo.mutateAsync({ before, version, did, spots }).then(
-          (r) => show(undoneMessage(r)),
-          (e) => show(toAppError(e).message),
-        ),
-      );
+      show(message, () => undo.mutateAsync({ before, version, did, spots }).then((r) => show(undoneMessage(r)), failed));
+  };
+  const onHidden = (card: AttentionCard) => {
+    const message = hiddenMessage(card);
+    if (!message) return;
+    show(message, () => {
+      undismissCard(card.id);
+      dismissToast();
+    });
   };
 
   return (
@@ -362,7 +373,7 @@ export default function HomeScreen() {
                 action={<PillButton label="Find products" onPress={() => router.push('/search')} />}
               />
             )}
-            <NeedsCard cards={cards} beforeAnswer={beforeAnswer} />
+            <NeedsCard cards={cards} beforeAnswer={beforeAnswer} onHidden={onHidden} />
           </>
         ) : (
           <>
@@ -371,7 +382,7 @@ export default function HomeScreen() {
             ) : (
               // Option E: what needs you, one at a time, above the shelf (DECISIONS.md D36).
               <View style={styles.needs}>
-                <NeedsCard cards={cards} beforeAnswer={beforeAnswer} />
+                <NeedsCard cards={cards} beforeAnswer={beforeAnswer} onHidden={onHidden} />
               </View>
             )}
             {!editing && kinds.length > 1 ? (
@@ -424,7 +435,7 @@ export default function HomeScreen() {
         onClose={() => setNoteFor(null)}
         onSave={(note) => noteFor && saveNote(noteFor, note)}
       />
-      {toast && !trayOpen ? <ActionToast key={toast.key} message={toast.message} undo={toast.undo} busy={undo.isPending} onDismiss={dismissToast} /> : null}
+      {toast && !trayOpen ? <ActionToast key={toast.key} message={toast.message} undo={toast.undo} busy={undo.isPending || takeBack.isPending} onDismiss={dismissToast} /> : null}
       {ghost ? (
         <Animated.View pointerEvents="none" style={[styles.ghost, { transform: ghostAt.getTranslateTransform() }]}>
           <TrayGhost item={ghost} />

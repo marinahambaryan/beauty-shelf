@@ -1,4 +1,4 @@
-import { attentionCards, shortName, twiceCardIds, type AttentionEntry } from '../attention';
+import { answeredMessage, attentionCards, hiddenMessage, shortName, takeBackPatch, twiceCardIds, type AttentionEntry } from '../attention';
 import type { ProductEvent } from '../events';
 
 const now = new Date(2026, 10, 11, 21, 0);
@@ -245,5 +245,21 @@ describe('two of the same (D84)', () => {
       new Set(),
     );
     expect(cards.some((c) => c.kind === 'twice')).toBe(false);
+  });
+});
+
+describe('taking an answer back', () => {
+  const lent = { ...entry({ id: 'l', archivedAt: '2026-10-01T10:00:00Z', archiveReason: 'lent', lentTo: 'Ani', remindOn: '2026-11-01' }), onList: false, archiveNote: 'blue bag' };
+  const before = { ...lent, archivedAt: '2026-10-01T10:00:00Z', archiveReason: 'lent' as const, lentTo: 'Ani', remindOn: '2026-11-01' };
+  const card = attentionCards([lent], [], new Set(), now)[0]!;
+
+  test('a lent one goes back to being lent, whichever answer it was', () => {
+    expect(answeredMessage(card, card.second!.patch)).toBe('Marked as given away');
+    expect(takeBackPatch(before, card.second!.patch)).toEqual({ archive_reason: 'lent', lent_to: 'Ani', remind_on: '2026-11-01' });
+    expect(answeredMessage(card, card.action.patch)).toBe('Back in Have');
+    expect(takeBackPatch(before, card.action.patch)).toMatchObject({ archived_at: '2026-10-01T10:00:00Z', archive_reason: 'lent', archive_note: 'blue bag' });
+  });
+  test('a hidden card says so', () => {
+    expect(hiddenMessage(card)).toBe('Reminder hidden');
   });
 });

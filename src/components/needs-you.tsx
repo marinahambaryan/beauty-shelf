@@ -5,6 +5,7 @@ import { AccessibilityInfo, ActivityIndicator, Alert, Animated, Easing, LayoutAn
 
 import { useCombineEntries, useUpdateItem } from '@/data/mutations';
 import type { AttentionCard } from '@/domain/attention';
+import type { ItemPatch } from '@/domain/library';
 import { dismissCard } from '@/lib/dismissed-cards';
 import { toAppError } from '@/lib/errors';
 import { useReduceMotion } from '@/lib/reduce-motion';
@@ -38,10 +39,13 @@ const ICON: Record<AttentionCard['kind'], IconName> = { expires: 'clock', openIt
 export function NeedsCard({
   cards,
   beforeAnswer,
+  onHidden,
 }: {
   cards: readonly AttentionCard[];
   /** Called as an answer starts to save; what it returns runs once saved, with the new version (Undo). */
-  beforeAnswer?: (card: AttentionCard) => ((version: number) => void) | undefined;
+  beforeAnswer?: (card: AttentionCard, patch: ItemPatch) => ((version: number) => void) | undefined;
+  /** A card was put off, not answered (Later, Skip, Still using it, Keep both). */
+  onHidden?: (card: AttentionCard) => void;
 }) {
   const update = useUpdateItem();
   const combine = useCombineEntries();
@@ -106,7 +110,7 @@ export function NeedsCard({
 
   // These wait on the save itself: the card can be gone from Home before mutate's own callbacks run.
   const save = (patch: AttentionCard['action']['patch']) => {
-    const saved = beforeAnswer?.(card);
+    const saved = beforeAnswer?.(card, patch);
     update.mutateAsync({ id: card.itemId, version: card.itemVersion, patch }).then(
       (version) => {
         setCleared(true);
@@ -142,6 +146,7 @@ export function NeedsCard({
   const later = () => {
     dismissCard(card.id);
     setCleared(true);
+    onHidden?.(card);
   };
   const busy = (update.isPending && update.variables?.id === card.itemId) || (combine.isPending && combine.variables?.keepId === card.itemId);
   // Only under the card it's about, not under the one you swiped to.

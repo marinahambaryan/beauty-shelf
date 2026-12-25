@@ -41,6 +41,54 @@ export function twiceCardIds(entries: readonly { id: string; catalogueVariantId?
   return variant ? entries.filter((e) => e.id !== addedId && e.catalogueVariantId === variant).map((e) => twiceCardId(variant, addedId, e.id)) : [];
 }
 
+/** What an answer on a card did, for the message with Undo. */
+export function answeredMessage(card: AttentionCard, patch: ItemPatch): string {
+  if (patch === card.second?.patch) return 'Marked as given away';
+  switch (card.kind) {
+    case 'expires':
+      return patch.archived_at ? 'Archived as expired' : 'Marked as used up';
+    case 'lent':
+      return 'Back in Have';
+    case 'buyAgain':
+      return 'Added to Want';
+    default:
+      return 'Opened today';
+  }
+}
+
+/** What hiding a card did. Null when there's nothing to take back: news you've read. */
+export function hiddenMessage(card: AttentionCard): string | null {
+  if (card.kind === 'catalogued') return null;
+  if (card.kind === 'twice') return 'Keeping both';
+  return card.laterLabel === 'Still using it' ? 'Still using it' : 'Reminder hidden';
+}
+
+/** The change that takes an answer back: what those fields held before it. */
+export function takeBackPatch(
+  before: Pick<AttentionEntry, 'ownershipStatus' | 'usageStatus' | 'openedOn'> & {
+    onList: boolean;
+    archivedAt: string | null;
+    archiveReason: ItemPatch['archive_reason'];
+    archiveNote: string | null;
+    lentTo: string | null;
+    remindOn: string | null;
+  },
+  patch: ItemPatch,
+): ItemPatch {
+  const held: ItemPatch = {
+    ownership_status: before.ownershipStatus,
+    usage_status: before.usageStatus,
+    opened_on: before.openedOn,
+    on_list: before.onList,
+    archived_at: before.archivedAt,
+    archive_reason: before.archiveReason,
+    archive_note: before.archiveNote,
+    lent_to: before.lentTo,
+    remind_on: before.remindOn,
+  };
+  return Object.fromEntries(Object.entries(held).filter(([k]) => k in patch)) as ItemPatch;
+}
+
 export type AttentionCard = {
   /** Stable for one situation: a dismissed card returns only when its situation changes. */
   id: string;
