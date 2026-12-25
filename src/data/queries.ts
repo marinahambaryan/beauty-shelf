@@ -101,6 +101,17 @@ export const useCatalogSearchPages = (query: string, category: ProductCategory |
     staleTime: 5 * 60_000,
   });
 
+/** Brands that could be the first words of what was typed (splitBrand). */
+export const useBrandsLike = (typed: string, enabled = true) => {
+  const word = typed.trim().split(/\s+/)[0] ?? '';
+  return useQuery({
+    queryKey: ['catalog', 'brands', word.toLowerCase()] as const,
+    enabled: enabled && word.length > 1,
+    queryFn: () => supabaseCatalog(requireSupabase()).brandsStarting(word),
+    staleTime: 5 * 60_000,
+  });
+};
+
 export const useCatalogCount = (query: string, category: ProductCategory | null, enabled = true) =>
   useQuery({
     queryKey: [...keys.catalogSearch(query, category), 'count'] as const,

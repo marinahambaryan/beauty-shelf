@@ -77,6 +77,27 @@ function withoutBrand(text: string, brand: string): string {
 }
 
 /**
+ * What was typed in Search, as brand and name, when it starts with a brand we know: "anua peach
+ * serum" → Anua, "peach serum". A brand that's also an everyday word (Essence) is left in the name.
+ */
+export function splitBrand(typed: string, brands: readonly string[]): { brand: string; name: string } {
+  const text = typed.trim();
+  let best = { brand: '', name: text };
+  for (const brand of brands) {
+    if (isShortName(brand)) continue;
+    const words = text.split(/\s+/);
+    const key = normalize(brand).replace(/ /g, '');
+    for (let n = Math.min(5, words.length); key && n > 0; n--) {
+      const rest = words.slice(n).join(' ');
+      if (normalize(words.slice(0, n).join(' ')).replace(/ /g, '') !== key) continue;
+      if (!best.brand || rest.length < best.name.length) best = { brand, name: rest };
+      break;
+    }
+  }
+  return best;
+}
+
+/**
  * The brand as a shop page's title writes it, if it's there in any spacing or case:
  * "ROUND LAB 1025 Dokdo Toner" with "roundlab" → "Round Lab".
  */

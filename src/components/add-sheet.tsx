@@ -2,7 +2,9 @@ import { router, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useBrandsLike } from '@/data/queries';
 import type { OwnershipStatus } from '@/domain/library';
+import { splitBrand } from '@/domain/product-names';
 import { colors, radius, space, stone, text } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
 import { Sheet } from './sheet';
@@ -49,8 +51,10 @@ export function AddSheet({
   to?: OwnershipStatus;
 }) {
   const typed = name?.trim() ?? '';
+  const brands = useBrandsLike(typed, visible).data ?? [];
+  const start = splitBrand(typed, brands);
   const where = to && to !== 'owned' ? { to } : {};
-  const manual: Href = { pathname: '/add/manual', params: { ...(typed ? { name: typed } : {}), ...(category ? { category } : {}), ...where } };
+  const manual: Href = { pathname: '/add/manual', params: { ...(start.brand ? { brand: start.brand } : {}), ...(start.name ? { name: start.name.charAt(0).toUpperCase() + start.name.slice(1) } : {}), ...(category ? { category } : {}), ...where } };
   return (
     <Sheet visible={visible} onClose={onClose}>
       {(close) => {

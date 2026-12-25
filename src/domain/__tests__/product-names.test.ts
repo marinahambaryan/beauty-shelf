@@ -1,4 +1,4 @@
-import { brandAsWritten, distinctiveWords, isShortName, nameCandidates, nameFromTitle } from '../product-names';
+import { brandAsWritten, distinctiveWords, isShortName, nameCandidates, nameFromTitle, splitBrand } from '../product-names';
 
 describe('short names (D82)', () => {
   test.each([
@@ -52,4 +52,18 @@ test('the brand as shop pages write it', () => {
   expect(brandAsWritten('1025 Dokdo Toner – Round Lab', 'roundlab')).toBe('Round Lab');
   expect(brandAsWritten('Dr.Jart+ Cicapair Cream', 'drjart')).toBe('Dr.Jart+');
   expect(brandAsWritten('Some other title', 'roundlab')).toBeNull();
+});
+
+describe('splitBrand', () => {
+  const brands = ['Anua', 'The', 'The Ordinary', 'Round Lab', 'L’Oréal', 'Essence'];
+  it('takes a brand we know off the front, as we write it', () => {
+    expect(splitBrand('anua peach serum', brands)).toEqual({ brand: 'Anua', name: 'peach serum' });
+    expect(splitBrand(' the ordinary niacinamide', brands)).toEqual({ brand: 'The Ordinary', name: 'niacinamide' });
+    expect(splitBrand('roundlab', brands)).toEqual({ brand: 'Round Lab', name: '' });
+  });
+  it('leaves the rest as typed', () => {
+    expect(splitBrand('peach serum anua', brands)).toEqual({ brand: '', name: 'peach serum anua' });
+    expect(splitBrand('anuash serum', brands)).toEqual({ brand: '', name: 'anuash serum' });
+    expect(splitBrand('essence toner', brands)).toEqual({ brand: '', name: 'essence toner' });
+  });
 });

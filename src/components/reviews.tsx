@@ -202,9 +202,8 @@ export function FromEveryone({
             <View style={styles.average}>
               <Text style={styles.averageValue}>{s.average.toFixed(1)}</Text>
               <Stars value={s.average} />
-              <Text style={styles.meta}>
-                {`${s.ratings} ${s.ratings === 1 ? 'rating' : 'ratings'}\n${s.reviews} ${s.reviews === 1 ? 'review' : 'reviews'}`}
-              </Text>
+              <Text style={styles.meta}>{`${s.ratings} ${s.ratings === 1 ? 'rating' : 'ratings'}`}</Text>
+              <Text style={styles.meta}>{`${s.reviews} ${s.reviews === 1 ? 'review' : 'reviews'}`}</Text>
             </View>
             <View style={styles.bars} accessible accessibilityLabel={s.histogram.map((n, i) => `${5 - i} star${i === 4 ? '' : 's'}: ${n}`).join(', ')}>
               {s.histogram.map((n, i) => {
