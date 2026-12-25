@@ -171,7 +171,7 @@ export default function AddFromLinkScreen() {
             variant={have ? 'secondary' : 'primary'}
             onPress={() => {
               const m = state.result.match!;
-              router.replace({ pathname: '/add/[productId]', params: { productId: m.productId, ...(m.variantId ? { variantId: m.variantId } : {}) } });
+              router.replace({ pathname: '/add/[productId]', params: { productId: m.productId, ...(m.variantId ? { variantId: m.variantId } : {}), ...(have ? { another: '1' } : {}) } });
             }}
           />
           <Pressable
