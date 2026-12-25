@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, Keyboard, StyleSheet, View } from 'react-native';
 
 import { BackendTag } from '@/components/backend-tag';
 import { AppText, Button, Notice, Row, Screen, Section, TextField, TopBar } from '@/components/ui';
@@ -42,6 +42,7 @@ export default function SettingsScreen() {
       }
     },
     onSuccess: () => {
+      Keyboard.dismiss();
       setSaved(true);
       setDraft(null);
       return queryClient.invalidateQueries({ queryKey: keys.profile });

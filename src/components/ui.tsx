@@ -507,6 +507,9 @@ export function TextField({
           placeholder={hideLabel || up ? placeholder : undefined}
           placeholderTextColor={colors.inkMuted}
           selectionColor={colors.ink}
+          // Names aren't words to check: iOS offered "Mana" for Mané, right over the button below.
+          // React Native's docs say this follows autoCorrect; on iOS it doesn't.
+          spellCheck={rest.autoCorrect}
           onFocus={(e) => {
             setFocused(true);
             reveal?.(caretDown);

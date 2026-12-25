@@ -400,6 +400,7 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
             accessibilityLabel="Search products and brands"
             autoFocus={modal}
             autoCorrect={false}
+            spellCheck={false}
             autoCapitalize="none"
             returnKeyType="search"
             style={[styles.input, webNoOutline]}

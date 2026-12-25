@@ -1,8 +1,12 @@
 import { useEffect } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 
+import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { colors, fonts, space, text } from '@/theme/tokens';
 import { Text } from './text';
+
+/** Room for the search bar or the Save bar that sits on the keyboard. */
+const BAR = 72;
 
 export type ToastButton = { label: string; onPress: () => void };
 
@@ -26,6 +30,7 @@ export function ActionToast({
   onDismiss: () => void;
   seconds?: number;
 }) {
+  const keyboard = useKeyboardHeight();
   useEffect(() => {
     AccessibilityInfo.announceForAccessibility(message);
   }, [message]);
@@ -36,7 +41,7 @@ export function ActionToast({
   }, [message, busy, seconds, onDismiss]);
 
   return (
-    <View style={styles.wrap} pointerEvents="box-none">
+    <View style={[styles.wrap, keyboard ? { bottom: keyboard + BAR } : null]} pointerEvents="box-none">
       <View style={styles.toast} accessibilityLiveRegion="polite">
         <View style={styles.top}>
           <Text style={[styles.message, !undo && styles.alone]} numberOfLines={4}>
