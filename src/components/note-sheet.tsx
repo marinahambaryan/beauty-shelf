@@ -43,6 +43,7 @@ function NoteBody({ product, onDone }: { product: { name: string; note: string |
         Shelf note
       </Text>
       <TextInput
+        selectionColor={colors.ink}
         maxFontSizeMultiplier={TEXT_GROWS}
         value={value}
         onChangeText={setValue}

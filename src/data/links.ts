@@ -1,7 +1,9 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
+import { splitBrand } from '@/domain/product-names';
 import type { Supabase } from '@/lib/supabase';
-import type { LinkLookup } from '../../supabase/functions/_shared/product-page';
+import { supabaseCatalog } from './catalog';
+import { isFrontPage, tidyBrand, tidyName, type LinkLookup } from '../../supabase/functions/_shared/product-page';
 
 export type { LinkLookup, LinkProduct } from '../../supabase/functions/_shared/product-page';
 
@@ -28,7 +30,24 @@ export async function lookupLink(db: Supabase, url: string): Promise<LinkLookup>
     throw error;
   }
   if (!data?.product) throw new LinkLookupError('failed');
-  return data;
+  if (isFrontPage(data.sourceUrl, data.product)) throw new LinkLookupError('unreachable');
+  // The reader tidies these too (D120); an older one on the server may not yet.
+  let brand = tidyBrand(data.product.brand);
+  let name = tidyName(data.product.name, brand, data.product.site);
+  if (!brand && name) {
+    // The page didn't say the brand, but the name may start with one we know.
+    const known = await supabaseCatalog(db).brandsStarting(name.split(/\s+/)[0]!).catch(() => []);
+    const split = splitBrand(name, known);
+    if (split.brand && split.name) {
+      brand = split.brand;
+      name = split.name;
+    }
+  }
+  return {
+    ...data,
+    product: { ...data.product, brand, name },
+    missing: data.missing.filter((m) => m !== 'brand' || !brand),
+  };
 }
 
 /** What to tell the person, and whether adding it by hand is the way forward. */
@@ -41,6 +60,6 @@ export function linkErrorMessage(code: LinkErrorCode): string {
     case 'too_many_lookups':
       return 'You’ve looked up a lot of links in the last hour. Try again later, or type it in.';
     default:
-      return 'We couldn’t read that page. Check the link, or add the details yourself.';
+      return 'We couldn’t read that page. Check the link and try again, or type it in.';
   }
 }

@@ -4,12 +4,14 @@ import {
   decodeEntities,
   fromShopifyJson,
   guessCategory,
+  isFrontPage,
   isPrivateAddress,
   mergeProducts,
   missingOf,
   normaliseLink,
   parseProductPage,
   shopifyJsonUrl,
+  tidyBrand,
   tidyName,
 } from '../../../supabase/functions/_shared/product-page';
 
@@ -253,5 +255,44 @@ describe('charsetOf', () => {
     expect(charsetOf('text/html', '<html><meta charset="EUC-KR">')).toBe('euc-kr');
     expect(charsetOf('text/html', '<meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">')).toBe('iso-8859-1');
     expect(charsetOf('text/html', '<title>Toner</title>')).toBe('utf-8');
+  });
+});
+
+describe('tidyBrand', () => {
+  test.each([
+    ['Anua US', 'Anua'],
+    ['COSRX Official', 'COSRX'],
+    ['Purito Global Store', 'Purito'],
+    ['Round Lab (UK)', 'Round Lab'],
+    ['Skin1004 Official Shop', 'Skin1004'],
+    // Names that only look like it.
+    ['Love us', 'Love us'],
+    ['The Body Shop', 'The Body Shop'],
+    ['Global', 'Global'],
+    ['Rare Beauty', 'Rare Beauty'],
+  ])('%s → %s', (from, to) => {
+    expect(tidyBrand(from)).toBe(to);
+  });
+});
+
+describe('shop titles that say too much', () => {
+  it('takes the shop off the front and the search words off the end', () => {
+    const amazon = 'Amazon.com: COSRX Snail Mucin 96% Repairing Face Serum, Korean Skin Care 3.38 Fl Oz | Snail Mucin Repairing Essence for Korean Glass Skin';
+    expect(tidyName(amazon, null, 'amazon.com')).toBe('COSRX Snail Mucin 96% Repairing Face Serum');
+    expect(tidyName('Amazon.co.uk: CeraVe Moisturising Cream : Beauty', 'CeraVe', 'amazon.co.uk')).toBe('Moisturising Cream');
+  });
+  it('leaves ordinary names alone', () => {
+    expect(tidyName('Relief Sun : Rice + Niacinamide (SPF50+ PA++++)', 'Beauty of Joseon', 'beautyofjoseon.com')).toBe('Relief Sun : Rice + Niacinamide (SPF50+ PA++++)');
+    expect(tidyName('Niacinamide 10% + Zinc 1%', 'The Ordinary', 'theordinary.com')).toBe('Niacinamide 10% + Zinc 1%');
+  });
+});
+
+describe('isFrontPage', () => {
+  const page = (html: string, url: string) => isFrontPage(url, parseProductPage(html, url));
+  it('knows a shop’s front page from a product', () => {
+    expect(page('<title>COSRX | EXPECTING TOMORROW</title>', 'https://www.cosrx.com/')).toBe(true);
+    expect(page('<title>Shop</title>', 'https://www.cosrx.com/en-us/')).toBe(true);
+    expect(page('<title>Snail Essence</title>', 'https://www.cosrx.com/products/snail')).toBe(false);
+    expect(page(ld({ '@type': 'Product', name: 'Serum', brand: 'Selin' }), 'https://selin.am/')).toBe(false);
   });
 });

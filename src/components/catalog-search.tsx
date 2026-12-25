@@ -346,6 +346,7 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
             </Pressable>
           ) : null}
           <TextInput
+            selectionColor={colors.ink}
             maxFontSizeMultiplier={TEXT_GROWS}
             ref={input}
             value={query}

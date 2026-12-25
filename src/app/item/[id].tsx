@@ -532,7 +532,7 @@ function Editor({
                 style={({ pressed }) => [styles.inCatalogue, pressed && styles.pressed]}
                 hitSlop={8}
                 onPress={() =>
-                  Alert.alert('Only you see it for now', 'Once we’ve checked it, others can find it in search. Your notes, dates and rating stay private.', [{ text: 'OK' }])
+                  Alert.alert('Only you see it for now', 'Once we’ve checked it, others can find it in search. Your notes and dates stay private.', [{ text: 'OK' }])
                 }
                 accessibilityRole="button"
                 accessibilityLabel="Only you for now. What this means"

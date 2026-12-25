@@ -336,7 +336,7 @@ function Editor({
 /** The note field: scrolls up above the keyboard when focused, like a TextField. */
 function NoteInput(props: TextInputProps) {
   const reveal = useRevealFocused();
-  return <TextInput maxFontSizeMultiplier={TEXT_GROWS} {...props} onFocus={() => reveal?.()} />;
+  return <TextInput selectionColor={colors.ink} maxFontSizeMultiplier={TEXT_GROWS} {...props} onFocus={() => reveal?.()} />;
 }
 
 function Thumb({ entry }: { entry: LibraryEntry }) {

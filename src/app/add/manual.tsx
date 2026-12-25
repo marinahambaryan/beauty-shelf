@@ -1192,7 +1192,7 @@ export default function AddManuallyScreen() {
         onPress={() => void onSubmit()}
         loading={busy || checking || loadingOnline}
       />
-      <Text style={[styles.small, styles.center]}>It goes in the catalogue too. Once we’ve checked it, others can find it. Your notes and rating stay private.</Text>
+      <Text style={[styles.small, styles.center]}>It goes in the catalogue too. Once we’ve checked it, others can find it. {status === 'finished' ? 'Your notes and rating stay private.' : 'Your notes stay private.'}</Text>
       <ShadeSheet
         key={shadeFor?.id ?? 'none'}
         product={shadeFor}

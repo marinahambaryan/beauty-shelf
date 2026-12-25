@@ -86,10 +86,25 @@ const barcodeOf = (v: unknown): string | null => {
   return /^\d{8,14}$/.test(s) ? s : null;
 };
 
+/**
+ * A brand's own shop often signs with its region: "Anua US", "COSRX Official", "Purito Global
+ * Store". The brand is the part before. Capitals only for the short ones: "Love us" is a name.
+ */
+export function tidyBrand(brand: string | null): string | null {
+  if (!brand) return null;
+  const tail = /[\s\-–—|,(]+(?:U\.?S\.?A?\.?|U\.?K\.?|EU|[Gg]lobal|GLOBAL|[Ii]nternational|INTERNATIONAL|[Oo]fficial|OFFICIAL)(?:\s+(?:[Oo]nline\s+)?(?:[Ss]tore|[Ss]hop|STORE|SHOP))?\)?$/u;
+  let b = brand.trim();
+  while (tail.test(b)) b = b.replace(tail, '').trim();
+  return b || brand;
+}
+
 /** "Dew Drops Toner" from "Selin Dew Drops Toner | Glowmart" when the brand is Selin. */
 export function tidyName(name: string | null, brand: string | null, site: string): string | null {
   if (!name) return null;
   let n = name;
+  // "Amazon.com: Snail Essence : Beauty": the shop in front, its department behind.
+  const front = /^([\w-]+(?:\.[a-z]{2,3}){1,2})\s*:\s*/i.exec(n);
+  if (front) n = n.slice(front[0].length).replace(/\s+:\s+[^:]*$/u, '');
   // Drop a trailing " | Shop" or " - Shop" that names the site.
   const siteWord = site.split('.')[0]?.toLowerCase() ?? '';
   n = n.replace(/\s+[|–—-]\s+([^|–—-]+)$/u, (m, tail: string) =>
@@ -100,7 +115,17 @@ export function tidyName(name: string | null, brand: string | null, site: string
   if (brand && n.toLowerCase().startsWith(`${brand.toLowerCase()} `) && n.length > brand.length + 2) {
     n = n.slice(brand.length).replace(/^[\s:–—-]+/u, '');
   }
+  // A title stuffed with search words: the name is the part before the first break.
+  if (n.length > 80) {
+    const at = n.slice(12).search(/,\s|\s[|–—-]\s|\s\(/u);
+    if (at >= 0) n = n.slice(0, at + 12);
+  }
   return n.trim() || null;
+}
+
+/** A page that has moved often sends you to the shop's front page, whose title is no product name. */
+export function isFrontPage(url: string, p: LinkProduct): boolean {
+  return !p.brand && !p.barcode && !p.variants.length && /^\/([a-z]{2}([-_][a-z]{2})?\/?)?$/i.test(new URL(url).pathname);
 }
 
 // Checked in this order; the first that matches wins. Specific groups come first so a
@@ -280,7 +305,7 @@ export function fromShopifyJson(data: unknown, pageUrl: string): (LinkProduct & 
   };
   const labels = variants.map(label).filter((l): l is string => Boolean(l));
   const site = siteOf(pageUrl);
-  const brand = clean(data.vendor, 120);
+  const brand = tidyBrand(clean(data.vendor, 120));
   const description = clean(data.description, 500);
   return {
     brand,
@@ -324,7 +349,7 @@ export function parseProductPage(html: string, pageUrl: string): LinkProduct {
   const ld = fromJsonLd(jsonLdObjects(html), pageUrl);
   const meta = metaTags(html);
   const title = clean(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1]);
-  const brand = ld?.brand ?? clean(meta.get('product:brand'), 120) ?? clean(meta.get('og:brand'), 120);
+  const brand = tidyBrand(ld?.brand ?? clean(meta.get('product:brand'), 120) ?? clean(meta.get('og:brand'), 120));
   const rawName = ld?.name ?? clean(meta.get('og:title')) ?? clean(meta.get('twitter:title')) ?? title;
   const name = tidyName(rawName, brand, site);
   const description = ld?.description ?? clean(meta.get('og:description'), 500) ?? clean(meta.get('description'), 500);

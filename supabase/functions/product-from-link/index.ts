@@ -8,6 +8,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import {
   charsetOf,
   fromShopifyJson,
+  isFrontPage,
   isPrivateAddress,
   mergeProducts,
   missingOf,
@@ -65,6 +66,8 @@ Deno.serve(async (req) => {
     const page = await safeFetch(link, 'text/html,application/xhtml+xml');
     if (!/html|xml/i.test(page.type)) throw new LinkError('not_a_page');
     let product: LinkProduct = parseProductPage(page.text, page.url);
+
+    if (isFrontPage(page.url, product)) throw new LinkError('unreachable');
 
     // Shopify shops: the product JSON names every variant and its barcode.
     const shopify = shopifyJsonUrl(page.url);
