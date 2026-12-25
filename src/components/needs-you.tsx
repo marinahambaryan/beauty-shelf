@@ -1,6 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Image } from 'expo-image';
-import { imageSource } from '@/lib/image-source';
 import { AccessibilityInfo, ActivityIndicator, Alert, Animated, Easing, LayoutAnimation, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 
 import { useCombineEntries, useUpdateItem } from '@/data/mutations';
@@ -11,6 +9,7 @@ import { toAppError } from '@/lib/errors';
 import { useReduceMotion } from '@/lib/reduce-motion';
 import { colors, fonts, radius, space, text } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
+import { ProductPhoto } from './product-photo';
 import { openItem } from './ProductRow';
 import { Bottle } from './shelf';
 import { Notice } from './ui';
@@ -181,7 +180,7 @@ export function NeedsCard({
           <View style={styles.picture} accessible={false} importantForAccessibility="no-hide-descendants">
             <View style={styles.pictureClip}>
               {card.imageUrl ? (
-                <Image source={imageSource(card.imageUrl)} style={styles.photo} contentFit="contain" transition={150} />
+                <ProductPhoto uri={card.imageUrl} style={styles.photo} fallback={<Bottle uri={null} category={card.category} name={card.name} scale={0.62} />} />
               ) : (
                 <Bottle uri={null} category={card.category} name={card.name} scale={0.62} />
               )}

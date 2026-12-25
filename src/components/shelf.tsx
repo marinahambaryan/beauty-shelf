@@ -8,6 +8,7 @@ import type { ProductCategory } from '@/domain/library';
 import { bottleWidth, packLedges } from '@/domain/shelf';
 import { colors, fonts, radius, space, stone, type } from '@/theme/tokens';
 import { Icon } from './icons';
+import { ProductPhoto } from './product-photo';
 import { Text, TEXT_GROWS_LITTLE } from './text';
 
 type Shape = { w: number; h: number; r: [number, number, number, number]; capW: number; capH: number; capR: number };
@@ -54,7 +55,16 @@ export function Bottle({
     return (
       <View style={{ width: photoHeight * 0.7, height: photoHeight }} accessible={false}>
         {/* Bottom-aligned so a cut-out product stands on the glass instead of floating mid-air. */}
-        <Image source={imageSource(uri)} style={StyleSheet.absoluteFill} contentFit="contain" contentPosition="bottom" transition={150} />
+        <ProductPhoto
+          uri={uri}
+          style={StyleSheet.absoluteFill}
+          contentPosition="bottom"
+          fallback={
+            <View style={styles.drawnInstead}>
+              <Bottle uri={null} category={category} name={name} sub={sub} scale={wanted} photoHeight={photoHeight} />
+            </View>
+          }
+        />
       </View>
     );
   }
@@ -356,6 +366,7 @@ const styles = StyleSheet.create({
   polaroidPhoto: { flex: 1, backgroundColor: colors.tile },
   polaroidName: { position: 'absolute', fontFamily: fonts.hand, color: colors.inkHand, textAlign: 'center' },
   bottle: { alignItems: 'center' },
+  drawnInstead: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
   body: {
     backgroundColor: colors.bottle,
     alignItems: 'center',

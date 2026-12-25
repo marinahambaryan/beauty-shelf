@@ -1,5 +1,3 @@
-import { Image } from 'expo-image';
-import { imageSource } from '@/lib/image-source';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -7,6 +5,7 @@ import type { DiaryEntry, DiaryGroup, ProductEventType } from '@/domain/events';
 import { colors, fonts, space, stone, text } from '@/theme/tokens';
 import { EmptyWords } from './empty-shelf';
 import { Icon, type IconName } from './icons';
+import { ProductPhoto } from './product-photo';
 import { openItem } from './ProductRow';
 import { Bottle } from './shelf';
 import { Text } from './text';
@@ -135,7 +134,7 @@ function Picture({ entry: e, type }: { entry: DiaryEntry; type: ProductEventType
     <View style={styles.tile}>
       <View style={styles.tileClip}>
         {e.imageUrl ? (
-          <Image source={imageSource(e.imageUrl)} style={styles.photo} contentFit="contain" transition={150} />
+          <ProductPhoto uri={e.imageUrl} style={styles.photo} fallback={<Bottle uri={null} category={e.category} name={e.short} scale={0.42} />} />
         ) : (
           <Bottle uri={null} category={e.category} name={e.short} scale={0.42} />
         )}

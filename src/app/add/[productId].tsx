@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -7,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CreditBadge } from '@/components/photo-credit';
 import { FromEveryone, RatingLine } from '@/components/reviews';
 import { Bottle } from '@/components/shelf';
+import { ProductPhoto } from '@/components/product-photo';
 import { ShopStack } from '@/components/where-to-buy';
 import { AppText, Button, EmptyState, ErrorState, IconButton, LoadingState, Notice, Screen, Section, TextAction, TopBar } from '@/components/ui';
 import { Text } from '@/components/text';
@@ -120,7 +120,7 @@ export default function AddProductScreen() {
         <View style={[styles.hero, { height: insets.top + PHOTO_HEIGHT }]} onStartShouldSetResponder={() => true} onResponderRelease={foldShops}>
           <View accessible={false} importantForAccessibility="no-hide-descendants" style={[styles.heroArt, { top: insets.top + 44 }]}>
             {photo ? (
-              <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="contain" transition={150} />
+              <ProductPhoto uri={photo} style={StyleSheet.absoluteFill} fallback={<Bottle uri={null} category={p.category} name={p.name} scale={2} />} />
             ) : (
               <Bottle uri={null} category={p.category} name={p.name} sub={variant && !single ? variantName(variant) : null} scale={2} />
             )}

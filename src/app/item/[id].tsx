@@ -1,5 +1,3 @@
-import { Image } from 'expo-image';
-import { imageSource } from '@/lib/image-source';
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Dimensions, Linking, Pressable, StyleSheet, View, type ScrollViewInstance } from 'react-native';
@@ -7,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ArchivedPanel, ExpiredBand } from '@/components/archive-panel';
 import { Icon } from '@/components/icons';
+import { ProductPhoto } from '@/components/product-photo';
 import { ExpiryRow, LastsPicker, monthsLabel, PackPicker, packLabel, RowBody } from '@/components/expiry';
 import { RatingInput } from '@/components/rating';
 import { canRate } from '@/domain/rating';
@@ -481,7 +480,11 @@ function Editor({
               // Your own photo stands as a Polaroid here too (D63).
               <Polaroid uri={entry.imageUrl} name={entry.name} height={200} />
             ) : entry.imageUrl ? (
-              <Image source={imageSource(entry.imageUrl)} style={StyleSheet.absoluteFill} contentFit="contain" transition={150} />
+              <ProductPhoto
+                uri={entry.imageUrl}
+                style={StyleSheet.absoluteFill}
+                fallback={<Bottle uri={null} category={entry.category} name={entry.name} sub={entry.variant} scale={2} />}
+              />
             ) : (
               <Bottle uri={null} category={entry.category} name={entry.name} sub={entry.variant} scale={2} />
             )}
