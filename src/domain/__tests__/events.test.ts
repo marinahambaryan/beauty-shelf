@@ -154,6 +154,14 @@ describe('diary rows', () => {
     expect(today?.entries[3]).toMatchObject({ imageUrl: null, category: 'other' });
   });
 
+  it('counts a product once when its date was taken off and put back', () => {
+    const opened = (id: string, item: string, minute: number) => ev(id, item, new Date(2026, 10, 12, 9, minute), 'opened');
+    const [alone] = diaryGroups([opened('2', 'a', 5), opened('1', 'a', 4)], products, now);
+    expect(alone?.rows).toMatchObject([{ kind: 'one', entry: { id: '2' } }]);
+    const [mixed] = diaryGroups([opened('3', 'a', 6), opened('2', 'b', 5), opened('1', 'a', 4)], products, now);
+    expect(mixed?.rows).toMatchObject([{ kind: 'many', entries: [{ id: '3' }, { id: '2' }] }]);
+  });
+
   it('keeps different days and different actions apart', () => {
     const groups = diaryGroups(
       [ev('1', 'a', new Date(2026, 10, 10, 9, 0)), ev('2', 'b', new Date(2026, 10, 9, 9, 0)), ev('3', 'c', new Date(2026, 10, 9, 8, 0), 'opened')],

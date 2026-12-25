@@ -222,7 +222,8 @@ export function foldRows(entries: readonly DiaryEntry[]): DiaryRow[] {
   for (const e of entries) {
     const last = run[run.length - 1];
     if (last && (last.day !== e.day || last.verb !== e.verb)) flush();
-    run.push(e);
+    // The same product again (its date taken off and put back) isn't another product: the newest line stands for it.
+    if (!run.some((r) => r.libraryItemId === e.libraryItemId)) run.push(e);
   }
   flush();
   return rows;
