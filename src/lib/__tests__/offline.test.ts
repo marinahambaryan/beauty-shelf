@@ -1,4 +1,5 @@
 import { onlineManager, QueryClient } from '@tanstack/react-query';
+import { AppState } from 'react-native';
 
 import { reportFailure, retryRead } from '../connectivity';
 import { restoreCache, saveCache, shouldKeep } from '../query-persist';
@@ -87,6 +88,26 @@ describe('going offline', () => {
     await jest.advanceTimersByTimeAsync(8000);
     expect(onlineManager.isOnline()).toBe(true);
     expect(global.fetch).toHaveBeenCalledWith('https://x.supabase.co/auth/v1/health', expect.anything());
+  });
+});
+
+describe('coming back to the app while offline', () => {
+  // Registered when the module loads, before any test runs.
+  const listeners = (AppState.addEventListener as jest.Mock).mock.calls.map(([, tell]) => tell as (state: string) => void);
+
+  test('asks at once, and still only one check goes on', async () => {
+    global.fetch = jest.fn(async () => {
+      throw offlineError;
+    }) as never;
+    reportFailure(offlineError);
+    for (let i = 0; i < 3; i++) {
+      listeners.forEach((tell) => tell('active'));
+      await jest.advanceTimersByTimeAsync(1000);
+    }
+    expect(global.fetch).toHaveBeenCalledTimes(3);
+    await jest.advanceTimersByTimeAsync(8000);
+    expect(global.fetch).toHaveBeenCalledTimes(4);
+    global.fetch = jest.fn(async () => new Response(null, { status: 200 })) as never;
   });
 });
 

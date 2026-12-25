@@ -37,6 +37,8 @@ async function serverAnswers(): Promise<boolean> {
 async function probe() {
   if (probing) return;
   probing = true;
+  // Coming back to the app asks at once: the check already waiting mustn't go on as a second one.
+  if (timer) clearTimeout(timer);
   timer = null;
   const up = await serverAnswers();
   probing = false;

@@ -812,3 +812,4 @@ Both are tested locally. The app works the same without them until they're deplo
 - **Home's messages have a white edge,** so they don't melt into the black reminder cards.
 - **Signing back in to the same account loads afresh:** its screens wait for its data, as for any other account, instead of opening and having it emptied underneath them.
 - **A photo that couldn't be attached is said:** picking a catalogue product from the New product form now reports it, like the other parts that didn't save.
+- **One check for the connection at a time:** coming back to the app while offline asks at once without leaving a second repeating check behind.
