@@ -324,7 +324,7 @@ function Editor({
                     placeholder="a word or two"
                     placeholderTextColor={colors.inkMuted}
                     maxLength={SHELF_NOTE_MAX}
-                    accessibilityLabel={`Shelf note for ${e.name}`}
+                    accessibilityLabel={`Routine note for ${e.name}`}
                     style={[styles.noteInput, webNoOutline]}
                     returnKeyType="done"
                   />

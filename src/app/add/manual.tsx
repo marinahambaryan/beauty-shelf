@@ -1116,7 +1116,7 @@ export default function AddManuallyScreen() {
             <View style={[styles.switchRow, shelfFull && styles.disabled]}>
               <View style={styles.flex}>
                 <Text style={styles.rowLabel}>Add to your routine</Text>
-                <Text style={styles.small}>{shelfFull ? `Your shelf on Home is full (${SHELF_CAPACITY}). Remove one there first.` : shelvesRead ? `Your shelf on Home · ${onShelf} of ${SHELF_CAPACITY} places taken` : 'Your shelf on Home'}</Text>
+                <Text style={styles.small}>{shelfFull ? `Your routine is full (${SHELF_CAPACITY}). Remove one on Home first.` : shelvesRead ? `On Home · ${onShelf} of ${SHELF_CAPACITY} places taken` : 'Shown on Home'}</Text>
               </View>
               {/* The same switch as "Where is it?" (D42). */}
               <Switch

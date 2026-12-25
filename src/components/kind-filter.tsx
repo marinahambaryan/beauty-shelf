@@ -35,7 +35,7 @@ export function KindFilter({
       style={styles.row}
       contentContainerStyle={styles.content}
       accessibilityRole="tablist"
-      accessibilityLabel="Show on your shelf"
+      accessibilityLabel="Show in your routine"
     >
       <Word label="All" picked={value === null} onPress={() => onChange(null)} />
       {kinds.map((k) => (

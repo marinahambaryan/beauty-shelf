@@ -238,7 +238,7 @@ export function useUndoLeftHave() {
 }
 
 /** What the message says after that Undo. */
-export const undoneMessage = ({ whole }: { whole: boolean }) => (whole ? 'Back in Have' : 'Back in Have. Check its dates and your shelf, not everything came back.');
+export const undoneMessage = ({ whole }: { whole: boolean }) => (whole ? 'Back in Have' : 'Back in Have. Check its dates and your routine, not everything came back.');
 
 export function useSetPhoto() {
   const userId = useUserId();

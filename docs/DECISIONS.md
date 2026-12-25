@@ -843,3 +843,6 @@ Both are tested locally. The app works the same without them until they're deplo
 - **Going back from Settings with a new name typed asks first**, like the other pages. It was dropped without a word. Signing out and deleting the account never wait for it.
 - **Android's Back closes what's open first:** editing the routine on Home, Profile's sort menu, and a later step of Find a photo online. It left the app or the page instead. Read and tested in code only: there's no Android phone or emulator here.
 - **On Android a product's photo can be removed, and its menu closed.** Android's dialog holds three buttons and dropped Remove and Cancel, so it asks in two steps there. iPhone is unchanged. Read and tested in code only.
+
+## D121 · Home's products are your "routine", everywhere (25 Dec 2026)
+Marina's choice. The same place was called "Routine", "your shelf" and "your shelf on Home"; now it's always **your routine**: the empty Home, adding and removing, the full message (18), the note ("Routine note"), New product's switch and what Remove says. "Shelf" stays for the whole collection ("Sign in to see your shelf", "Make your shelf"), for Profile's shelf view, and for how a product stands there (its photo, Polaroid or drawing). Code and database names keep `shelf`.

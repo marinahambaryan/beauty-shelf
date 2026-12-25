@@ -48,7 +48,7 @@ const EMPTY: Record<OwnershipStatus, { title: string; body: string; action: { la
   finished: { title: 'No empties yet', body: 'Finish a product and it lands here, with the day you used it up.', action: null },
   owned: {
     title: 'Nothing in Have yet',
-    body: 'What you own lives here. Add one and it can go on your shelf.',
+    body: 'What you own lives here. Add one and it can go in your routine.',
     action: { label: 'Add a product' },
   },
   wishlist: {

@@ -40,7 +40,7 @@ function NoteBody({ product, onDone }: { product: { name: string; note: string |
         {product.name}
       </Text>
       <Text style={styles.title} accessibilityRole="header">
-        Shelf note
+        Routine note
       </Text>
       <TextInput
         selectionColor={colors.ink}
@@ -53,10 +53,10 @@ function NoteBody({ product, onDone }: { product: { name: string; note: string |
         autoFocus
         returnKeyType="done"
         onSubmitEditing={() => onDone(trimmed || null)}
-        accessibilityLabel={`Shelf note for ${product.name}`}
+        accessibilityLabel={`Routine note for ${product.name}`}
         style={[styles.input, webNoOutline]}
       />
-      <Text style={styles.count}>{`Handwritten above it on your shelf · ${value.length} of ${GLASS_NOTE_MAX}`}</Text>
+      <Text style={styles.count}>{`Handwritten above it in your routine · ${value.length} of ${GLASS_NOTE_MAX}`}</Text>
       <Button label="Save note" onPress={() => onDone(trimmed || null)} disabled={trimmed === (product.note ?? '')} />
       {product.note ? (
         <View style={styles.remove}>

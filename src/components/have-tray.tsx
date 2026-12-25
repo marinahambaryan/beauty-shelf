@@ -196,7 +196,7 @@ function TrayCard({
       accessible
       accessibilityRole="button"
       accessibilityLabel={`Add ${item.label} to your routine`}
-      accessibilityHint="Puts it in the next spot. Or touch and hold, then drag it onto the shelf."
+      accessibilityHint="Puts it in the next spot. Or touch and hold, then drag it into your routine."
       onAccessibilityAction={(e) => e.nativeEvent.actionName === 'activate' && onAdd()}
       accessibilityActions={[{ name: 'activate' }]}
       style={styles.card}

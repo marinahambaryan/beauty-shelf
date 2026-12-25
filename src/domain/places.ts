@@ -36,7 +36,7 @@ export function removeBody(
 ): string {
   const hidden = e.source === 'personal' && !e.productIsPublic;
   const used = usedUpCount(e) > 0;
-  const leaves = [used ? 'Empties' : null, onShelf ? 'your shelf' : null].filter(Boolean).join(' and ');
+  const leaves = [used ? 'Empties' : null, onShelf ? 'your routine' : null].filter(Boolean).join(' and ');
   return [
     e.notes || e.rating ? 'Your notes and rating go too.' : null,
     leaves ? `It leaves ${leaves} too${used ? ', and its used-up count goes' : ''}.` : null,

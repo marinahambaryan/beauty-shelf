@@ -35,10 +35,10 @@ describe('what removing a product takes with it', () => {
   });
   test('used up before: it leaves Empties too', () => {
     expect(removeBody(e({ ownershipStatus: 'wishlist', timesUsedUp: 2 }), false)).toContain('It leaves Empties too, and its used-up count goes.');
-    expect(removeBody({ ...e({ timesUsedUp: 1 }), notes: 'nice' }, true)).toMatch(/^Your notes and rating go too\. It leaves Empties and your shelf too, /);
+    expect(removeBody({ ...e({ timesUsedUp: 1 }), notes: 'nice' }, true)).toMatch(/^Your notes and rating go too\. It leaves Empties and your routine too, /);
   });
-  test('in Have but not on your shelf: no word about the shelf', () => {
+  test('in Have but not in your routine: no word about the routine', () => {
     expect(removeBody(e({}), false)).toBe('It stays in Beauty Shelf, and a review you shared stays.');
-    expect(removeBody(e({}), true)).toMatch(/^It leaves your shelf too\./);
+    expect(removeBody(e({}), true)).toMatch(/^It leaves your routine too\./);
   });
 });

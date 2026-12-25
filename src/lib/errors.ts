@@ -54,7 +54,7 @@ export function toAppError(error: unknown): AppError {
     };
   }
   if (message === 'shelf_full') {
-    return { kind: 'shelf_full', message: 'Your shelf holds up to 18 products. Remove or replace one first.' };
+    return { kind: 'shelf_full', message: 'Your routine holds up to 18 products. Remove or replace one first.' };
   }
   if (message === 'rate_what_you_have') {
     return { kind: 'validation', message: 'You can rate it once it’s in Have or Empties.' };

@@ -244,7 +244,7 @@ export default function HomeScreen() {
     const product = products.find((p) => p.key === key);
     const takeOff = () => saveOrder(latest.current.products.map((p) => p.key).filter((k) => k !== key));
     if (!product?.note || process.env.EXPO_OS === 'web') return takeOff();
-    Alert.alert(`Remove ${product.name} from your routine?`, 'It stays in Have. Its shelf note is deleted.', [
+    Alert.alert(`Remove ${product.name} from your routine?`, 'It stays in Have. Its routine note is deleted.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Remove', style: 'destructive', onPress: takeOff },
     ]);
@@ -355,7 +355,7 @@ export default function HomeScreen() {
         ) : !arranged && editing ? (
           // Starting a routine with the tray open: the empty shelf, waiting for the first product.
           <>
-            <Text style={styles.editHint}>Tap a product below to put it on your shelf</Text>
+            <Text style={styles.editHint}>Tap a product below to add it to your routine</Text>
             <EmptyShelf ledges={HOME_SPOTS} note="pick from what you have" />
           </>
         ) : !arranged ? (
@@ -378,7 +378,7 @@ export default function HomeScreen() {
                         addToRoutine(e.id);
                       }}
                       accessibilityRole="button"
-                      accessibilityLabel={`Put ${describeEntry(e)} on your shelf`}
+                      accessibilityLabel={`Add ${describeEntry(e)} to your routine`}
                       style={({ pressed }) => [styles.peekItem, pressed && styles.pressed]}
                     >
                       <Bottle uri={e.imageUrl} own={e.ownPhoto} category={e.category} name={e.name} sub={e.variant} photoHeight={54} />
@@ -393,15 +393,15 @@ export default function HomeScreen() {
                   title="Pick what you use every day"
                   body={
                     owned.length === 1
-                      ? 'You have 1 product in Have. If you use it every day, put it on your shelf.'
-                      : `You have ${owned.length} products in Have. Choose up to ${SHELF_CAPACITY} for your shelf, then drag them into place.`
+                      ? 'You have 1 product in Have. If you use it every day, add it to your routine.'
+                      : `You have ${owned.length} products in Have. Choose up to ${SHELF_CAPACITY} for your routine, then drag them into place.`
                   }
                   action={<PillButton label="Choose from Have" onPress={() => setEditing(true)} />}
                 />
               </>
             ) : (
               <EmptyWords
-                title="Nothing on your shelf yet"
+                title="Nothing in your routine yet"
                 body="Add what you use every day. It’ll stand here with your notes."
                 action={<PillButton label="Find products" onPress={() => router.push('/search')} />}
               />
