@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { AccessibilityInfo, ActivityIndicator, Animated, Dimensions, Easing, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance, type ScrollViewProps, type StyleProp, type TextInputInstance, type TextInputProps, type TextProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { caretShare } from '@/domain/caret';
 import { useOnline } from '@/lib/connectivity';
 import { useReduceMotion } from '@/lib/reduce-motion';
 import { useKeyboardHeight } from '@/lib/use-keyboard-height';
@@ -28,7 +29,11 @@ export function AppText({ variant = 'body', style, ...rest }: TextProps & { vari
  */
 /** Room kept between a focused field (and its hint or error) and the top of the keyboard. */
 const KEYBOARD_GAP = 72;
-const RevealContext = createContext<(() => void) | null>(null);
+/** A field taller than this is scrolled to its cursor; a shorter one is shown whole. */
+const TALL_FIELD = 160;
+/** `caret` says how far down the field the cursor is (0–1), for a long text. */
+type Reveal = (caret?: () => number) => void;
+const RevealContext = createContext<Reveal | null>(null);
 
 /**
  * For an input that isn't a TextField: call it from onFocus, and the page scrolls the focused
@@ -74,7 +79,9 @@ export function Screen({
   useEffect(() => {
     keyboardRef.current = keyboard;
   }, [keyboard]);
-  const reveal = useCallback(() => {
+  // Kept for when the keyboard opens, after the field was focused.
+  const caretAt = useRef<(() => number) | undefined>(undefined);
+  const show = useCallback(() => {
     // After the keyboard and the page have moved.
     setTimeout(() => {
       const height = keyboardRef.current;
@@ -84,14 +91,22 @@ export function Screen({
       if (!input) return;
       input.measureInWindow((_x, y, _w, h) => {
         const visibleBottom = Dimensions.get('window').height - height;
-        const over = y + h + KEYBOARD_GAP - visibleBottom;
+        const down = h > TALL_FIELD ? h * (caretAt.current?.() ?? 1) : h;
+        const over = y + down + KEYBOARD_GAP - visibleBottom;
         if (over > 0) scroller.current?.scrollTo({ y: offset.current + over, animated: true });
       });
     }, Platform.OS === 'ios' ? 80 : 120);
   }, []);
+  const reveal = useCallback<Reveal>(
+    (caret) => {
+      caretAt.current = caret;
+      show();
+    },
+    [show],
+  );
   useEffect(() => {
-    if (keyboard && revealFields) reveal();
-  }, [keyboard, reveal, revealFields]);
+    if (keyboard && revealFields) show();
+  }, [keyboard, show, revealFields]);
   const setRef = (node: ScrollViewInstance | null) => {
     scroller.current = node;
     if (typeof ref === 'function') ref(node);
@@ -410,6 +425,8 @@ export function TextField({
   placeholder,
   onFocus,
   onBlur,
+  onSelectionChange,
+  onContentSizeChange,
   ...rest
 }: TextInputProps & {
   ref?: Ref<TextInputInstance>;
@@ -424,6 +441,13 @@ export function TextField({
   const [focused, setFocused] = useState(false);
   useAnnounce(error);
   const reveal = useRevealFocused();
+  // A long text grows down behind the keyboard while it's written: the page follows the cursor.
+  const value = useRef('');
+  useEffect(() => {
+    value.current = `${rest.value ?? rest.defaultValue ?? ''}`;
+  });
+  const caret = useRef(Infinity);
+  const caretDown = () => caretShare(value.current, caret.current);
   const filled = `${rest.value ?? rest.defaultValue ?? ''}`.length > 0;
   const up = focused || filled;
   const reduceMotion = useReduceMotion();
@@ -480,8 +504,16 @@ export function TextField({
           selectionColor={colors.ink}
           onFocus={(e) => {
             setFocused(true);
-            reveal?.();
+            reveal?.(caretDown);
             onFocus?.(e);
+          }}
+          onSelectionChange={(e) => {
+            caret.current = e.nativeEvent.selection.end;
+            onSelectionChange?.(e);
+          }}
+          onContentSizeChange={(e) => {
+            if (focused && rest.multiline) reveal?.(caretDown);
+            onContentSizeChange?.(e);
           }}
           onBlur={(e) => {
             setFocused(false);
