@@ -415,9 +415,12 @@ export function useSendToCatalogue(personalProductId: string) {
  * Posts or edits your public review. Sets the name reviews show first when you didn't
  * have one, so posting is one step. It doesn't wait for the refetch, so the page can close at
  * once; after a failure your review isn't read again, so what you typed stays put.
+ * `mine` is the product in your library whose own rating follows, so "My rating" order matches
+ * what you shared. Done here, so it happens even if the page was closed while posting.
  */
 export function useSaveReview() {
   const queryClient = useQueryClient();
+  const refresh = useRefreshLibrary();
   const userId = useUserId();
   return useMutation({
     mutationFn: async (input: {
@@ -426,12 +429,19 @@ export function useSaveReview() {
       body: string | null;
       existing: Pick<MyReview, 'id' | 'version'> | null;
       displayName?: string;
+      mine?: { id: string; version: number };
     }) => {
       const db = requireSupabase();
       if (input.displayName) await updateDisplayName(db, userId, input.displayName);
       await saveReview(db, input);
     },
-    onSuccess: (_d, input) => void queryClient.invalidateQueries({ queryKey: keys.reviews(input.productId) }),
+    onSuccess: (_d, input) => {
+      void queryClient.invalidateQueries({ queryKey: keys.reviews(input.productId) });
+      if (input.mine) {
+        // The review is out either way, so this one failing isn't worth a message.
+        void updateLibraryItem(requireSupabase(), { ...input.mine, patch: { rating: input.rating } }).then(() => refresh(), () => undefined);
+      }
+    },
     // The name may be saved even if the review wasn't.
     onSettled: () => void queryClient.invalidateQueries({ queryKey: keys.profile }),
   });

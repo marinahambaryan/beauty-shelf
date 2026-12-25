@@ -97,6 +97,7 @@ export default function SettingsScreen() {
             setDraft(v);
             setSaved(false);
             setNameError(undefined);
+            if (saveName.isError) saveName.reset();
           }}
           error={nameError}
           maxLength={60}

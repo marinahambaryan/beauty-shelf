@@ -4,7 +4,7 @@ import { Alert, StyleSheet, View } from 'react-native';
 
 import { RatingInput } from '@/components/rating';
 import { AppText, Button, ErrorState, LoadingState, Notice, Screen, Section, TextField, TopBar, useAnnounce } from '@/components/ui';
-import { useDeleteReview, useSaveReview, useUpdateItem } from '@/data/mutations';
+import { useDeleteReview, useSaveReview } from '@/data/mutations';
 import { useLibraryItem, useMyReview, useProfile } from '@/data/queries';
 import type { MyReview } from '@/data/reviews';
 import { displayNameSchema, reviewBodySchema } from '@/domain/validation';
@@ -98,12 +98,12 @@ function ReviewForm({
   const save = useSaveReview();
   const remove = useDeleteReview();
   const entry = useLibraryItem(entryId).entry;
-  const updateItem = useUpdateItem();
   useAnnounce(errors.rating);
   /** What was wrong with a field goes as soon as it's changed. */
   const fixed = (field: keyof typeof errors) => setErrors((e) => (e[field] ? { ...e, [field]: undefined } : e));
 
-  const allowLeaving = usePreventRemove(dirty && !leaving, ({ repeat }) => {
+  // Not while posting: closing doesn't stop that, so "Discard" wouldn't be true.
+  const allowLeaving = usePreventRemove(dirty && !leaving && !save.isPending && !remove.isPending, ({ repeat }) => {
     const discard = () => {
       setLeaving(true);
       repeat();
@@ -151,14 +151,9 @@ function ReviewForm({
         body: text.data,
         existing: base,
         displayName: !needsName || !display.success ? undefined : (display.data ?? undefined),
+        mine: entry && entry.rating !== rating ? { id: entry.id, version: entry.version } : undefined,
       },
-      {
-        onSuccess: () => {
-          // Keep your private rating in step, so "My rating" sorting matches what you shared.
-          if (entry && entry.rating !== rating) updateItem.mutate({ id: entry.id, version: entry.version, patch: { rating } });
-          leave();
-        },
-      },
+      { onSuccess: leave },
     );
   };
 
