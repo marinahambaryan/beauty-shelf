@@ -11,6 +11,9 @@ import { Icon } from './icons';
 import { AppText, Button, LoadingState, TextAction } from './ui';
 import { Text, TEXT_GROWS_LITTLE } from './text';
 
+/** On a line of its own: "Today", not "today". */
+const startCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 /** Five small stars, filled up to the rating (an average can end on a half); read as one value. */
 export function Stars({ value, size = 14 }: { value: number; size?: number }) {
   return (
@@ -158,7 +161,7 @@ export function ReviewRow({ review }: { review: PublicReview }) {
         </View>
         <View style={styles.flex}>
           <Text style={styles.author}>{review.isMine ? `${review.authorName} (you)` : review.authorName}</Text>
-          <Text style={styles.meta}>{whenLabel(review.updatedAt)}</Text>
+          <Text style={styles.meta}>{startCase(whenLabel(review.updatedAt))}</Text>
         </View>
         <Stars value={review.rating} size={12} />
       </View>
@@ -203,7 +206,7 @@ export function FromEveryone({
                 {`${s.ratings} ${s.ratings === 1 ? 'rating' : 'ratings'}\n${s.reviews} ${s.reviews === 1 ? 'review' : 'reviews'}`}
               </Text>
             </View>
-            <View style={styles.bars} accessible accessibilityLabel={s.histogram.map((n, i) => `${5 - i} stars: ${n}`).join(', ')}>
+            <View style={styles.bars} accessible accessibilityLabel={s.histogram.map((n, i) => `${5 - i} star${i === 4 ? '' : 's'}: ${n}`).join(', ')}>
               {s.histogram.map((n, i) => {
                 const all = Math.max(s.histogram.reduce((sum, c) => sum + c, 0), 1);
                 return (
