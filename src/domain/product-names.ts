@@ -181,7 +181,8 @@ export function distinctiveWords(name: string, typed: string): string[] {
  * own. iPhones turn two spaces into a full stop, and "purito. cream" found nothing.
  */
 export function searchWords(typed: string): string {
-  const words = typed.trim().split(/\s+/);
+  // "lip-balm" and "spf50" as two words also find "Lip balm" and "SPF 50"; the joined spelling still matches.
+  const words = typed.trim().replace(/(\p{L})[-‐‑–](?=\p{L})/gu, '$1 ').replace(/\bspf(?=\d)/gi, 'spf ').split(/\s+/);
   const bare = words.map((w) => w.replace(/[.,;:!?…]+$/, '')).filter(Boolean);
   return (bare.length ? bare : words).join(' ');
 }

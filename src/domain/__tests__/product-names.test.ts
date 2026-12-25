@@ -76,6 +76,10 @@ describe('searchWords', () => {
   it('keeps punctuation inside a word, and SPF 50+', () => {
     expect(searchWords('No.7 l’oréal spf 50+')).toBe('No.7 l’oréal spf 50+');
   });
+  it('takes hyphens and spf50 as two words', () => {
+    expect(searchWords('lip-balm')).toBe('lip balm');
+    expect(searchWords('Oat-In SPF50+')).toBe('Oat In spf 50+');
+  });
   it('leaves punctuation typed on its own, so it doesn’t list everything', () => {
     expect(searchWords('...')).toBe('...');
   });
