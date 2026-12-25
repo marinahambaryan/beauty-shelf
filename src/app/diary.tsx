@@ -6,6 +6,7 @@ import { EmptyWords } from '@/components/empty-shelf';
 import { ErrorState, LoadingState, Screen, TopBar } from '@/components/ui';
 import { Text } from '@/components/text';
 import { useLibrary, useRecentEvents } from '@/data/queries';
+import { whichShade } from '@/domain/attention';
 import { diaryGroups } from '@/domain/events';
 import { markDiarySeen } from '@/lib/diary-seen';
 import { toAppError } from '@/lib/errors';
@@ -28,7 +29,7 @@ export default function DiaryScreen() {
     () =>
       diaryGroups(
         events.data ?? [],
-        new Map((library.data ?? []).map((e) => [e.id, { name: e.name, imageUrl: e.imageUrl, category: e.category }])),
+        new Map((library.data ?? []).map((e) => [e.id, { name: e.name, shade: whichShade(e, library.data ?? []), imageUrl: e.imageUrl, category: e.category }])),
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- worked out from today's date inside
     [events.data, library.data, today],

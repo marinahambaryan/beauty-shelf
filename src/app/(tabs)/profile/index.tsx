@@ -28,6 +28,7 @@ import { setProfileSort, setProfileView, useProfilePrefs, type ProfileView } fro
 import { markSwipeHintSeen, useSwipeHintSeen } from '@/lib/swipe-hint';
 import { useToast } from '@/lib/toast';
 import { useToday } from '@/lib/use-today';
+import { whichShade } from '@/domain/attention';
 import { colors, fonts, space, text } from '@/theme/tokens';
 
 const ROW_HEIGHT = 72;
@@ -126,7 +127,7 @@ export default function ProfileScreen() {
   const emptyAction = EMPTY[status].action;
 
   // Swipe a row left for its actions (D110); one row open at a time.
-  const swipe = useSwipeActions();
+  const swipe = useSwipeActions(data);
   const hintSeen = useSwipeHintSeen();
   const showList = !library.isPending && !library.isError && items.length > 0 && prefs.view === 'list';
   const first = items[0];
@@ -327,7 +328,7 @@ type Toast = { key: number; message: string; undo?: () => void; buttons?: ToastB
  * "Buy again" and "I have another one"; once one is tapped Undo goes, since the change has
  * moved on. Each save uses the version the last one returned.
  */
-function useSwipeActions() {
+function useSwipeActions(products: readonly LibraryEntry[]) {
   const update = useUpdateItem();
   const remove = useDeleteItem();
   const undo = useUndoLeftHave();
@@ -375,13 +376,14 @@ function useSwipeActions() {
     setOpenId(null);
     const patch = swipePatch(entry, key);
     if (patch === 'delete') {
-      const go = () => remove.mutate(entry, { onSuccess: () => show({ message: `Removed ${entry.name}` }), onError: failed });
+      const name = `${entry.name}${whichShade(entry, products)}`;
+      const go = () => remove.mutate(entry, { onSuccess: () => show({ message: `Removed ${name}` }), onError: failed });
       if (process.env.EXPO_OS === 'web') {
-        if (globalThis.confirm?.(`Remove ${entry.name} from your products? ${removeBody(entry)}`)) go();
+        if (globalThis.confirm?.(`Remove ${name} from your products? ${removeBody(entry)}`)) go();
         return;
       }
       Alert.alert(
-        `Remove ${entry.name} from your products?`,
+        `Remove ${name} from your products?`,
         removeBody(entry),
         [
           { text: 'Cancel', style: 'cancel' },

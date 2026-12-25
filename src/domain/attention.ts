@@ -148,6 +148,11 @@ export function shortName(name: string): string {
   return short || full;
 }
 
+type Shaded = { name: string; brand?: string; variant?: string | null };
+/** ", Hope" when `others` has the same product in another shade or size; with only one it's noise. */
+export const whichShade = (e: Shaded, others: readonly Shaded[]): string =>
+  e.variant && others.some((o) => o.name === e.name && o.brand === e.brand && o.variant !== e.variant) ? `, ${e.variant}` : '';
+
 /** How long is left, in as few characters as fit on a tag. */
 export function tagFor(days: number): string {
   if (days < 0) return 'expired';
@@ -190,10 +195,8 @@ export function attentionCards(
 
   // A product you added is now public: anyone can find it (D38, D88). Say so once.
   const names = new Map(entries.map((e) => [e.id, e]));
-  // Two shades of one product: say which this is about. With one, the shade is only noise.
-  const sameName = (a: AttentionEntry, b: AttentionEntry) => a.name === b.name && a.brand === b.brand;
-  const shadeOf = (e: AttentionEntry) =>
-    e.variant && entries.some((o) => o.variant !== e.variant && !o.archivedAt && sameName(o, e)) ? `, ${e.variant}` : '';
+  const active = entries.filter((e) => !e.archivedAt);
+  const shadeOf = (e: AttentionEntry) => whichShade(e, active);
   const full = (e: AttentionEntry) => `${e.name}${shadeOf(e)}`;
   const about = (e: AttentionEntry) => ({ name: `${shortName(e.name)}${shadeOf(e)}`, imageUrl: e.imageUrl ?? null, category: e.category ?? 'other' });
   for (const ev of recentEvents) {

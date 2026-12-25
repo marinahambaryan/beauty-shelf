@@ -132,7 +132,13 @@ export type DiaryRow =
   | { kind: 'many'; id: string; verb: string; type: ProductEventType; time: string; label: string; entries: DiaryEntry[] };
 export type DiaryGroup = { key: 'today' | 'yesterday' | 'week' | 'earlier'; title: string; entries: DiaryEntry[]; rows: DiaryRow[] };
 /** What the Diary needs to know about a product: its name, and its picture when it has one. */
-export type DiaryProduct = { name: string; imageUrl?: string | null; category?: ProductCategory };
+export type DiaryProduct = {
+  name: string;
+  /** ", Hope" when you have it in two shades (whichShade). */
+  shade?: string;
+  imageUrl?: string | null;
+  category?: ProductCategory;
+};
 
 const GROUP_TITLES: Record<DiaryGroup['key'], string> = {
   today: 'Today',
@@ -156,7 +162,8 @@ export function diaryGroups(
     const found = products.get(e.libraryItemId);
     if (!found) continue;
     const product: DiaryProduct = typeof found === 'string' ? { name: found } : found;
-    const name = product.name;
+    const shade = product.shade ?? '';
+    const name = `${product.name}${shade}`;
     const then = new Date(e.at);
     const days = Math.round((startOfDay(now) - startOfDay(then)) / DAY);
     const key: DiaryGroup['key'] = days <= 0 ? 'today' : days === 1 ? 'yesterday' : days < 7 ? 'week' : 'earlier';
@@ -179,7 +186,7 @@ export function diaryGroups(
       time,
       label: `${line}, ${key === 'today' ? `today at ${time}` : key === 'yesterday' ? 'yesterday' : key === 'week' ? whenLabel(e.at, now) : time}`,
       verb: eventVerb(e),
-      short: shortName(name),
+      short: `${shortName(product.name)}${shade}`,
       imageUrl: product.imageUrl ?? null,
       category: product.category ?? 'other',
       day: `${then.getFullYear()}-${String(then.getMonth() + 1).padStart(2, '0')}-${String(then.getDate()).padStart(2, '0')}`,

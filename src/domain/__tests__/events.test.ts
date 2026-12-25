@@ -173,3 +173,10 @@ describe('hasNewSince (D60)', () => {
     expect(hasNewSince(undefined, null)).toBe(false);
   });
 });
+
+test('the Diary says which shade when there are two of one product', () => {
+  const event: ProductEvent = { id: 'e', libraryItemId: 'a', type: 'opened', from: null, to: null, at: '2026-11-11T09:00:00' } as ProductEvent;
+  const [group] = diaryGroups([event], new Map([['a', { name: 'Tinted Balm for Dry Lips', shade: ', Hope' }]]), new Date(2026, 10, 11, 21));
+  expect(group?.entries[0]?.short).toBe('Tinted Balm, Hope');
+  expect(group?.entries[0]?.label).toMatch(/^Opened Tinted Balm for Dry Lips, Hope, today/);
+});
