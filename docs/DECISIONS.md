@@ -842,3 +842,4 @@ Both are tested locally. The app works the same without them until they're deplo
 - **Adding to a full routine takes you to the question.** With 18 products, tapping + only turned the button black: "Tap the product it should replace" and the products to pick from were several screens up.
 - **Going back from Settings with a new name typed asks first**, like the other pages. It was dropped without a word. Signing out and deleting the account never wait for it.
 - **Android's Back closes what's open first:** editing the routine on Home, Profile's sort menu, and a later step of Find a photo online. It left the app or the page instead. Read and tested in code only: there's no Android phone or emulator here.
+- **On Android a product's photo can be removed, and its menu closed.** Android's dialog holds three buttons and dropped Remove and Cancel, so it asks in two steps there. iPhone is unchanged. Read and tested in code only.

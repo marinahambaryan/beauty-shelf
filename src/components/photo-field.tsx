@@ -1,9 +1,10 @@
 import { Image } from 'expo-image';
 import { imageSource } from '@/lib/image-source';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { toAppError } from '@/lib/errors';
+import { photoMenu } from '@/lib/photo-menu';
 import { pickPhoto } from '@/lib/photo-picker';
 import { colors, radius, space, text } from '@/theme/tokens';
 import { Icon } from './icons';
@@ -163,13 +164,14 @@ export function PhotoThumb({
   const menu = () => {
     // The web has no action sheet: go straight to choosing a file.
     if (process.env.EXPO_OS === 'web') return void choose('library');
-    Alert.alert(uri ? 'Your photo' : 'Add a photo', undefined, [
-      { text: uri ? 'Choose another' : 'Choose photo', onPress: () => void choose('library') },
-      { text: 'Take photo', onPress: () => void choose('camera') },
-      ...(onFindOnline ? [{ text: 'Find online', onPress: onFindOnline }] : []),
-      ...(uri ? [{ text: 'Remove', style: 'destructive' as const, onPress: () => onChange(null) }] : []),
-      { text: 'Cancel', style: 'cancel' as const },
-    ]);
+    photoMenu({
+      hasPhoto: Boolean(uri),
+      android: process.env.EXPO_OS === 'android',
+      onChoose: () => void choose('library'),
+      onTake: () => void choose('camera'),
+      onFindOnline,
+      onRemove: () => onChange(null),
+    });
   };
 
   return (
