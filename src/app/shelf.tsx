@@ -201,7 +201,11 @@ function Editor({
         icon="close"
         backLabel="Close without saving"
         title={title}
-        right={<TextAction label="Save" onPress={onSave} disabled={!dirty || save.isPending || conflict} />}
+        right={
+          <View style={styles.topSave}>
+            <TextAction label="Save" onPress={onSave} disabled={!dirty || save.isPending || conflict} />
+          </View>
+        }
       />
 
       {/* One routine on Home (D30): the name only matters for an extra shelf made earlier. */}
@@ -351,6 +355,8 @@ function Thumb({ entry }: { entry: LibraryEntry }) {
 const webNoOutline = process.env.EXPO_OS === 'web' ? ({ outlineStyle: 'none' } as unknown as ViewStyle) : null;
 
 const styles = StyleSheet.create({
+  // The bar reaches past the page margin for round icon buttons; words end at the margin.
+  topSave: { marginRight: space.md },
   flex: { flex: 1, gap: 2 },
   preview: { gap: space.md },
   placed: {
