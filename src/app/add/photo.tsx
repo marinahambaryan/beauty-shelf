@@ -134,7 +134,7 @@ export default function SearchByPhotoScreen() {
 
   return (
     <Screen bottomInset>
-      <TopBar onBack={() => goBack('/search')} icon="close" backLabel="Close" title="Add with a photo" titleAlign="left" />
+      <TopBar onBack={() => goBack('/search')} icon="close" backLabel="Close" title="Add with a photo" />
 
       {state.phase === 'start' ? (
         <View style={styles.start}>
@@ -204,7 +204,7 @@ export default function SearchByPhotoScreen() {
             />
           ))}
           {anotherOf ? (
-            <TextAction label="Add another shade or a spare" onPress={() => router.push({ pathname: '/add/[productId]', params: { productId: anotherOf, another: '1' } })} />
+            <TextAction label="Add another one" onPress={() => router.push({ pathname: '/add/[productId]', params: { productId: anotherOf, another: '1' } })} />
           ) : null}
         </View>
       ) : null}
@@ -248,7 +248,9 @@ export default function SearchByPhotoScreen() {
           <Text style={[styles.soft, styles.centerText]}>
             {known.name ? 'The form opens filled in from your photo.' : 'Your photo comes with you.'}
           </Text>
-          <TextAction label="Paste a link instead" onPress={() => router.replace('/add/link')} />
+          <View style={styles.center}>
+            <TextAction label="Paste a link instead" onPress={() => router.replace({ pathname: '/add/link', params: to ? { to } : {} })} />
+          </View>
         </View>
       ) : null}
     </Screen>
