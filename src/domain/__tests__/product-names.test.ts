@@ -84,3 +84,10 @@ describe('searchWords', () => {
     expect(searchWords('...')).toBe('...');
   });
 });
+
+test('search drops the full stops of other alphabets too', () => {
+  expect(searchWords('Վարդի քսուք։')).toBe('Վարդի քսուք');
+  expect(searchWords('زيت الورد؟')).toBe('زيت الورد');
+  expect(searchWords('독도 토너')).toBe('독도 토너');
+  expect(searchWords('Lip 💋')).toBe('Lip 💋');
+});

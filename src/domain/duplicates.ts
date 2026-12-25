@@ -134,3 +134,19 @@ export function catalogueQueries(q: { brand: string | null; name: string | null 
   ];
   return [...new Set(out.filter(Boolean))];
 }
+
+type OwnOnly = { productId: string | null; brand: string; name: string; variant: string | null; category: string };
+
+/**
+ * Your products that aren't in the catalogue (it couldn't be sent yet), for what's typed in Search:
+ * the server only looks in the catalogue, and Search said they didn't exist.
+ */
+export function ownMatches<T extends OwnOnly>(entries: readonly T[], typed: string, category: string | null): T[] {
+  const words = normalize(typed).split(' ').filter(Boolean);
+  if (!words.length) return [];
+  return entries.filter((e) => {
+    if (e.productId || (category && e.category !== category)) return false;
+    const text = normalize([e.brand, e.name, e.variant].filter(Boolean).join(' '));
+    return words.every((w) => text.includes(w));
+  });
+}

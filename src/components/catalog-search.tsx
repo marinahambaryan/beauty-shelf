@@ -10,7 +10,7 @@ import { useAddVariant } from '@/data/mutations';
 import { useCatalogCount, useCatalogSearchPages, useLibrary, useTopRated } from '@/data/queries';
 import type { TopRated } from '@/data/reviews';
 import { CATEGORIES, categoryLabel, ownershipLabel, type ProductCategory } from '@/domain/library';
-import { entryByProduct, normalize } from '@/domain/duplicates';
+import { entryByProduct, normalize, ownMatches } from '@/domain/duplicates';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
 import { useRecentSearches } from '@/lib/recent-searches';
@@ -79,6 +79,8 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
     for (const r of results) if (plain(r.brand).includes(q)) counts.set(r.brand, (counts.get(r.brand) ?? 0) + 1);
     return [...counts].filter(([b]) => plain(b) !== q).slice(0, 3);
   }, [results, settled]);
+
+  const mine = useMemo(() => (showResults ? ownMatches(library.data ?? [], settled, category) : []), [library.data, settled, category, showResults]);
 
   const quickAdd = useAddVariant();
   // + adds a single-shade product straight away to Have; with shades or sizes, pick one first.
@@ -255,6 +257,26 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
                   ))}
                 </View>
               ) : null}
+              {mine.length ? (
+                <View style={styles.group}>
+                  <Text style={styles.kicker} accessibilityRole="header">
+                    ONLY YOURS
+                  </Text>
+                  {mine.map((e) => (
+                    <ResultRow
+                      key={e.id}
+                      result={{ productId: e.id, brand: e.brand, name: e.name, category: e.category, imageUrl: e.imageUrl, variantCount: 1, defaultVariantId: null }}
+                      existing={e}
+                      onPress={() => {
+                        remember(settled);
+                        router.push({ pathname: '/item/[id]', params: { id: e.id } });
+                      }}
+                      onAdd={() => {}}
+                      adding={false}
+                    />
+                  ))}
+                </View>
+              ) : null}
               {results.length ? (
                 <Text style={styles.kicker} accessibilityRole="header">
                   {`${(category ? categoryLabel[category] : 'Products').toUpperCase()}${total !== null ? ` · ${total}` : ''}`}
@@ -267,7 +289,7 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
               <LoadingState label="Searching the catalogue" />
             ) : search.isError ? (
               <ErrorState message={toAppError(search.error).message} onRetry={() => search.refetch()} />
-            ) : (
+            ) : mine.length ? undefined : (
               <View style={styles.noResults}>
                 <Text style={styles.noResultsTitle} accessibilityRole="header">
                   {settled ? `No results for “${settled}”${category ? ` in ${categoryLabel[category]}` : ''}` : `Nothing in ${category ? categoryLabel[category] : 'the catalogue'} yet`}
