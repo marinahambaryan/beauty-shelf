@@ -26,15 +26,19 @@ describe('places (D42)', () => {
 describe('what removing a product takes with it', () => {
   const e = (over: Partial<Placed>) => ({ ...p(over), notes: null, rating: null });
   test('only in Want: nothing more to lose', () => {
-    expect(removeBody(e({ ownershipStatus: 'wishlist' }))).toBe('It stays in Beauty Shelf, and a review you shared stays.');
+    expect(removeBody(e({ ownershipStatus: 'wishlist' }), false)).toBe('It stays in Beauty Shelf, and a review you shared stays.');
   });
   test('added yourself and not public yet: you could not find it again', () => {
     const own = { ...e({ ownershipStatus: 'wishlist' }), source: 'personal' as const };
-    expect(removeBody({ ...own, productIsPublic: false })).toBe('It isn’t in search yet, so to have it back you’d add it again.');
-    expect(removeBody({ ...own, productIsPublic: true })).toContain('It stays in Beauty Shelf');
+    expect(removeBody({ ...own, productIsPublic: false }, false)).toBe('It isn’t in search yet, so to have it back you’d add it again.');
+    expect(removeBody({ ...own, productIsPublic: true }, false)).toContain('It stays in Beauty Shelf');
   });
   test('used up before: it leaves Empties too', () => {
-    expect(removeBody(e({ ownershipStatus: 'wishlist', timesUsedUp: 2 }))).toContain('It leaves Empties too, and its used-up count goes.');
-    expect(removeBody({ ...e({ timesUsedUp: 1 }), notes: 'nice' })).toMatch(/^Your notes and rating go too\. It leaves Empties and your shelf too, /);
+    expect(removeBody(e({ ownershipStatus: 'wishlist', timesUsedUp: 2 }), false)).toContain('It leaves Empties too, and its used-up count goes.');
+    expect(removeBody({ ...e({ timesUsedUp: 1 }), notes: 'nice' }, true)).toMatch(/^Your notes and rating go too\. It leaves Empties and your shelf too, /);
+  });
+  test('in Have but not on your shelf: no word about the shelf', () => {
+    expect(removeBody(e({}), false)).toBe('It stays in Beauty Shelf, and a review you shared stays.');
+    expect(removeBody(e({}), true)).toMatch(/^It leaves your shelf too\./);
   });
 });

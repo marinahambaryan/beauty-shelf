@@ -44,7 +44,7 @@ const isStatus = (v: unknown): v is OwnershipStatus => typeof v === 'string' && 
  * and one button. Empties has no button: finishing a product is what fills it.
  */
 const EMPTY: Record<OwnershipStatus, { title: string; body: string; action: { label: string } | null }> = {
-  finished: { title: 'No empties yet', body: 'Finish a product and it lands here, with how long it lasted.', action: null },
+  finished: { title: 'No empties yet', body: 'Finish a product and it lands here, with the day you used it up.', action: null },
   owned: {
     title: 'Nothing in Have yet',
     body: 'What you own lives here. Add one and it can go on your shelf.',
@@ -390,12 +390,12 @@ function useSwipeActions(products: readonly LibraryEntry[]) {
       const name = `${entry.name}${whichShade(entry, products)}`;
       const go = () => whileSaving(entry.id, remove.mutateAsync(entry).then(() => show({ message: `Removed ${name}` }), failed));
       if (process.env.EXPO_OS === 'web') {
-        if (globalThis.confirm?.(`Remove ${name} from your products? ${removeBody(entry)}`)) go();
+        if (globalThis.confirm?.(`Remove ${name} from your products? ${removeBody(entry, spotsOf(entry.id).length > 0)}`)) go();
         return;
       }
       Alert.alert(
         `Remove ${name} from your products?`,
-        removeBody(entry),
+        removeBody(entry, spotsOf(entry.id).length > 0),
         [
           { text: 'Cancel', style: 'cancel' },
           { text: 'Remove', style: 'destructive', onPress: go },

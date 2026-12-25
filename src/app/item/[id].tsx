@@ -288,10 +288,10 @@ function ItemPlaces({
   const askDelete = () => {
     const title = `Remove ${entry.name} from your products?`;
     if (process.env.EXPO_OS === 'web') {
-      if (globalThis.confirm?.(`${title} ${removeBody(entry)}`)) onRemove();
+      if (globalThis.confirm?.(`${title} ${removeBody(entry, spotsOf(entry.id).length > 0)}`)) onRemove();
       return;
     }
-    Alert.alert(title, removeBody(entry), [
+    Alert.alert(title, removeBody(entry, spotsOf(entry.id).length > 0), [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Remove', style: 'destructive', onPress: onRemove },
     ]);
@@ -448,7 +448,7 @@ function Editor({
   };
 
   const deleteTitle = `Remove ${entry.name} from your products?`;
-  const deleteBody = removeBody(entry);
+  const deleteBody = removeBody(entry, spotsOf(entry.id).length > 0);
   const askDelete = () => {
     if (process.env.EXPO_OS === 'web') return setConfirmInline(true);
     Alert.alert(deleteTitle, deleteBody, [
