@@ -54,10 +54,12 @@ const optionalText = (max: number, message: string) =>
 export const noteSchema = optionalText(5000, 'Keep notes under 5,000 characters.');
 export const submissionNoteSchema = optionalText(500, 'Keep this under 500 characters.');
 
+const oneSpace = (v: string) => v.replace(/\s+/g, ' ');
+
 /** "Add manually": a product that isn't in the catalogue, private to this person. */
 export const personalProductSchema = z.object({
-  brand: z.string().trim().min(1, 'Enter the brand.').max(120, 'Keep the brand under 120 characters.'),
-  name: z.string().trim().min(1, 'Enter the product name.').max(200, 'Keep the name under 200 characters.'),
+  brand: z.string().trim().min(1, 'Enter the brand.').max(120, 'Keep the brand under 120 characters.').transform(oneSpace),
+  name: z.string().trim().min(1, 'Enter the product name.').max(200, 'Keep the name under 200 characters.').transform(oneSpace),
   // Shade and size are two fields (D76): "120" and "30 ml".
   shade: optionalText(120, 'Keep the shade under 120 characters.'),
   size: optionalText(60, 'Keep the size under 60 characters.'),
