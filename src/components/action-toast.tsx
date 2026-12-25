@@ -39,11 +39,11 @@ export function ActionToast({
     <View style={styles.wrap} pointerEvents="box-none">
       <View style={styles.toast} accessibilityLiveRegion="polite">
         <View style={styles.top}>
-          <Text style={[styles.message, !undo && styles.alone]} numberOfLines={2}>
+          <Text style={[styles.message, !undo && styles.alone]} numberOfLines={4}>
             {message}
           </Text>
           {undo ? (
-            <Pressable onPress={undo} disabled={busy} accessibilityRole="button" style={({ pressed }) => [styles.undo, pressed && styles.pressed]}>
+            <Pressable onPress={undo} disabled={busy} accessibilityRole="button" style={({ pressed }) => [styles.undo, (pressed || busy) && styles.pressed]}>
               <Text style={styles.undoLabel}>Undo</Text>
             </Pressable>
           ) : null}

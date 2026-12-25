@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { ActionToast, type ToastButton } from '@/components/action-toast';
 import { AddButton, AddSheet } from '@/components/add-sheet';
@@ -299,7 +299,7 @@ export default function ProfileScreen() {
                 onAction={(key) => swipe.run(e, key)}
                 peek={peekFirst && i === 0}
               >
-                <ListRow entry={e} tab={status} inRoutine={inRoutine.has(e.id)} rated={sort === 'rating'} actions={actions} onAction={(key) => swipe.run(e, key)} />
+                <ListRow entry={e} tab={status} inRoutine={inRoutine.has(e.id)} rated={sort === 'rating'} actions={actions} onAction={(key) => swipe.run(e, key)} saving={swipe.saving.has(e.id)} />
               </SwipeRow>
             );
           })}
@@ -337,6 +337,12 @@ function useSwipeActions(products: readonly LibraryEntry[]) {
   const undo = useUndoLeftHave();
   const spotsOf = useShelfSpots();
   const [openId, setOpenId] = useState<string | null>(null);
+  // Rows whose swipe is being saved: on a slow connection the row just closed, as if nothing happened.
+  const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
+  const whileSaving = (id: string, work: Promise<unknown>) => {
+    setSaving((now) => new Set(now).add(id));
+    void work.finally(() => setSaving((now) => new Set([...now].filter((x) => x !== id))));
+  };
   const [toast, setToast] = useState<Toast | null>(null);
   const show = (t: Omit<Toast, 'key'>) => setToast({ ...t, key: Date.now() });
   const failed = (e: unknown) => show({ message: toAppError(e).message });
@@ -377,10 +383,11 @@ function useSwipeActions(products: readonly LibraryEntry[]) {
 
   const run = (entry: LibraryEntry, key: SwipeKey) => {
     setOpenId(null);
+    if (saving.has(entry.id)) return;
     const patch = swipePatch(entry, key);
     if (patch === 'delete') {
       const name = `${entry.name}${whichShade(entry, products)}`;
-      const go = () => remove.mutate(entry, { onSuccess: () => show({ message: `Removed ${name}` }), onError: failed });
+      const go = () => whileSaving(entry.id, remove.mutateAsync(entry).then(() => show({ message: `Removed ${name}` }), failed));
       if (process.env.EXPO_OS === 'web') {
         if (globalThis.confirm?.(`Remove ${name} from your products? ${removeBody(entry)}`)) go();
         return;
@@ -397,14 +404,17 @@ function useSwipeActions(products: readonly LibraryEntry[]) {
     }
     // Used up takes it off your shelf: remember where it stood, for Undo.
     const spots = spotsOf(entry.id);
-    save(entry.id, entry.version, patch).then((v) => {
-      if (key === 'usedUp') return afterUsedUp(entry, v, spots);
-      show({ message: swipeDone[key] });
-    }, failed);
+    whileSaving(
+      entry.id,
+      save(entry.id, entry.version, patch).then((v) => {
+        if (key === 'usedUp') return afterUsedUp(entry, v, spots);
+        show({ message: swipeDone[key] });
+      }, failed),
+    );
   };
 
   const dismiss = useCallback(() => setToast(null), []);
-  return { openId, setOpenId, run, toast, dismiss, busy: update.isPending || remove.isPending || undo.isPending };
+  return { openId, setOpenId, run, saving, toast, dismiss, busy: update.isPending || remove.isPending || undo.isPending };
 }
 
 function ViewButton({ view, icon, label, current }: { view: ProfileView; icon: IconName; label: string; current: ProfileView }) {
@@ -430,6 +440,7 @@ function ListRow({
   rated,
   actions,
   onAction,
+  saving,
 }: {
   entry: LibraryEntry;
   tab: OwnershipStatus;
@@ -438,6 +449,8 @@ function ListRow({
   rated: boolean;
   actions: readonly SwipeAction[];
   onAction: (key: SwipeKey) => void;
+  /** Its swipe is on its way. */
+  saving: boolean;
 }) {
   const line = listLine(entry, new Date(), tab);
   const stars = rated ? entry.rating : null;
@@ -449,6 +462,7 @@ function ListRow({
       onAccessibilityAction={(ev) => onAction(ev.nativeEvent.actionName as SwipeKey)}
       accessibilityRole="button"
       accessibilityLabel={[describeEntry(entry), inRoutine ? 'In your routine' : null, rated ? (stars ? `Rated ${stars} out of 5` : 'Not rated') : null, line.text].filter(Boolean).join('. ')}
+      accessibilityState={{ busy: saving }}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <View style={styles.thumb} accessible={false} importantForAccessibility="no-hide-descendants">
@@ -480,6 +494,7 @@ function ListRow({
           </View>
         ) : null}
       </View>
+      {saving ? <ActivityIndicator color={colors.ink} /> : null}
     </Pressable>
   );
 }

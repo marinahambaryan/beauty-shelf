@@ -15,6 +15,7 @@ import { reportFailure, retryRead } from '@/lib/connectivity';
 import { env } from '@/lib/env';
 import { useAccountCache } from '@/lib/query-persist';
 import { supabase } from '@/lib/supabase';
+import { tellUnseenFailures } from '@/lib/unseen-failures';
 import { fontAssets } from '@/theme/fonts';
 import { colors } from '@/theme/tokens';
 
@@ -48,6 +49,8 @@ export default function RootLayout() {
         },
       }),
   );
+  // A save that fails after its page was left is still said.
+  useEffect(() => tellUnseenFailures(queryClient), [queryClient]);
   // A cut-out finished in the background (D85): show it.
   useEffect(() => onCutoutSaved(() => void queryClient.invalidateQueries({ queryKey: keys.library })), [queryClient]);
   // The web loads the fonts first; iOS and Android have them built in, so this is ready at once (D109).

@@ -119,6 +119,14 @@ export default function ItemScreen() {
   const [firstVersion, setFirstVersion] = useState<number | null>(null);
   if (entry && firstVersion === null) setFirstVersion(entry.version);
   const remove = useDeleteItem();
+  // Left while it was still being removed: going back then would close another page.
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   // Outside the Editor, which starts fresh after each save, so "Where is it?" stays open (D42).
   const [placesOpen, setPlacesOpen] = useState(false);
   // The editor says whether it has unsaved changes: "Where is it?" waits for them to be saved.
@@ -172,7 +180,7 @@ export default function ItemScreen() {
     setRemoved(entry);
     remove.mutateAsync(entry).then(
       () => {
-        goBack('/profile');
+        if (here.current) goBack('/profile');
         if (message) showToast(message);
       },
       () => setRemoved(null),
@@ -260,11 +268,19 @@ function ItemPlaces({
   const spotsOf = useShelfSpots();
   // As it was before "I used it up" here, for "Not used up?": back in its place on the shelf too.
   const left = useRef<{ before: LibraryEntry; spots: ShelfSpot[] } | null>(null);
+  // "Done" while it's still saving: the message in the sheet would wait unseen until it's opened again.
+  const open = useRef(visible);
+  useEffect(() => {
+    open.current = visible;
+  }, [visible]);
+  const sayClosed = (e: unknown) => {
+    if (!open.current) showToast(toAppError(e).message);
+  };
   const place = (patch: ItemPatch) => {
     if (dirty) return saveFirst();
     undo.reset();
     const was = patch.ownership_status === 'finished' ? { before: entry, spots: spotsOf(entry.id) } : null;
-    placed.mutate({ id: entry.id, version: entry.version, patch }, { onSuccess: () => (left.current = was) });
+    placed.mutate({ id: entry.id, version: entry.version, patch }, { onSuccess: () => (left.current = was), onError: sayClosed });
   };
   const askDelete = () => {
     const title = `Remove ${entry.name} from your products?`;
@@ -311,6 +327,7 @@ function ItemPlaces({
             left.current = null;
             if (!r.whole) showToast(undoneMessage(r));
           },
+          onError: sayClosed,
         },
       );
     }
@@ -421,20 +438,10 @@ function Editor({
       return setOpen(nextErrors.notes ? 'note' : nextErrors.finishedAt ? 'finished' : 'opened');
     }
     // Waits on the save itself: this editor is replaced by a fresh one as soon as it's stored.
-    // Left meanwhile, a failure still has to reach you.
+    // Left meanwhile, a failure is still said (unseen-failures.ts).
     onTyped({}); // Stored now, so the fresh editor shows it as saved.
-    update.mutateAsync({ id: entry.id, version: entry.version, patch }).then(onSaved, (e) => {
-      onTyped(typedIn(form, entry));
-      if (!here.current) showToast(toAppError(e).message);
-    });
+    update.mutateAsync({ id: entry.id, version: entry.version, patch }).then(onSaved, () => onTyped(typedIn(form, entry)));
   };
-  const here = useRef(true);
-  useEffect(() => {
-    here.current = true;
-    return () => {
-      here.current = false;
-    };
-  }, []);
 
   const deleteTitle = `Remove ${entry.name} from your products?`;
   const deleteBody = removeBody(entry);
@@ -542,7 +549,7 @@ function Editor({
       {/* Stays put while the page scrolls. First here, so a screen reader starts with Back. */}
       <View style={[styles.header, { height: insets.top + HEADER }, pastPhoto && styles.headerSolid]} pointerEvents="box-none">
         <IconButton icon="back" tone="white" size={44} iconSize={20} onPress={() => goBack()} accessibilityLabel="Back" />
-        <IconButton icon="more" tone="white" size={44} iconSize={20} onPress={() => setMenuOpen(true)} accessibilityLabel="More" />
+        <IconButton icon="more" tone="white" size={44} iconSize={20} onPress={() => setMenuOpen(true)} accessibilityLabel="More" busy={archiver.isPending || unarchive.isPending || removing} />
       </View>
       <Screen
         ref={scroller}

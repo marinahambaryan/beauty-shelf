@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -114,6 +114,14 @@ export default function FindOnlineScreen() {
   const cutUriNow = chosen && cut?.url === chosen.full ? cut.uri : undefined;
 
 
+  // Closed while the photo was on its way: nothing is changed, and no other page is closed.
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
   const finish = async () => {
     if (forItem) {
       if (!entry || !chosen) return goBack('/');
@@ -121,10 +129,11 @@ export default function FindOnlineScreen() {
       setPhotoError(null);
       try {
         const local = await photoFromUrl(chosen.full).catch(() => photoFromUrl(chosen.thumb));
+        if (!live.current) return;
         await setPhoto.mutateAsync({ entry, uri: local.uri, fromShop: true });
         const polaroid = look === 'polaroid' && Boolean(cutUriNow);
         if (polaroid !== entry.showPolaroid) await applyToNewItem(requireSupabase(), entry.id, { show_polaroid: polaroid }).catch(() => undefined);
-        goBack('/');
+        if (live.current) goBack('/');
       } catch (e) {
         setPhotoError(toAppError(e).message);
       } finally {

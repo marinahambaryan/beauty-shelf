@@ -144,6 +144,7 @@ export function IconButton({
   iconSize = 22,
   disabled = false,
   selected,
+  busy = false,
 }: {
   icon: IconName;
   onPress: () => void;
@@ -153,15 +154,17 @@ export function IconButton({
   iconSize?: number;
   disabled?: boolean;
   selected?: boolean;
+  /** Something it opened is still being saved: a spinner in place of the icon. */
+  busy?: boolean;
 }) {
   const bg = tone === 'tile' ? colors.tile : tone === 'white' ? colors.ground : tone === 'ink' ? colors.ink : 'transparent';
   return (
     <Pressable
       onPress={onPress}
-      disabled={disabled}
+      disabled={disabled || busy}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled, selected }}
+      accessibilityState={{ disabled: disabled || busy, selected, busy }}
       hitSlop={size < touchTarget ? (touchTarget - size) / 2 : 0}
       style={({ pressed }) => [
         { width: size, height: size, borderRadius: size / 2, backgroundColor: bg },
@@ -171,7 +174,7 @@ export function IconButton({
         disabled && styles.inactive,
       ]}
     >
-      <Icon name={icon} size={iconSize} color={tone === 'ink' ? colors.ground : colors.ink} strokeWidth={2} />
+      {busy ? <ActivityIndicator color={tone === 'ink' ? colors.ground : colors.ink} /> : <Icon name={icon} size={iconSize} color={tone === 'ink' ? colors.ground : colors.ink} strokeWidth={2} />}
     </Pressable>
   );
 }
