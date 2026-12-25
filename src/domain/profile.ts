@@ -2,7 +2,12 @@ import { daysUntil, expiresInLabel, expiresOn, sortLibrary, timeLeftLabel, type 
 
 /** How a Profile tab can be sorted. Your own order lives on the routine shelf on Home (D30). */
 export type ProfileSort = 'added' | 'expiring' | 'name' | 'brand' | 'rating';
-export const PROFILE_SORTS: readonly ProfileSort[] = ['added', 'expiring', 'name', 'brand', 'rating'];
+/** The orders that mean something on each tab: what you want isn't open or rated yet, and what's used up doesn't expire. */
+export const PROFILE_SORTS: Record<OwnershipStatus, readonly ProfileSort[]> = {
+  owned: ['added', 'expiring', 'name', 'brand', 'rating'],
+  finished: ['added', 'name', 'brand', 'rating'],
+  wishlist: ['added', 'name', 'brand'],
+};
 export const profileSortLabel: Record<ProfileSort, string> = {
   added: 'Recently added',
   expiring: 'Expiring soon',

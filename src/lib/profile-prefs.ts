@@ -15,7 +15,8 @@ const DEFAULTS: Prefs = { view: 'shelf', sort: { wishlist: 'added', owned: 'adde
 let prefs: Prefs = DEFAULTS;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
-const isSort = (v: unknown): v is ProfileSort => typeof v === 'string' && (PROFILE_SORTS as readonly string[]).includes(v);
+/** What was saved, if that tab still offers it. */
+const sortOr = (status: OwnershipStatus, v: unknown): ProfileSort => PROFILE_SORTS[status].find((s) => s === v) ?? 'added';
 
 AsyncStorage.getItem(KEY)
   .then((raw) => {
@@ -24,9 +25,9 @@ AsyncStorage.getItem(KEY)
     prefs = {
       view: saved.view === 'list' ? 'list' : 'shelf',
       sort: {
-        wishlist: isSort(saved.sort?.wishlist) ? saved.sort.wishlist : 'added',
-        owned: isSort(saved.sort?.owned) ? saved.sort.owned : 'added',
-        finished: isSort(saved.sort?.finished) ? saved.sort.finished : 'added',
+        wishlist: sortOr('wishlist', saved.sort?.wishlist),
+        owned: sortOr('owned', saved.sort?.owned),
+        finished: sortOr('finished', saved.sort?.finished),
       },
     };
     emit();

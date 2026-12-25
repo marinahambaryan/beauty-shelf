@@ -229,7 +229,7 @@ export default function ProfileScreen() {
             {/* A tap anywhere outside the menu closes it. */}
             <Pressable onPress={() => setSortOpen(false)} accessible={false} style={styles.dismiss} />
             <View style={styles.menu} accessibilityRole="menu" accessibilityLabel="Sort">
-              {PROFILE_SORTS.map((s) => {
+              {PROFILE_SORTS[status].map((s) => {
                 const on = s === sort;
                 return (
                   <Pressable
@@ -293,7 +293,7 @@ export default function ProfileScreen() {
                 onAction={(key) => swipe.run(e, key)}
                 peek={peekFirst && i === 0}
               >
-                <ListRow entry={e} tab={status} inRoutine={inRoutine.has(e.id)} actions={actions} onAction={(key) => swipe.run(e, key)} />
+                <ListRow entry={e} tab={status} inRoutine={inRoutine.has(e.id)} rated={sort === 'rating'} actions={actions} onAction={(key) => swipe.run(e, key)} />
               </SwipeRow>
             );
           })}
@@ -420,16 +420,20 @@ function ListRow({
   entry,
   tab,
   inRoutine,
+  rated,
   actions,
   onAction,
 }: {
   entry: LibraryEntry;
   tab: OwnershipStatus;
   inRoutine: boolean;
+  /** In rating order: each row says its rating, or the order looks random. */
+  rated: boolean;
   actions: readonly SwipeAction[];
   onAction: (key: SwipeKey) => void;
 }) {
   const line = listLine(entry, new Date(), tab);
+  const stars = rated ? entry.rating : null;
   return (
     <Pressable
       onPress={() => openItem(entry.id)}
@@ -437,7 +441,7 @@ function ListRow({
       accessibilityActions={actions.map((a) => ({ name: a.key, label: a.label }))}
       onAccessibilityAction={(ev) => onAction(ev.nativeEvent.actionName as SwipeKey)}
       accessibilityRole="button"
-      accessibilityLabel={[describeEntry(entry), inRoutine ? 'In your routine' : null, line.text].filter(Boolean).join('. ')}
+      accessibilityLabel={[describeEntry(entry), inRoutine ? 'In your routine' : null, rated ? (stars ? `Rated ${stars} out of 5` : 'Not rated') : null, line.text].filter(Boolean).join('. ')}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <View style={styles.thumb} accessible={false} importantForAccessibility="no-hide-descendants">
@@ -458,10 +462,15 @@ function ListRow({
             </View>
           ) : null}
         </View>
-        {line.text ? (
-          <Text style={[styles.line, line.warn && styles.lineWarn]} numberOfLines={1}>
-            {line.text}
-          </Text>
+        {line.text || rated ? (
+          <View style={styles.lineRow}>
+            {stars ? <Icon name="star" size={12} filled /> : null}
+            {rated ? <Text style={[styles.line, stars ? styles.stars : null]}>{stars ?? 'Not rated'}</Text> : null}
+            {rated && line.text ? <Text style={styles.line}>·</Text> : null}
+            <Text style={[styles.line, styles.flexShrink, line.warn && styles.lineWarn]} numberOfLines={1}>
+              {line.text}
+            </Text>
+          </View>
         ) : null}
       </View>
     </Pressable>
@@ -527,7 +536,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: space.sm,
     marginLeft: -space.sm,
-    marginRight: -space.xs,
   },
   toolbarLeft: { flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1 },
   sortButton: { height: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.sm, borderRadius: 999 },
@@ -566,4 +574,6 @@ const styles = StyleSheet.create({
   product: { ...text.label, color: colors.ink },
   line: { ...text.small, color: colors.inkSoft },
   lineWarn: { fontFamily: fonts.semibold, color: colors.ink },
+  lineRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  stars: { fontFamily: fonts.semibold, color: colors.ink },
 });
