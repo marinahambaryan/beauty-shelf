@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 
 import { forgetSignedPhotos } from '@/data/photos';
-import { useAuth } from './auth';
+import { signingOut, useAuth } from './auth';
 import { forgetCache } from './query-persist';
 import { requireSupabase, sessionStorageKey, storedSession } from './supabase';
 
@@ -20,6 +20,7 @@ export async function endSession(userId: string | undefined) {
   const drop = async () => {
     if (sessionStorageKey) await AsyncStorage.removeItem(sessionStorageKey).catch(() => undefined);
   };
+  signingOut(true);
   // With an expired token supabase-js first asks for a new one, and offline it gives up there,
   // still signed in. Without a saved session it only signs out here.
   const saved = await storedSession();
@@ -29,6 +30,7 @@ export async function endSession(userId: string | undefined) {
     await drop();
     await auth.signOut({ scope: 'local' }).catch(() => undefined);
   }
+  signingOut(false);
   if (userId) await forgetCache(userId);
   forgetSignedPhotos();
   await Promise.all([Image.clearMemoryCache(), Image.clearDiskCache()]).catch(() => undefined);
