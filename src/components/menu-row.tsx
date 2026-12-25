@@ -9,7 +9,6 @@ export function MenuRow({
   icon,
   title,
   sub,
-  badge = null,
   onPress,
   last = false,
   danger = false,
@@ -17,7 +16,6 @@ export function MenuRow({
   icon: IconName;
   title: string;
   sub: string;
-  badge?: string | null;
   onPress: () => void;
   last?: boolean;
   /** Red, for removing. */
@@ -27,7 +25,7 @@ export function MenuRow({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={[title, badge, sub].filter(Boolean).join(', ')}
+      accessibilityLabel={[title, sub].filter(Boolean).join(', ')}
       style={({ pressed }) => [styles.row, !last && styles.rule, pressed && styles.pressed]}
     >
       <View style={styles.icon}>
@@ -37,11 +35,6 @@ export function MenuRow({
         <Text style={[styles.title, danger && styles.danger]}>{title}</Text>
         <Text style={styles.sub}>{sub}</Text>
       </View>
-      {badge ? (
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>{badge}</Text>
-        </View>
-      ) : null}
       <Icon name="chevronRight" size={16} strokeWidth={2} color={stone[500]} />
     </Pressable>
   );
@@ -55,7 +48,5 @@ const styles = StyleSheet.create({
   title: { ...text.strong, color: colors.ink },
   danger: { color: colors.danger },
   sub: { ...text.caption, color: colors.inkSoft },
-  badge: { paddingHorizontal: space.sm + 1, paddingVertical: 3, borderRadius: radius.full, backgroundColor: colors.ink },
-  badgeText: { ...text.caption, fontWeight: '600', color: colors.ground },
   pressed: { opacity: 0.55 },
 });

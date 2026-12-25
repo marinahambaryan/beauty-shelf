@@ -846,3 +846,6 @@ Both are tested locally. The app works the same without them until they're deplo
 
 ## D121 · Home's products are your "routine", everywhere (25 Dec 2026)
 Marina's choice. The same place was called "Routine", "your shelf" and "your shelf on Home"; now it's always **your routine**: the empty Home, adding and removing, the full message (18), the note ("Routine note"), New product's switch and what Remove says. "Shelf" stays for the whole collection ("Sign in to see your shelf", "Make your shelf"), for Profile's shelf view, and for how a product stands there (its photo, Polaroid or drawing). Code and database names keep `shelf`.
+
+## D122 · No "new" count on the Diary (25 Dec 2026)
+Marina's choice. Profile's menu said "18 new" next to Diary, with a dot on the menu button (D60, D61). It counted things you did yourself, so nothing in it was news. The label and the dot are gone, with the code that remembered when you last looked.

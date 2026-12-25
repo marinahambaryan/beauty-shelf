@@ -15,16 +15,14 @@ import { Text, TEXT_GROWS_LITTLE } from '@/components/text';
 import type { ShelfSpot } from '@/data/collections';
 import type { LibraryEntry } from '@/data/library';
 import { undoneMessage, useDeleteItem, useShelfSpots, useUndoLeftHave, useUpdateItem } from '@/data/mutations';
-import { useLibrary, useProfile, useRecentEvents, useShelf } from '@/data/queries';
+import { useLibrary, useProfile, useShelf } from '@/data/queries';
 import { OWNERSHIP_STATUSES, ownershipLabel, type ItemPatch, type OwnershipStatus } from '@/domain/library';
 import { initialOf } from '@/domain/initial';
-import { hasNewSince } from '@/domain/events';
 import { isIn, onYourList, removeBody } from '@/domain/places';
 import { anotherOnePatch, swipeActions, swipeDone, swipePatch, type SwipeAction, type SwipeKey } from '@/domain/swipe';
 import { listLine, PROFILE_SORTS, profileSortHint, profileSortLabel, shelfNote, sortProfile } from '@/domain/profile';
 import { useAndroidBack } from '@/lib/use-android-back';
 import { useAuth } from '@/lib/auth';
-import { useDiarySeen } from '@/lib/diary-seen';
 import { toAppError } from '@/lib/errors';
 import { setProfileSort, setProfileView, useProfilePrefs, type ProfileView } from '@/lib/profile-prefs';
 import { markSwipeHintSeen, useSwipeHintSeen } from '@/lib/swipe-hint';
@@ -124,9 +122,6 @@ export default function ProfileScreen() {
   // Products in your routine (the shelf on Home) say so here.
   const inRoutine = useMemo(() => new Set((shelf.shelf?.items ?? []).map((r) => r.libraryItemId)), [shelf.shelf]);
 
-  const events = useRecentEvents();
-  const diarySeen = useDiarySeen();
-  const diaryNew = hasNewSince(events.data?.[0]?.at, diarySeen);
   const [menuOpen, setMenuOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const message = useToast();
@@ -166,21 +161,19 @@ export default function ProfileScreen() {
             <Text style={styles.meta}>{!loaded ? ' ' : data.length ? `${data.length} ${data.length === 1 ? 'product' : 'products'}` : 'No products yet'}</Text>
           </View>
         </Pressable>
-        {/* One menu: Diary, Archived, Settings (D61); a dot while the Diary has something new (D60). */}
+        {/* One menu: Diary, Archived, Settings (D61). */}
         <Pressable
           onPress={() => setMenuOpen(true)}
           accessibilityRole="button"
-          accessibilityLabel={diaryNew ? 'Menu, something new in your Diary' : 'Menu'}
+          accessibilityLabel="Menu"
           style={({ pressed }) => [styles.diary, pressed && styles.pressed]}
         >
           <Icon name="menu" size={22} strokeWidth={1.9} />
-          {diaryNew ? <View style={styles.dot} /> : null}
         </Pressable>
       </View>
       <ProfileMenu
         visible={menuOpen}
         onClose={() => setMenuOpen(false)}
-        diaryNew={diaryNew ? (diarySeen ? (events.data ?? []).filter((e) => e.at > diarySeen).length : null) : 0}
         archivedCount={archivedCount}
       />
 
@@ -526,17 +519,6 @@ const styles = StyleSheet.create({
   name: { ...text.subheading, color: colors.ink },
   meta: { ...text.caption, color: colors.inkSoft },
   diary: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.wash, alignItems: 'center', justifyContent: 'center' },
-  dot: {
-    position: 'absolute',
-    top: 9,
-    right: 9,
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    backgroundColor: colors.ink,
-    borderWidth: 2,
-    borderColor: colors.wash,
-  },
   // Tabs: full width, one hairline under all three, a 2 pt line under the current one.
   tabs: {
     flexDirection: 'row',

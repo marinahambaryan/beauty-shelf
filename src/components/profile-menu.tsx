@@ -5,21 +5,17 @@ import { Sheet } from './sheet';
 
 /**
  * Profile's one menu (D61): Diary, Archived and Settings in a sheet, instead of separate icons in
- * the header. The Diary row says how much is new since you last opened it.
+ * the header.
  */
 export function ProfileMenu({
   visible,
   onClose,
-  diaryNew,
   archivedCount,
 }: {
   visible: boolean;
   onClose: () => void;
-  /** Events since you last opened the Diary; null when you never have (shows "New"). */
-  diaryNew: number | null;
   archivedCount: number;
 }) {
-  const badge = diaryNew === null ? 'New' : diaryNew > 0 ? `${diaryNew} new` : null;
   return (
     <Sheet visible={visible} onClose={onClose}>
       {(close) => {
@@ -27,7 +23,7 @@ export function ProfileMenu({
         const go = (href: Href) => close(() => router.push(href));
         return (
           <>
-            <MenuRow icon="clock" title="Diary" sub="Everything you did, newest first" badge={badge} onPress={() => go('/diary')} />
+            <MenuRow icon="clock" title="Diary" sub="Everything you did, newest first" onPress={() => go('/diary')} />
             <MenuRow
               icon="archive"
               title="Archived"

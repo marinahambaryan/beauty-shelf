@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { Diary } from '@/components/diary';
@@ -8,7 +8,6 @@ import { Text } from '@/components/text';
 import { useLibrary, useRecentEvents } from '@/data/queries';
 import { whichShade } from '@/domain/attention';
 import { diaryGroups } from '@/domain/events';
-import { markDiarySeen } from '@/lib/diary-seen';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
 import { useToday } from '@/lib/use-today';
@@ -16,7 +15,7 @@ import { colors, space, text } from '@/theme/tokens';
 
 /**
  * The Diary (D60): everything you did, newest first, as the same list Home used to show.
- * Opened from the clock button on Profile; opening it clears that button's dot.
+ * Opened from Profile's menu.
  */
 /** As many as useRecentEvents asks for. */
 const LATEST = 100;
@@ -34,10 +33,6 @@ export default function DiaryScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- worked out from today's date inside
     [events.data, library.data, today],
   );
-  const latest = events.data?.[0]?.at;
-  useEffect(() => {
-    if (latest) markDiarySeen(latest);
-  }, [latest]);
 
   return (
     <Screen bottomInset>
