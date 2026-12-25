@@ -9,8 +9,9 @@ export type ProductCategory = Enums['product_category'];
 /** As the app shows them everywhere, like Profile's tabs: Empties · Have · Want (D57). */
 export const OWNERSHIP_STATUSES: readonly OwnershipStatus[] = ['finished', 'owned', 'wishlist'];
 export const USAGE_STATUSES: readonly UsageStatus[] = ['unopened', 'using', 'paused'];
+/** In the same order everywhere, Search's Browse included. */
 export const CATEGORIES: readonly ProductCategory[] = [
-  'makeup', 'skincare', 'fragrance', 'haircare', 'body', 'tools', 'other',
+  'skincare', 'makeup', 'fragrance', 'haircare', 'body', 'tools', 'other',
 ];
 
 export const ownershipLabel: Record<OwnershipStatus, string> = {

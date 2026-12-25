@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { PanResponder, ScrollView, StyleSheet, View } from 'react-native';
 
-import { categoryLabel, type ProductCategory } from '@/domain/library';
+import { CATEGORIES, categoryLabel, type ProductCategory } from '@/domain/library';
 import { colors, radius, space, text } from '@/theme/tokens';
 import { Bottle } from './shelf';
 import { Chips, Notice } from './ui';
@@ -65,7 +65,7 @@ export function HaveTray({
 
   const categories = useMemo(() => {
     const seen = new Set(items.map((i) => i.category));
-    return (Object.keys(categoryLabel) as ProductCategory[]).filter((c) => seen.has(c));
+    return CATEGORIES.filter((c) => seen.has(c));
   }, [items]);
   const shown = filter ? items.filter((i) => i.category === filter) : items;
 

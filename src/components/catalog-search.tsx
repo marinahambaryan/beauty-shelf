@@ -20,7 +20,7 @@ import { colors, fonts, radius, space, text } from '@/theme/tokens';
 import { Icon } from './icons';
 import { AddSheet } from './add-sheet';
 import { Bottle } from './shelf';
-import { Chips, ErrorState, LoadingState, Notice, Screen, TextAction, TopBar, TopStrip } from './ui';
+import { Chips, ErrorState, LoadingState, Notice, PillAction, Screen, TextAction, TopBar, TopStrip } from './ui';
 import { Text, TEXT_GROWS, TEXT_GROWS_LITTLE } from './text';
 
 /** The categories Search lets you browse, with what each holds. */
@@ -272,7 +272,14 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
                 <Text style={styles.noResultsTitle} accessibilityRole="header">
                   {settled ? `No results for “${settled}”${category ? ` in ${categoryLabel[category]}` : ''}` : `Nothing in ${category ? categoryLabel[category] : 'the catalogue'} yet`}
                 </Text>
-                <Text style={styles.noResultsBody}>It’s not in Beauty Shelf yet. Add it with the + below.</Text>
+                <Text style={styles.noResultsBody}>
+                  {!settled ? 'Add the first one with the + below.' : category ? 'It may be in another category.' : 'It’s not in Beauty Shelf yet. Add it with the + below.'}
+                </Text>
+                {settled && category ? (
+                  <View style={styles.everywhere}>
+                    <PillAction label="Search all categories" onPress={() => setCategory(null)} />
+                  </View>
+                ) : null}
               </View>
             )
           }
@@ -398,6 +405,9 @@ function Thumb({ uri, category, name }: { uri: string | null; category: ProductC
   );
 }
 
+/** For VoiceOver: "already in Have", "already archived". */
+const alreadyIn = (where: string) => (where === 'Archived' ? 'already archived' : `already in ${where}`);
+
 function ResultRow({
   result,
   existing,
@@ -418,7 +428,7 @@ function ResultRow({
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={[result.brand, result.name, where ? `already in ${where}` : null].filter(Boolean).join(', ')}
+        accessibilityLabel={[result.brand, result.name, where ? alreadyIn(where) : null].filter(Boolean).join(', ')}
         accessibilityHint={existing ? 'Opens the one you already have' : 'Opens the product'}
         style={({ pressed }) => [styles.row, styles.flex, pressed && styles.pressed]}
       >
@@ -457,7 +467,7 @@ function TopRatedRow({ product, existing, onPress }: { product: TopRated; existi
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${product.brand}, ${product.name}, rated ${product.average} by ${product.ratings} people${existing ? `, already in ${(existing.archivedAt ? 'Archived' : ownershipLabel[existing.ownershipStatus])}` : ''}`}
+      accessibilityLabel={`${product.brand}, ${product.name}, rated ${product.average} by ${product.ratings} people${existing ? `, ${alreadyIn(existing.archivedAt ? 'Archived' : ownershipLabel[existing.ownershipStatus])}` : ''}`}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <Thumb uri={product.imageUrl} category={product.category} name={product.name} />
@@ -480,6 +490,7 @@ function TopRatedRow({ product, existing, onPress }: { product: TopRated; existi
 const styles = StyleSheet.create({
   noResults: { gap: 6, paddingTop: space.sm },
   noResultsTitle: { ...text.subheading, color: colors.ink },
+  everywhere: { alignSelf: 'flex-start' },
   noResultsBody: { ...text.body, color: colors.inkSoft, marginBottom: space.md },
   addStrip: {
     position: 'absolute',

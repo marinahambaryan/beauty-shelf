@@ -379,6 +379,7 @@ function Editor({
   const conflict = update.isError && toAppError(update.error).kind === 'conflict';
   const note = form.notes.trim();
   const opensOn = draft.openedOn;
+  const usedUp = form.ownershipStatus === 'finished';
   // "Where is it?" lives beside the editor (ItemPlaces); it waits while there are unsaved changes.
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
   // ⋯ → Archive in one tap; the reason is optional and added on the page (D37).
@@ -701,7 +702,7 @@ function Editor({
               )}
 
               <View>
-                {form.ownershipStatus === 'finished' ? (
+                {usedUp ? (
                   <Detail
                     label="Used up"
                     value={finished.success && draft.finishedAt ? dateLabel(draft.finishedAt.slice(0, 10)) : form.finishedAt || 'Today'}
@@ -721,8 +722,8 @@ function Editor({
                   <>
                     <Detail
                       label="Opened"
-                      value={opensOn ? dateLabel(opensOn) : 'Add the date'}
-                      sub={opensOn || form.ownershipStatus === 'finished' ? undefined : 'Get a reminder before it expires'}
+                      value={opensOn ? dateLabel(opensOn) : usedUp ? 'Add' : 'Add the date'}
+                      sub={opensOn || usedUp ? undefined : 'Get a reminder before it expires'}
                       open={open === 'opened' || Boolean(errors.openedOn)}
                       onPress={() => toggle('opened')}
                     >
@@ -736,32 +737,36 @@ function Editor({
                         {form.openedOn ? (
                           // A link, like Exact date: in bold it read as a fact that contradicts the date.
                           <Pressable onPress={() => set('openedOn', '')} accessibilityRole="button" hitSlop={8} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
-                            <Text style={styles.linkText}>I haven’t opened it yet</Text>
+                            <Text style={styles.linkText}>{usedUp ? 'Remove the date' : 'I haven’t opened it yet'}</Text>
                           </Pressable>
                         ) : null}
                       </View>
                     </Detail>
-                    {/* How long it lasts and the date on the pack, each opening in place (D50). */}
-                    <ExpiryRow
-                      label="After opening"
-                      value={form.lastsMonths ? monthsLabel(form.lastsMonths) : 'Add'}
-                      jar={form.lastsMonths}
-                      open={open === 'lasts'}
-                      onPress={() => toggle('lasts')}
-                      onOpened={revealOpened}
-                    >
-                      <LastsPicker value={form.lastsMonths} onChange={(m) => set('lastsMonths', m)} usual={null} />
-                    </ExpiryRow>
-                    <ExpiryRow
-                      label="Date on the pack"
-                      value={form.packExpiresOn ? packLabel(form.packExpiresOn) : 'Add'}
-                      open={open === 'pack'}
-                      onPress={() => toggle('pack')}
-                      onOpened={revealOpened}
-                    >
-                      <PackPicker value={form.packExpiresOn} onChange={(iso) => set('packExpiresOn', iso)} />
-                    </ExpiryRow>
-                    {bestBefore && left !== null ? <Detail label="Best before" value={dateLabel(bestBefore)} sub={timeLeftLabel(left)} /> : null}
+                    {/* How long it lasts and the date on the pack, each opening in place (D50). An empty one isn't asked. */}
+                    {!usedUp || form.lastsMonths || open === 'lasts' ? (
+                      <ExpiryRow
+                        label="After opening"
+                        value={form.lastsMonths ? monthsLabel(form.lastsMonths) : 'Add'}
+                        jar={form.lastsMonths}
+                        open={open === 'lasts'}
+                        onPress={() => toggle('lasts')}
+                        onOpened={revealOpened}
+                      >
+                        <LastsPicker value={form.lastsMonths} onChange={(m) => set('lastsMonths', m)} usual={null} />
+                      </ExpiryRow>
+                    ) : null}
+                    {!usedUp || form.packExpiresOn || open === 'pack' ? (
+                      <ExpiryRow
+                        label="Date on the pack"
+                        value={form.packExpiresOn ? packLabel(form.packExpiresOn) : 'Add'}
+                        open={open === 'pack'}
+                        onPress={() => toggle('pack')}
+                        onOpened={revealOpened}
+                      >
+                        <PackPicker value={form.packExpiresOn} onChange={(iso) => set('packExpiresOn', iso)} />
+                      </ExpiryRow>
+                    ) : null}
+                    {!usedUp && bestBefore && left !== null ? <Detail label="Best before" value={dateLabel(bestBefore)} sub={timeLeftLabel(left)} /> : null}
                   </>
                 ) : null}
 
