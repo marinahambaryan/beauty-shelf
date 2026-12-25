@@ -840,3 +840,4 @@ Both are tested locally. The app works the same without them until they're deplo
 - **Clear routine closes the page.** The routine was cleared, but the page stayed open and filled itself with everything in Have, ready to save, as if Clear had done the opposite.
 - **Edit routine keeps your changes until you save or reload.** When the routine changed on another phone, or a first save failed half way, the page started afresh and your changes went without a message. Now the message shows, and after a half-failed first save, Save simply tries again.
 - **Adding to a full routine takes you to the question.** With 18 products, tapping + only turned the button black: "Tap the product it should replace" and the products to pick from were several screens up.
+- **Going back from Settings with a new name typed asks first**, like the other pages. It was dropped without a word. Signing out and deleting the account never wait for it.

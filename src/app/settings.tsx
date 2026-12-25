@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { usePreventRemove } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Keyboard, StyleSheet, View } from 'react-native';
 
@@ -87,6 +88,23 @@ export default function SettingsScreen() {
   };
 
   const dirty = draft !== null && draft !== (profile.data?.displayName ?? '');
+  // Going back with a new name typed asks first. Signing out and deleting the account close this
+  // page too, and mustn't be held up by it.
+  const ending = !session || !signOut.isIdle || !remove.isIdle;
+  usePreventRemove(dirty && !ending && !saveName.isPending, ({ repeat }) => {
+    const leave = () => {
+      setDraft(null);
+      repeat();
+    };
+    if (process.env.EXPO_OS === 'web') {
+      if (globalThis.confirm?.('Discard your changes?')) leave();
+      return;
+    }
+    Alert.alert('Discard your changes?', 'Your new name isn’t saved.', [
+      { text: 'Keep editing', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: leave },
+    ]);
+  });
 
   return (
     <Screen bottomInset>
