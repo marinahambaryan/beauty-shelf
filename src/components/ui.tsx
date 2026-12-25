@@ -137,7 +137,7 @@ export function Screen({
           { paddingTop: (card && Platform.OS === 'ios' ? 0 : insets.top) + space.xl },
           { paddingBottom: basePad },
           contentStyle,
-          Platform.OS === 'android' && keyboard ? { paddingBottom: Math.max(basePad, keyboard + space.xl) } : null,
+          Platform.OS === 'android' && keyboard ? { paddingBottom: Math.max(basePad, keyboard + keyboardBar + space.xl) } : null,
         ]}
         {...rest}
       >
