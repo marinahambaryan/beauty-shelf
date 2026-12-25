@@ -13,7 +13,6 @@ import {
   LENT_REMIND_DAYS,
   lentReminder,
   newOnePatch,
-  ownershipLabel,
   remindsAhead,
   restorePatch,
   todayISO,
@@ -57,9 +56,21 @@ function useSave(entry: LibraryEntry, ready: () => boolean) {
  * expired) and Still using it (hide the band; Undo brings it back). Shares its id with
  * the Needs you card, so answering in one place answers both.
  */
-export function ExpiredBand({ entry, bestBefore, daysLeft, ready }: { entry: LibraryEntry; bestBefore: string; daysLeft: number; ready: () => boolean }) {
+export function ExpiredBand({
+  entry,
+  bestBefore,
+  daysLeft,
+  onToss,
+  busy,
+}: {
+  entry: LibraryEntry;
+  bestBefore: string;
+  daysLeft: number;
+  /** The page archives it, and remembers its place on the shelf for Bring it back. */
+  onToss: () => void;
+  busy: boolean;
+}) {
   const dismissed = useDismissedCards();
-  const { save, busy, error } = useSave(entry, ready);
   const cardId = `expires:${entry.id}:${bestBefore}`;
   const ago = -daysLeft;
   const when = ago === 0 ? 'today' : ago < 14 ? `${ago} day${ago === 1 ? '' : 's'} ago` : ago < 60 ? `${Math.round(ago / 7)} weeks ago` : `${monthsIn(ago)} months ago`;
@@ -83,10 +94,9 @@ export function ExpiredBand({ entry, bestBefore, daysLeft, ready }: { entry: Lib
       </View>
       <Text style={styles.bandTitle}>Past its date</Text>
       <Text style={styles.bandBody}>Old products can lose strength or irritate skin. Toss it, or keep going if it still seems fine.</Text>
-      {error ? <Notice>{error}</Notice> : null}
       <View style={styles.bandButtons}>
         <Pressable
-          onPress={() => save(archivePatch('expired'))}
+          onPress={onToss}
           disabled={busy}
           accessibilityRole="button"
           accessibilityLabel={`Toss ${entry.name}: archive it as expired`}
@@ -111,8 +121,20 @@ export function ExpiredBand({ entry, bestBefore, daysLeft, ready }: { entry: Lib
  * in handwriting, and the actions that fit — Bring it back / Buy it again, or for a lent
  * product Got it back / They can keep it. With no reason yet, a link under them adds one.
  */
-export function ArchivedPanel({ entry, ready }: { entry: LibraryEntry; ready: () => boolean }) {
-  const { save, busy, error } = useSave(entry, ready);
+export function ArchivedPanel({
+  entry,
+  ready,
+  onBringBack,
+  bringing,
+}: {
+  entry: LibraryEntry;
+  ready: () => boolean;
+  /** The page brings it back: to its place on the shelf too, if it was archived just now. */
+  onBringBack: () => void;
+  bringing: boolean;
+}) {
+  const { save, busy: saving, error } = useSave(entry, ready);
+  const busy = saving || bringing;
   const [picking, setPicking] = useState(false);
   const lent = entry.archiveReason === 'lent';
 
@@ -151,7 +173,7 @@ export function ArchivedPanel({ entry, ready }: { entry: LibraryEntry; ready: ()
               </>
             ) : (
               <>
-                <PanelButton label="Bring it back" onPress={() => save(restorePatch(), `Back in ${ownershipLabel[entry.ownershipStatus]}`)} busy={busy} />
+                <PanelButton label="Bring it back" onPress={onBringBack} busy={busy} />
                 {entry.archiveReason !== 'didnt_suit' ? (
                   <PanelButton primary label="Buy it again" onPress={() => save({ ...restorePatch('wishlist'), ...newOnePatch }, 'Moved to Want')} busy={busy} />
                 ) : null}

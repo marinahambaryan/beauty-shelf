@@ -37,6 +37,7 @@ import {
 } from '@/components/ui';
 import { Text } from '@/components/text';
 import type { LibraryEntry } from '@/data/library';
+import type { ShelfSpot } from '@/data/collections';
 import { undoneMessage, useDeleteItem, useShelfSpots, useUndoLeftHave, useUpdateItem } from '@/data/mutations';
 import { useLibrary, useLibraryItem, useRatingSummary } from '@/data/queries';
 import {
@@ -129,6 +130,11 @@ export default function ItemScreen() {
   const onTyped = useCallback((changes: Partial<Form>) => {
     typed.current = { id: entryId, changes };
   }, [entryId]);
+  // Where it stood on the shelf before Archive here, so Bring it back puts it there again.
+  const stood = useRef<{ before: LibraryEntry; spots: ShelfSpot[] } | null>(null);
+  const onArchived = useCallback((was: { before: LibraryEntry; spots: ShelfSpot[] } | null) => {
+    stood.current = was;
+  }, []);
   // Also outside the Editor, so a save doesn't jump back to Yours.
   const [tab, setTab] = useState<Tab>('yours');
 
@@ -185,6 +191,8 @@ export default function ItemScreen() {
       onDirtyChange={setEditorDirty}
       carried={() => (typed.current?.id === entry.id ? typed.current.changes : {})}
       onTyped={onTyped}
+      stood={() => (stood.current?.before.id === entry.id ? stood.current : null)}
+      onArchived={onArchived}
       notice={
         notice ??
         (justAdded && asArrived
@@ -251,7 +259,7 @@ function ItemPlaces({
   const undo = useUndoLeftHave();
   const spotsOf = useShelfSpots();
   // As it was before "I used it up" here, for "Not used up?": back in its place on the shelf too.
-  const left = useRef<{ before: LibraryEntry; spots: ReturnType<typeof spotsOf> } | null>(null);
+  const left = useRef<{ before: LibraryEntry; spots: ShelfSpot[] } | null>(null);
   const place = (patch: ItemPatch) => {
     if (dirty) return saveFirst();
     undo.reset();
@@ -333,6 +341,8 @@ function Editor({
   onDirtyChange,
   carried,
   onTyped,
+  stood,
+  onArchived,
   onPlacesOpen: setPlacesOpen,
   tab,
   onTab,
@@ -349,6 +359,9 @@ function Editor({
   /** Unsaved changes from before the product changed underneath. */
   carried: () => Partial<Form>;
   onTyped: (changes: Partial<Form>) => void;
+  /** It, and its places on the shelf, before Archive was tapped on this page. */
+  stood: () => { before: LibraryEntry; spots: ShelfSpot[] } | null;
+  onArchived: (was: { before: LibraryEntry; spots: ShelfSpot[] } | null) => void;
   onPlacesOpen: (open: boolean) => void;
   tab: Tab;
   onTab: (tab: Tab) => void;
@@ -372,6 +385,8 @@ function Editor({
   const update = useUpdateItem({ keepsEdits: true });
   useToday();
   const archiver = useUpdateItem();
+  const unarchive = useUndoLeftHave();
+  const spotsOf = useShelfSpots();
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
@@ -440,12 +455,25 @@ function Editor({
   useEffect(() => onTyped(typedIn(form, entry)), [form, entry, onTyped]);
   // ⋯ → Archive in one tap; the reason is optional and added on the page (D37).
   const archived = Boolean(entry.archivedAt);
-  const toggleArchive = () => {
+  const bringBack = () => {
     if (dirty) return saveFirst();
-    archiver.mutateAsync({ id: entry.id, version: entry.version, patch: archived ? restorePatch() : archivePatch() }).then(
-      () => (archived ? showToast(`Back in ${ownershipLabel[entry.ownershipStatus]}`) : undefined),
+    const was = stood();
+    if (was?.spots.length) {
+      unarchive.mutateAsync({ before: was.before, version: entry.version, did: 'tossed', spots: was.spots }).then((r) => {
+        onArchived(null);
+        showToast(undoneMessage(r));
+      }, sayChanged);
+      return;
+    }
+    archiver.mutateAsync({ id: entry.id, version: entry.version, patch: restorePatch() }).then(
+      () => showToast(`Back in ${ownershipLabel[entry.ownershipStatus]}`),
       sayChanged,
     );
+  };
+  const archive = (reason?: 'expired') => {
+    if (dirty) return saveFirst();
+    const spots = spotsOf(entry.id);
+    archiver.mutateAsync({ id: entry.id, version: entry.version, patch: archivePatch(reason) }).then(() => onArchived({ before: entry, spots }), sayChanged);
   };
   // A spare, or another shade or size: the product's shades when it's in the catalogue, else New product filled in.
   const addAnother = () => {
@@ -695,7 +723,7 @@ function Editor({
             <Button label="Cancel" variant="plain" onPress={() => setConfirmInline(false)} disabled={removing} />
           </View>
         ) : null}
-        {archiver.isError ? <Notice>{toAppError(archiver.error).message}</Notice> : null}
+        {archiver.isError || unarchive.isError ? <Notice>{toAppError(archiver.error ?? unarchive.error).message}</Notice> : null}
         {removeError ? <Notice>{removeError}</Notice> : null}
 
         {onReviews && entry.productId ? (
@@ -709,10 +737,10 @@ function Editor({
           <>
             <View style={styles.section}>
               {archived ? (
-                <ArchivedPanel entry={entry} ready={ready} />
+                <ArchivedPanel onBringBack={bringBack} bringing={archiver.isPending || unarchive.isPending} entry={entry} ready={ready} />
               ) : (
                 <>
-                  {expired && savedBest && savedLeft !== null ? <ExpiredBand entry={entry} bestBefore={savedBest} daysLeft={savedLeft} ready={ready} /> : null}
+                  {expired && savedBest && savedLeft !== null ? <ExpiredBand onToss={() => archive('expired')} busy={archiver.isPending} entry={entry} bestBefore={savedBest} daysLeft={savedLeft} /> : null}
                 </>
               )}
 
@@ -887,7 +915,7 @@ function Editor({
               icon="archive"
               title={archived ? 'Bring it back' : 'Archive'}
               sub={archived ? `To ${ownershipLabel[entry.ownershipStatus]}` : 'Put it away without using it up'}
-              onPress={() => close(toggleArchive)}
+              onPress={() => close(archived ? bringBack : () => archive())}
             />
             <MenuRow icon="trash" title="Remove from my products" sub="With your note, dates and photo" danger last onPress={() => close(askDelete)} />
           </>
