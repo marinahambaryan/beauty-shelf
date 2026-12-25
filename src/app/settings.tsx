@@ -96,6 +96,7 @@ export default function SettingsScreen() {
           onChangeText={(v) => {
             setDraft(v);
             setSaved(false);
+            setNameError(undefined);
           }}
           error={nameError}
           maxLength={60}
@@ -104,7 +105,7 @@ export default function SettingsScreen() {
           onSubmitEditing={() => dirty && onSaveName()}
         />
         {saveName.isError ? <Notice>{toAppError(saveName.error).message}</Notice> : null}
-        {saved ? <Notice tone="info">Name saved</Notice> : null}
+        {saved ? <Notice tone="info">{name ? 'Name saved' : 'Name removed'}</Notice> : null}
         {dirty ? <Button label="Save name" onPress={onSaveName} loading={saveName.isPending} /> : null}
       </Section>
 
