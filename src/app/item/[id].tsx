@@ -124,10 +124,11 @@ export default function ItemScreen() {
   const [editorDirty, setEditorDirty] = useState(false);
   // What's typed and not saved. The product can change while you write (on another phone, or its
   // photo being cut out in the background); the editor that starts fresh from it gets this back.
-  const typed = useRef<Partial<Form>>({});
+  const typed = useRef<{ id: string; changes: Partial<Form> } | null>(null);
+  const entryId = entry?.id ?? '';
   const onTyped = useCallback((changes: Partial<Form>) => {
-    typed.current = changes;
-  }, []);
+    typed.current = { id: entryId, changes };
+  }, [entryId]);
   // Also outside the Editor, so a save doesn't jump back to Yours.
   const [tab, setTab] = useState<Tab>('yours');
 
@@ -182,7 +183,7 @@ export default function ItemScreen() {
       key={`${entry.id}:${entry.version}`}
       entry={entry}
       onDirtyChange={setEditorDirty}
-      carried={() => typed.current}
+      carried={() => (typed.current?.id === entry.id ? typed.current.changes : {})}
       onTyped={onTyped}
       notice={
         notice ??

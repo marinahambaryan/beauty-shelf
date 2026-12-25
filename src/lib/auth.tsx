@@ -81,6 +81,12 @@ async function dropIfAccountGone(client: NonNullable<typeof supabase>) {
   if (!error) return;
   const status = 'status' in error ? (error.status as number | undefined) : undefined;
   const code = 'code' in error ? (error.code as string | undefined) : undefined;
+  if (code !== 'user_not_found' && (status === 401 || status === 403)) {
+    // Maybe only expired, on a phone whose clock is slow: renewing settles it. If the sign-in was
+    // ended, that fails too, and supabase-js signs out by itself.
+    const { error: refused } = await client.auth.refreshSession();
+    if (!refused || isPassingAuthError(refused)) return;
+  }
   if (code === 'user_not_found' || status === 401 || status === 403) {
     await client.auth.signOut({ scope: 'local' }).catch(() => {});
   }
