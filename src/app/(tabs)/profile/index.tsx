@@ -508,7 +508,7 @@ const styles = StyleSheet.create({
   // Room under the last row for the + button (D69).
   content: { gap: space.lg, paddingBottom: 200 },
   // Header: 52 pt avatar, name 20 semibold, a soft 13 pt line, the menu button at the right (D61).
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.xs },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, marginBottom: space.xs },
   headerLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },
   avatar: {
     width: 52,
