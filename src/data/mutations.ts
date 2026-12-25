@@ -437,6 +437,7 @@ export function useSaveReview() {
     },
     onSuccess: (_d, input) => {
       void queryClient.invalidateQueries({ queryKey: keys.reviews(input.productId) });
+      void queryClient.invalidateQueries({ queryKey: keys.topRated });
       if (input.mine) {
         // The review is out either way, so this one failing isn't worth a message.
         void updateLibraryItem(requireSupabase(), { ...input.mine, patch: { rating: input.rating } }).then(() => refresh(), () => undefined);
@@ -451,7 +452,10 @@ export function useDeleteReview() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: { id: string; productId: string }) => deleteReview(requireSupabase(), input.id),
-    onSuccess: (_d, input) => void queryClient.invalidateQueries({ queryKey: keys.reviews(input.productId) }),
+    onSuccess: (_d, input) => {
+      void queryClient.invalidateQueries({ queryKey: keys.reviews(input.productId) });
+      void queryClient.invalidateQueries({ queryKey: keys.topRated });
+    },
   });
 }
 
