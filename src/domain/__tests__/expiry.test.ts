@@ -1,4 +1,4 @@
-import { packDateOf, packLabel, packParts, usualLasts } from '@/domain/expiry';
+import { packDateOf, packLabel, packParts, packYears, usualLasts } from '@/domain/expiry';
 import { expiresOn } from '@/domain/library';
 
 describe('usualLasts', () => {
@@ -25,5 +25,17 @@ describe('the date on the pack', () => {
     // Not opened yet: the pack date still counts.
     expect(expiresOn(null, 12, '2028-05-31')).toBe('2028-05-31');
     expect(expiresOn(null, null, null)).toBeNull();
+  });
+});
+
+describe('packYears', () => {
+  const now = new Date(2026, 11, 25);
+  it('goes five years back and ten ahead', () => {
+    const years = packYears(null, now);
+    expect([years[0], years.at(-1)]).toEqual([2021, 2036]);
+  });
+  it('always has the saved year, or the wheel would show another', () => {
+    expect(packYears('2018-05-31', now)[0]).toBe(2018);
+    expect(packYears('2040-05-31', now).at(-1)).toBe(2040);
   });
 });

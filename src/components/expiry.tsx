@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, type StyleProp, type ViewInstance, type ViewStyle } from 'react-native';
 import Svg, { G, Path, Rect } from 'react-native-svg';
 
-import { JAR_MONTHS, packDateOf, packLabel, packParts } from '@/domain/expiry';
+import { JAR_MONTHS, packDateOf, packLabel, packParts, packYears } from '@/domain/expiry';
 import { colors, fonts, radius, space, stone, text } from '@/theme/tokens';
 import { Icon } from './icons';
 import { JarMark } from './pao';
@@ -203,8 +203,8 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 /** The date printed on the pack: month and year wheels. Stored as that month's last day. Null is not set: nothing is filled in until you move or set it. */
 export function PackPicker({ value, onChange, now = new Date() }: { value: string | null; onChange: (iso: string | null) => void; now?: Date }) {
-  const first = now.getFullYear() - 1;
-  const years = Array.from({ length: 12 }, (_, i) => first + i);
+  // Kept as it opened, so the wheel's rows don't move under your finger.
+  const [years] = useState(() => packYears(value, now));
   const { year, month } = packParts(value ?? startingPackDate(now));
   return (
     <View style={styles.picker}>

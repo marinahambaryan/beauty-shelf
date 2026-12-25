@@ -33,6 +33,17 @@ export function packParts(iso: string): { year: number; month: number } {
   return { year: y, month: m };
 }
 
+/**
+ * The years on the pack-date wheel: five back, for the forgotten ones at the back of a drawer, to
+ * ten ahead; further when the saved date is outside that.
+ */
+export function packYears(saved: string | null, now = new Date()): number[] {
+  const y = saved ? packParts(saved).year : now.getFullYear();
+  const first = Math.min(now.getFullYear() - 5, y);
+  const last = Math.max(now.getFullYear() + 10, y);
+  return Array.from({ length: last - first + 1 }, (_, i) => first + i);
+}
+
 /** "May 2028". */
 export function packLabel(iso: string): string {
   const { year, month } = packParts(iso);
