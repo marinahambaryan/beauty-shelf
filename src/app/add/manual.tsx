@@ -1184,7 +1184,7 @@ export default function AddManuallyScreen() {
             value={sharePhoto}
             onValueChange={setSharePhoto}
             accessibilityLabel="Use my photo too"
-            accessibilityHint="If it’s clear, we cut it out and show it with this product for everyone."
+            accessibilityHint="If it’s clear, we may cut it out and show it with this product for everyone."
             trackColor={{ false: colors.ledge, true: colors.ink }}
             thumbColor={colors.ground}
             ios_backgroundColor={colors.ledge}

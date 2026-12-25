@@ -68,6 +68,10 @@ export function toAppError(error: unknown): AppError {
   if (message === 'too_many_pending') {
     return { kind: 'validation', message: 'You have 20 products waiting for review. Try again once some are reviewed.' };
   }
+  // 40 new products in a day: somebody adding everything they own can get there.
+  if (message === 'too_many_added') {
+    return { kind: 'validation', message: 'You added a lot of new products today. This one stays in your products; add it to the catalogue tomorrow.' };
+  }
   if (message === 'already_in_catalogue') {
     return { kind: 'validation', message: 'This product is already in the catalogue.' };
   }

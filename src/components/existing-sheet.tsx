@@ -71,7 +71,7 @@ export function ExistingSheet({
                   : 'It sounded like this one. Adding it keeps ratings and reviews together.'
                 : mine
                   ? 'Open it to change where it is, or add a second one, like a spare or another size.'
-                  : 'Same brand and name. Adding this one keeps ratings and reviews together.'}
+                  : 'If it is, adding this one keeps ratings and reviews together.'}
             </Text>
             <Button
               label={mine ? 'Open it' : 'Add this one'}

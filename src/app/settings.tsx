@@ -17,7 +17,8 @@ import { endSession, useSignOut } from '@/lib/use-sign-out';
 import { colors, radius, space } from '@/theme/tokens';
 
 const DELETE_TITLE = 'Delete your account?';
-const DELETE_BODY = 'This permanently deletes your account, products, notes, photos and the reviews you shared. This can’t be undone.';
+const DELETE_BODY =
+  'This permanently deletes your account, products, notes, photos and the reviews you shared. Products you added to the catalogue stay there for others, with any photo you shared for them. This can’t be undone.';
 
 /** Settings: your name and your account. */
 export default function SettingsScreen() {

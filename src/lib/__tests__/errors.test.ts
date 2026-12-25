@@ -11,6 +11,7 @@ describe('toAppError', () => {
   });
   test('catalogue refusals are explained', () => {
     expect(toAppError({ message: 'too_many_pending' }).message).toMatch(/20 products/);
+    expect(toAppError({ message: 'too_many_added', code: 'P0001' }).message).toMatch(/tomorrow/);
     expect(toAppError({ message: 'already_in_catalogue' }).message).toMatch(/already in the catalogue/);
   });
   test('stale saves and full shelves keep their own messages', () => {
