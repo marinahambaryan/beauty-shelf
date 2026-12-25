@@ -4,7 +4,7 @@ import { Alert, Keyboard, StyleSheet, View } from 'react-native';
 
 import { BackendTag } from '@/components/backend-tag';
 import { AppText, Button, Notice, Row, Screen, Section, TextField, TopBar } from '@/components/ui';
-import { deleteAccount, updateDisplayName } from '@/data/profile';
+import { deleteAccount, updateDisplayName, type Profile } from '@/data/profile';
 import { keys, useProfile } from '@/data/queries';
 import { displayNameSchema } from '@/domain/validation';
 import { useAuth, useUserId } from '@/lib/auth';
@@ -42,10 +42,14 @@ export default function SettingsScreen() {
         if (error) throw error;
       }
     },
-    onSuccess: () => {
+    onSuccess: (_d, value) => {
       Keyboard.dismiss();
+      // Here at once: until the profile was read again, the field went back to the old name.
+      queryClient.setQueryData<Profile | null>(keys.profile, (p) => (p ? { ...p, displayName: value } : p));
       setSaved(true);
       setDraft(null);
+      // Your reviews carry the name too.
+      void queryClient.invalidateQueries({ queryKey: ['reviews'] });
       return queryClient.invalidateQueries({ queryKey: keys.profile });
     },
   });
