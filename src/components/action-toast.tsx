@@ -71,7 +71,8 @@ export function ActionToast({
 const styles = StyleSheet.create({
   // Above the floating tab bar and the + button.
   wrap: { position: 'absolute', left: space.xl, right: space.xl, bottom: 112, zIndex: 20 },
-  toast: { borderRadius: 16, backgroundColor: colors.ink, paddingVertical: space.sm, paddingLeft: space.lg, paddingRight: space.xs, gap: space.xs },
+  // The white edge keeps it apart from Home's black reminder cards; on the page it doesn't show.
+  toast: { borderRadius: 16, borderWidth: 2, borderColor: colors.ground, backgroundColor: colors.ink, paddingVertical: space.sm, paddingLeft: space.lg, paddingRight: space.xs, gap: space.xs },
   top: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 36 },
   message: { ...text.bodySm, flex: 1, color: colors.ground },
   // Undo brings its own space on the right.
