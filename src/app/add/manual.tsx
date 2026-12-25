@@ -786,6 +786,8 @@ export default function AddManuallyScreen() {
                 autoCapitalize="sentences"
                 maxLength={200}
                 multiline
+                // One line, growing with a long name; a multiline box starts as tall as a review.
+                style={styles.nameInput}
                 blurOnSubmit
                 returnKeyType="done"
               />
@@ -1267,6 +1269,8 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 
 const styles = StyleSheet.create({
+  // With the box's own padding, as tall as Brand.
+  nameInput: { minHeight: 40 },
   field: { gap: space.sm },
   product: { flexDirection: 'row', alignItems: 'flex-start', gap: space.lg },
   readRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
