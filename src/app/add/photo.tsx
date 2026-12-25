@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
@@ -45,6 +45,8 @@ type State =
  * No, you see the brand's products in that category (D77).
  */
 export default function SearchByPhotoScreen() {
+  // The Profile tab + was pressed on, for the form.
+  const { to } = useLocalSearchParams<{ to?: string }>();
   const [state, setState] = useState<State>({ phase: 'start' });
   const library = useLibrary();
   const entries = useMemo(() => library.data ?? [], [library.data]);
@@ -111,6 +113,7 @@ export default function SearchByPhotoScreen() {
       pathname: '/add/manual',
       params: {
         from: 'photo',
+        ...(to ? { to } : {}),
         photo: done.uri,
         // Shown what's there and none was it, so it isn't asked again. With nothing shown (the search
         // may have failed) the form checks once more before saving.
@@ -140,7 +143,7 @@ export default function SearchByPhotoScreen() {
           <Button label="Take a photo" onPress={() => void take('camera')} />
           <Button label="Choose from your photos" variant="secondary" onPress={() => void take('library')} />
           <View style={styles.center}>
-            <TextAction label="No photo? Type it in" onPress={() => router.replace('/add/manual')} />
+            <TextAction label="No photo? Type it in" onPress={() => router.replace({ pathname: '/add/manual', params: to ? { to } : {} })} />
           </View>
         </View>
       ) : (

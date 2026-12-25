@@ -303,7 +303,7 @@ export default function ProfileScreen() {
     {/* + in the bottom-right corner, above the tab bar: photo, link or by hand (D69). */}
     {/* Out of the way while a message shows: both are black, and it stuck out behind the message. */}
     {swipe.toast || message ? null : <AddButton onPress={() => setAddOpen(true)} />}
-    <AddSheet visible={addOpen} onClose={() => setAddOpen(false)} />
+    <AddSheet visible={addOpen} onClose={() => setAddOpen(false)} to={status} />
     {swipe.toast ? (
       <ActionToast
         key={swipe.toast.key}

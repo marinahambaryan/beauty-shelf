@@ -2,6 +2,7 @@ import { router, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import type { OwnershipStatus } from '@/domain/library';
 import { colors, radius, space, stone, text } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
 import { Sheet } from './sheet';
@@ -38,14 +39,18 @@ export function AddSheet({
   onClose,
   name,
   category,
+  to,
 }: {
   visible: boolean;
   onClose: () => void;
   name?: string;
   category?: string | null;
+  /** The tab you're on: the form starts there. */
+  to?: OwnershipStatus;
 }) {
   const typed = name?.trim() ?? '';
-  const manual: Href = { pathname: '/add/manual', params: { ...(typed ? { name: typed } : {}), ...(category ? { category } : {}) } };
+  const where = to && to !== 'owned' ? { to } : {};
+  const manual: Href = { pathname: '/add/manual', params: { ...(typed ? { name: typed } : {}), ...(category ? { category } : {}), ...where } };
   return (
     <Sheet visible={visible} onClose={onClose}>
       {(close) => {
@@ -55,8 +60,8 @@ export function AddSheet({
             <Text style={styles.heading} accessibilityRole="header">
               {typed ? `Add “${typed}”` : 'Add a product'}
             </Text>
-            <Row icon="camera" title="Take a photo" sub="We find it, or fill it in for you" onPress={() => go('/add/photo')} />
-            <Row icon="link" title="Paste a link" sub="From any shop or brand site" onPress={() => go('/add/link')} />
+            <Row icon="camera" title="Take a photo" sub="We find it, or fill it in for you" onPress={() => go({ pathname: '/add/photo', params: where })} />
+            <Row icon="link" title="Paste a link" sub="From any shop or brand site" onPress={() => go({ pathname: '/add/link', params: where })} />
             <Row icon="edit" title="Type it in" sub="No photo? Add it by hand" onPress={() => go(manual)} last />
           </>
         );

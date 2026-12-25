@@ -26,7 +26,7 @@ type State =
   | { phase: 'error'; message: string; canAddByHand: boolean };
 
 /** Opens the manual form, filled in with what the page gave (or just the link). */
-function openForm(result: LinkLookup | null, typed: string, checked = false) {
+function openForm(result: LinkLookup | null, typed: string, to: string | undefined, checked = false) {
   // "shop.com/x" or text around the link: the address on its own, or it can't be saved.
   const link = normaliseLink(typed)?.toString() ?? '';
   const p = result?.product;
@@ -34,6 +34,7 @@ function openForm(result: LinkLookup | null, typed: string, checked = false) {
     pathname: '/add/manual',
     params: {
       from: 'link',
+      ...(to ? { to } : {}),
       ...(result?.sourceUrl || link ? { source: result?.sourceUrl ?? link, site: p?.site ?? siteOf(link) } : {}),
       // They've already said it isn't the one in the catalogue (D69).
       ...(checked ? { checked: '1' } : {}),
@@ -55,7 +56,7 @@ function openForm(result: LinkLookup | null, typed: string, checked = false) {
  * offered instead, so ratings and reviews stay together (DECISIONS.md D34).
  */
 export default function AddFromLinkScreen() {
-  const params = useLocalSearchParams<{ url?: string }>();
+  const params = useLocalSearchParams<{ url?: string; to?: string }>();
   const [link, setLink] = useState(params.url ?? '');
   const [state, setState] = useState<State>({ phase: 'idle' });
   const looking = state.phase === 'looking';
@@ -84,7 +85,7 @@ export default function AddFromLinkScreen() {
       const result = await lookupLink(requireSupabase(), url);
       if (mine !== turn.current) return;
       if (result.match) setState({ phase: 'match', result });
-      else openForm(result, url);
+      else openForm(result, url, params.to);
     } catch (e) {
       if (mine !== turn.current) return;
       if (e instanceof LinkLookupError) {
@@ -135,7 +136,7 @@ export default function AddFromLinkScreen() {
         <>
           <Notice>{state.message}</Notice>
           {state.canAddByHand ? (
-            <Button label="Type it in" variant="secondary" onPress={() => openForm(null, link.trim())} />
+            <Button label="Type it in" variant="secondary" onPress={() => openForm(null, link.trim(), params.to)} />
           ) : null}
         </>
       ) : null}
@@ -174,7 +175,7 @@ export default function AddFromLinkScreen() {
             }}
           />
           <Pressable
-            onPress={() => openForm(state.result, link.trim(), true)}
+            onPress={() => openForm(state.result, link.trim(), params.to, true)}
             accessibilityRole="button"
             style={({ pressed }) => [styles.textButton, pressed && styles.pressed]}
           >

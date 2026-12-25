@@ -62,6 +62,8 @@ type Params = {
   photo?: string;
   /** Already asked "Is it this one?" for this brand and name (D69). */
   checked?: string;
+  /** The Profile tab + was pressed on: it's added there unless they choose otherwise. */
+  to?: string;
   /** A second one of something they have (lib/another-one.ts). */
   another?: string;
   /** Adding a shade or size that isn't listed: its field is open. */
@@ -161,7 +163,7 @@ export default function AddManuallyScreen() {
       size: startVariant.size ?? '',
       // Other until the name says more: a wrong guess (Makeup) went unnoticed.
       category: startCategory ?? guessCategory(params.name) ?? 'other',
-      status: 'owned',
+      status: params.to === 'wishlist' || params.to === 'finished' ? params.to : 'owned',
       notes: '',
     },
   });
