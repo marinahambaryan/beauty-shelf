@@ -584,6 +584,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 2,
     paddingHorizontal: space.lg,
+    // Room above and below when the phone's text is large.
+    paddingVertical: space.sm,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.rule,

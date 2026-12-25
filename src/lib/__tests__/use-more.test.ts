@@ -1,4 +1,4 @@
-import { nearEnd } from '../use-more';
+import { nearEnd, tooShort } from '../use-more';
 
 const at = (y: number, x = 0) => ({
   contentOffset: { x, y },
@@ -16,4 +16,9 @@ test('more is drawn two screens before the end, not at the top', () => {
 test('a strip counts sideways', () => {
   expect(nearEnd(at(5300, 0), true)).toBe(false);
   expect(nearEnd(at(0, 2900), true)).toBe(true);
+});
+test('a list that leaves nothing to scroll draws more by itself', () => {
+  expect(tooShort(700, 956)).toBe(true);
+  expect(tooShort(1000, 956)).toBe(true);
+  expect(tooShort(1600, 956)).toBe(false);
 });

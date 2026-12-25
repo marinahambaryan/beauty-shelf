@@ -101,7 +101,7 @@ export function HaveTray({
       ) : items.length === 0 ? (
         <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.empty}>Everything in Have is in your routine.</Text>
       ) : (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip} onScroll={more.onScroll} scrollEventThrottle={16}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip} onScroll={more.onScroll} onContentSizeChange={more.onContentSizeChange} scrollEventThrottle={16}>
           {shown.slice(0, more.count).map((item) => (
             <TrayCard
               key={item.key}

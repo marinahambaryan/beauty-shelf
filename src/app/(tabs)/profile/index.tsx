@@ -143,7 +143,7 @@ export default function ProfileScreen() {
 
   return (
     <View style={styles.flex}>
-    <Screen contentStyle={styles.content} onScroll={more.onScroll}>
+    <Screen contentStyle={styles.content} onScroll={more.onScroll} onContentSizeChange={more.onContentSizeChange}>
       <View style={styles.header}>
         {/* Tapping your picture or name opens Settings, as on most phones' profile pages. */}
         <Pressable
