@@ -507,7 +507,7 @@ function TopRatedRow({ product, existing, onPress }: { product: TopRated; existi
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${product.brand}, ${product.name}, rated ${product.average} by ${product.ratings} people${existing ? `, ${alreadyIn(existing.archivedAt ? 'Archived' : ownershipLabel[existing.ownershipStatus])}` : ''}`}
+      accessibilityLabel={`${product.brand}, ${product.name}, rated ${product.average} by ${product.ratings} ${product.ratings === 1 ? 'person' : 'people'}${existing ? `, ${alreadyIn(existing.archivedAt ? 'Archived' : ownershipLabel[existing.ownershipStatus])}` : ''}`}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <Thumb uri={product.imageUrl} category={product.category} name={product.name} />

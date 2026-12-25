@@ -107,7 +107,7 @@ export function Wheel({
   );
 }
 
-const monthsLabel = (m: number) => `${m} months`;
+const monthsLabel = (m: number) => (m === 1 ? '1 month' : `${m} months`);
 
 /**
  * Lasts after opening: one light open-jar symbol and a wheel of the usual periods; the
@@ -130,7 +130,8 @@ export function LastsPicker({
   const [before, setBefore] = useState(value);
   const [typing, setTyping] = useState(!onWheel);
   const [typed, setTyped] = useState(onWheel ? '' : String(value));
-  const tooLong = Number(typed) > 60;
+  // Past 60, the last digit isn't taken: what the jar shows is what gets saved.
+  const [tooLong, setTooLong] = useState(false);
   const hint = usual ? `Usual for ${usual.kind}: ${usual.months}M` : 'Match the number on your pack’s jar';
 
   return (
@@ -144,9 +145,11 @@ export function LastsPicker({
               value={typed}
               onChangeText={(v) => {
                 const digits = v.replace(/\D/g, '').slice(0, 2);
-                setTyped(digits);
                 const n = Number(digits);
-                onChange(n >= 1 && n <= 60 ? n : null);
+                setTooLong(n > 60);
+                if (n > 60) return;
+                setTyped(digits);
+                onChange(n >= 1 ? n : null);
               }}
               keyboardType="number-pad"
               autoFocus
@@ -172,6 +175,7 @@ export function LastsPicker({
           onPress={() => {
             if (typing) {
               setTyping(false);
+              setTooLong(false);
               setTyped('');
               onChange(isUsual(before) ? before : start);
             } else {
@@ -187,6 +191,7 @@ export function LastsPicker({
             tone="danger"
             onPress={() => {
               setTyping(false);
+              setTooLong(false);
               setTyped('');
               onChange(null);
             }}
