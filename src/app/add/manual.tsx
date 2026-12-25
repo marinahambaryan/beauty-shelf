@@ -1030,7 +1030,10 @@ export default function AddManuallyScreen() {
           hint="It shows under Where to buy."
           leading={<Icon name="link" size={16} color={colors.inkMuted} />}
           value={link}
-          onChangeText={setLink}
+          onChangeText={(v) => {
+            setLink(v);
+            setExtraErrors((e) => (e.link ? { ...e, link: undefined } : e));
+          }}
           error={extraErrors.link}
           keyboardType="url"
           autoCapitalize="none"

@@ -100,6 +100,8 @@ function ReviewForm({
   const entry = useLibraryItem(entryId).entry;
   const updateItem = useUpdateItem();
   useAnnounce(errors.rating);
+  /** What was wrong with a field goes as soon as it's changed. */
+  const fixed = (field: keyof typeof errors) => setErrors((e) => (e[field] ? { ...e, [field]: undefined } : e));
 
   const allowLeaving = usePreventRemove(dirty && !leaving, ({ repeat }) => {
     const discard = () => {
@@ -182,7 +184,13 @@ function ReviewForm({
       </View>
 
       <Section label="Your rating">
-        <RatingInput value={rating} onChange={setRating} />
+        <RatingInput
+          value={rating}
+          onChange={(v) => {
+            setRating(v);
+            fixed('rating');
+          }}
+        />
         {errors.rating ? <AppText variant="small" style={styles.error}>{errors.rating}</AppText> : null}
       </Section>
 
@@ -190,7 +198,10 @@ function ReviewForm({
         label="Your review (optional)"
         placeholder="How it feels, how long it lasts, who it suits"
         value={body}
-        onChangeText={setBody}
+        onChangeText={(v) => {
+          setBody(v);
+          fixed('body');
+        }}
         error={errors.body}
         multiline
         maxLength={2000}
@@ -202,7 +213,10 @@ function ReviewForm({
           autoCorrect={false}
           placeholder="Your first name"
           value={name}
-          onChangeText={setName}
+          onChangeText={(v) => {
+            setName(v);
+            fixed('name');
+          }}
           error={errors.name}
           hint="Shown next to everything you review. You can change it in Settings."
           maxLength={60}

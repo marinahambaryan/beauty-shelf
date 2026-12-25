@@ -326,7 +326,11 @@ function Editor({
   const update = useUpdateItem();
   const archiver = useUpdateItem();
 
-  const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }));
+  const set = <K extends keyof Form>(key: K, value: Form[K]) => {
+    setForm((f) => ({ ...f, [key]: value }));
+    // What was wrong with it goes as soon as it's changed.
+    setErrors((e) => (key in e ? { ...e, [key]: undefined } : e));
+  };
 
   // Parse what's typed; invalid text counts as a change so Save stays visible to show the error.
   const notes = noteSchema.safeParse(form.notes);
@@ -350,7 +354,10 @@ function Editor({
       openedOn: opened.success ? undefined : opened.error.issues[0]?.message,
     };
     setErrors(nextErrors);
-    if (nextErrors.notes || nextErrors.finishedAt || nextErrors.openedOn) return;
+    if (nextErrors.notes || nextErrors.finishedAt || nextErrors.openedOn) {
+      // Open the field itself, so it stays open when the message goes.
+      return setOpen(nextErrors.notes ? 'note' : nextErrors.finishedAt ? 'finished' : 'opened');
+    }
     // Waits on the save itself: this editor is replaced by a fresh one as soon as it's stored.
     // Left meanwhile, a failure still has to reach you.
     update.mutateAsync({ id: entry.id, version: entry.version, patch }).then(onSaved, (e) => {
