@@ -178,11 +178,14 @@ export function distinctiveWords(name: string, typed: string): string[] {
 
 /**
  * What's sent to search for something typed: without punctuation at the end of a word, or on its
- * own. iPhones turn two spaces into a full stop, and "purito. cream" found nothing.
+ * own. iPhones turn two spaces into a full stop, and "purito. cream" found nothing. Every word sent
+ * has to match, so brackets, quotes, a lone "&" or emoji, and the invisible characters that come
+ * with a name copied from a web page are left out too.
  */
 export function searchWords(typed: string): string {
   // "lip-balm" and "spf50" as two words also find "Lip balm" and "SPF 50"; the joined spelling still matches.
-  const words = typed.trim().replace(/(\p{L})[-‐‑–](?=\p{L})/gu, '$1 ').replace(/\bspf(?=\d)/gi, 'spf ').split(/\s+/);
-  const bare = words.map((w) => w.replace(/[.,;:!?…։՝،؛؟。，、]+$/, '')).filter(Boolean);
+  const seen = typed.replace(/[\u200B\u2060\uFEFF\u00AD]/g, '').replace(/[()[\]{}"“”„«»]/g, ' ');
+  const words = (seen.trim() || typed.trim()).replace(/(\p{L})[-‐‑–](?=\p{L})/gu, '$1 ').replace(/\bspf(?=\d)/gi, 'spf ').split(/\s+/);
+  const bare = words.map((w) => w.replace(/[.,;:!?…։՝،؛؟。，、]+$/, '')).filter((w) => /[\p{L}\p{N}]/u.test(w));
   return (bare.length ? bare : words).join(' ');
 }

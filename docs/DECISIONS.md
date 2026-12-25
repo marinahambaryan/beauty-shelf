@@ -820,3 +820,4 @@ Both are tested locally. The app works the same without them until they're deplo
 - **Closing a review while it's being posted doesn't ask to discard it:** posting carries on, so "What you wrote here isn't saved" wasn't true. Your own rating follows the stars you shared even if the page is closed by then.
 - **Product name on New product starts one line tall**, like Brand, and grows with a long name. It had the height of the review box, which looked like a description and pushed the Add button off the screen.
 - **A name's circle shows its first letter,** on Profile, by reviews and in Search's brands: "🌸 Mané" gives M, not a broken "?" (`src/domain/initial.ts`).
+- **Search leaves out what no name matches:** brackets, quotes, a lone "&" or emoji, and the invisible characters that come with a name copied from a web page. Every word sent has to match, so "anua & toner" found nothing. A note shortened on Profile never cuts an emoji in half.

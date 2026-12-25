@@ -93,6 +93,9 @@ describe('helpers', () => {
     expect(shelfNote('holy grail')).toBe('holy grail');
     expect(shelfNote('a very long note about this cream')).toBe('a very long n…');
     expect(shelfNote('  ')).toBeNull();
+    expect(shelfNote('\n\nmornings')).toBe('mornings');
+    expect(shelfNote('so soft, love🌸🌸🌸')).toBe('so soft, love…');
+    expect(shelfNote('so soft lov🌸🌸🌸🌸')).toBe('so soft lov🌸🌸…');
   });
   test('moveId moves one id', () => {
     expect(moveId(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a']);

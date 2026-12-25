@@ -80,6 +80,12 @@ describe('searchWords', () => {
     expect(searchWords('lip-balm')).toBe('lip balm');
     expect(searchWords('Oat-In SPF50+')).toBe('Oat In spf 50+');
   });
+  it('leaves out what no name matches', () => {
+    expect(searchWords('anua (77')).toBe('anua 77');
+    expect(searchWords('anua & toner')).toBe('anua toner');
+    expect(searchWords('“Glow” serum\u200B')).toBe('Glow serum');
+    expect(searchWords('🌸')).toBe('🌸');
+  });
   it('leaves punctuation typed on its own, so it doesn’t list everything', () => {
     expect(searchWords('...')).toBe('...');
   });
@@ -89,5 +95,5 @@ test('search drops the full stops of other alphabets too', () => {
   expect(searchWords('Վարդի քսուք։')).toBe('Վարդի քսուք');
   expect(searchWords('زيت الورد؟')).toBe('زيت الورد');
   expect(searchWords('독도 토너')).toBe('독도 토너');
-  expect(searchWords('Lip 💋')).toBe('Lip 💋');
+  expect(searchWords('Lip 💋')).toBe('Lip');
 });

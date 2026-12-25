@@ -80,9 +80,11 @@ export function sortProfile<T extends ProfileItem>(items: readonly T[], sort: Pr
 
 /** The first words of your note, short enough to write on the glass under a product. */
 export function shelfNote(notes: string | null, max = 14): string | null {
-  const line = notes?.split('\n')[0]?.trim();
+  // The first line with anything on it, counted in whole characters: an emoji is never cut in half.
+  const line = notes?.trim().split('\n')[0]?.trim();
   if (!line) return null;
-  return line.length <= max ? line : `${line.slice(0, max - 1).trimEnd()}…`;
+  const letters = [...line];
+  return letters.length <= max ? line : `${letters.slice(0, max - 1).join('').trimEnd()}…`;
 }
 
 const short = (date: string, now: Date) => {
