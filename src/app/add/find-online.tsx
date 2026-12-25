@@ -330,7 +330,7 @@ export default function FindOnlineScreen() {
       </Screen>
       {showNext ? (
         <View style={[styles.bar, { paddingBottom: insets.bottom + space.md }]}>
-          <Button label={chosen ? 'Preview this photo' : shopsToOffer.length ? 'Next' : 'Done'} onPress={next} />
+          <Button label={chosen ? 'Preview this photo' : shopsToOffer.length ? (picked ? 'Next' : 'Skip to the shops') : 'Done'} onPress={next} />
         </View>
       ) : null}
     </View>
