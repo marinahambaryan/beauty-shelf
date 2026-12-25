@@ -364,6 +364,7 @@ export function Button({
   variant = 'primary',
   loading = false,
   disabled = false,
+  accessibilityLabel,
   accessibilityHint,
 }: {
   label: string;
@@ -371,6 +372,8 @@ export function Button({
   variant?: ButtonVariant;
   loading?: boolean;
   disabled?: boolean;
+  /** When the words alone don't say which one, in a list of the same button. */
+  accessibilityLabel?: string;
   accessibilityHint?: string;
 }) {
   const inactive = disabled || loading;
@@ -380,7 +383,7 @@ export function Button({
       onPress={onPress}
       disabled={inactive}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy: loading }}
       style={({ pressed }) => [

@@ -1,6 +1,6 @@
 import { useLocalSearchParams, usePreventRemove } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { Alert, StyleSheet, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, StyleSheet, TextInput, View, type TextInputProps, type ScrollViewInstance, type ViewStyle } from 'react-native';
 
 import { Bottle, ledgesOf, ShelfLedge } from '@/components/shelf';
 import { TEXT_GROWS } from '@/components/text';
@@ -148,6 +148,8 @@ function Editor({
   });
   // Full shelf: the product waiting to swap in, until you pick which one it replaces.
   const [swapIn, setSwapIn] = useState<string | null>(null);
+  const page = useRef<ScrollViewInstance | null>(null);
+  const routineTop = useRef(0);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const save = useSaveShelf();
   const remove = useDeleteCollection();
@@ -197,7 +199,12 @@ function Editor({
   const setNote = (i: number, note: string) => setPlacements((ps) => ps.map((p, j) => (j === i ? { ...p, note } : p)));
   const takeOff = (i: number) => setPlacements((ps) => ps.filter((_, j) => j !== i));
   const add = (id: string) => {
-    if (full) return setSwapIn(id);
+    if (full) {
+      setSwapIn(id);
+      // The question, and the products to pick from, are screens above the one you tapped.
+      page.current?.scrollTo({ y: Math.max(0, routineTop.current - space.md), animated: true });
+      return;
+    }
     setPlacements((ps) => [...ps, { libraryItemId: id, note: null }]);
   };
   const swap = (i: number) => {
@@ -248,7 +255,7 @@ function Editor({
   const swapName = swapIn ? byId.get(swapIn)?.name : null;
 
   return (
-    <Screen card bottomInset>
+    <Screen card bottomInset ref={page}>
       <TopBar
         onBack={() => goBack()}
         icon="close"
@@ -291,6 +298,7 @@ function Editor({
       {save.isError ? <Notice>{conflict ? 'Your routine changed on another device. Reload to see the latest version. What you changed here won’t be kept.' : toAppError(save.error).message}</Notice> : null}
       {conflict ? <Button label="Reload routine" variant="secondary" onPress={onReload} /> : null}
 
+      <View onLayout={(e) => (routineTop.current = e.nativeEvent.layout.y)}>
       <Section label="In your routine" right={`${placements.length} of ${SHELF_CAPACITY}`}>
         {swapIn ? (
           <View style={styles.swapBar} accessibilityRole="alert">
@@ -322,7 +330,7 @@ function Editor({
                   />
                 </View>
                 {swapIn ? (
-                  <Button label="Replace" variant="secondary" onPress={() => swap(i)} />
+                  <Button label="Replace" accessibilityLabel={`Replace ${e.name}`} variant="secondary" onPress={() => swap(i)} />
                 ) : (
                   <IconButton
                     icon="close"
@@ -338,6 +346,7 @@ function Editor({
           })}
         </View>
       </Section>
+      </View>
 
       {rest.length ? (
         <Section
