@@ -21,6 +21,7 @@ import { useLibrary, useRecentEvents, useShelf } from '@/data/queries';
 import { answeredMessage, attentionCards, hiddenMessage, takeBackPatch, type AttentionCard } from '@/domain/attention';
 import { CATEGORIES, categoryLabel, type ItemPatch, type ProductCategory } from '@/domain/library';
 import { moveId } from '@/domain/profile';
+import { useAndroidBack } from '@/lib/use-android-back';
 import { undismissCard, useDismissedCards } from '@/lib/dismissed-cards';
 import { toAppError } from '@/lib/errors';
 import { useReduceMotion } from '@/lib/reduce-motion';
@@ -81,6 +82,7 @@ export default function HomeScreen() {
     if (on) setKind(null);
     setEditing(on);
   };
+  useAndroidBack(editing, () => changeEditing(false));
   const reduceMotion = useReduceMotion();
   const saveRoutine = useSaveShelf();
   // Over the shelf, so it makes room again once read.

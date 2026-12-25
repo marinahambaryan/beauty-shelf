@@ -15,6 +15,7 @@ import { useSetPhoto } from '@/data/mutations';
 import { applyToNewItem } from '@/data/library';
 import { useLibrary } from '@/data/queries';
 import { CATEGORIES, type ProductCategory } from '@/domain/library';
+import { useAndroidBack } from '@/lib/use-android-back';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
 import { photoFromUrl } from '@/lib/photo-picker';
@@ -160,6 +161,7 @@ export default function FindOnlineScreen() {
     void finish();
   };
   const back = () => (step === 'shops' ? setStep(chosen ? 'preview' : 'pick') : step === 'preview' ? setStep('pick') : goBack('/add/manual'));
+  useAndroidBack(step !== 'pick', back);
 
   if (step === 'preview' && chosen) {
     // Neighbours from your own shelf, dimmed, so the photo is seen where it will stand.

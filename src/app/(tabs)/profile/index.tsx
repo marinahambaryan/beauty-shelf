@@ -22,6 +22,7 @@ import { hasNewSince } from '@/domain/events';
 import { isIn, onYourList, removeBody } from '@/domain/places';
 import { anotherOnePatch, swipeActions, swipeDone, swipePatch, type SwipeAction, type SwipeKey } from '@/domain/swipe';
 import { listLine, PROFILE_SORTS, profileSortHint, profileSortLabel, shelfNote, sortProfile } from '@/domain/profile';
+import { useAndroidBack } from '@/lib/use-android-back';
 import { useAuth } from '@/lib/auth';
 import { useDiarySeen } from '@/lib/diary-seen';
 import { toAppError } from '@/lib/errors';
@@ -74,6 +75,7 @@ export default function ProfileScreen() {
   useToday();
   const [status, setStatus] = useState<OwnershipStatus>(isStatus(params.view) ? params.view : 'owned');
   const [sortOpen, setSortOpen] = useState(false);
+  useAndroidBack(sortOpen, () => setSortOpen(false));
 
   // Home's counts link here with ?view=owned etc.; follow it whenever it changes.
   const [seen, setSeen] = useState(params.view);
