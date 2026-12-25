@@ -309,7 +309,12 @@ export default function HomeScreen() {
         {/* A shelf that didn't save says so here, not on the page: that may be scrolled away from it. */}
         {saveRoutine.isError ? (
           <View style={styles.saveFailed}>
-            <Notice>{toAppError(saveRoutine.error).message}</Notice>
+            <Notice>
+              {/* The latest is on screen already: there's nothing to reload here. */}
+              {toAppError(saveRoutine.error).kind === 'conflict'
+                ? 'Your routine changed on another device. This is how it is now, so make your change again.'
+                : toAppError(saveRoutine.error).message}
+            </Notice>
           </View>
         ) : null}
       </View>

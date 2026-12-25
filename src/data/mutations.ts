@@ -269,7 +269,9 @@ export function useSaveShelf() {
       }
       return saved;
     },
-    // Also on error: a version conflict means the stored shelf moved on, so fetch it.
+    // Also on error: a version conflict means the stored shelf moved on, so fetch it. A product removed
+    // on another device fails too, every time, until it's off this one: fetch your products as well.
+    onError: () => void queryClient.invalidateQueries({ queryKey: keys.library }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.collections }),
   });
 }

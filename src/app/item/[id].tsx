@@ -437,6 +437,8 @@ function Editor({
     setForm(toForm(entry));
     setErrors({});
     setOpen(null);
+    // Removed on another device: fetch, so it leaves this one too.
+    if (update.isError && toAppError(update.error).kind === 'not_found') onReload();
     // "Nothing was saved" goes with the changes it was about.
     update.reset();
   };

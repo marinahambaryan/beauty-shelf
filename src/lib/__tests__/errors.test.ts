@@ -17,6 +17,10 @@ describe('toAppError', () => {
     expect(toAppError({ message: 'version_conflict' }).kind).toBe('conflict');
     expect(toAppError({ message: 'shelf_full' }).kind).toBe('shelf_full');
   });
+  test('a product removed on another device is said to be gone, not "Something went wrong"', () => {
+    expect(toAppError({ code: '42501', message: 'library item not found' }).kind).toBe('not_found');
+    expect(toAppError({ code: 'P0002', message: 'not found' }).kind).toBe('not_found');
+  });
   test('review refusals say what to do', () => {
     expect(toAppError({ message: 'display_name_required' }).message).toMatch(/Add your name/);
   expect(toAppError({ message: 'rate_what_you_have' }).message).toMatch(/Have or Empties/);
