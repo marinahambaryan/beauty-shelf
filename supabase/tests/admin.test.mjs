@@ -84,12 +84,12 @@ describe('privacy', () => {
     assert.equal(rows.length, 0, 'admins get no special read on private tables');
   });
 
-  test('user details carry counts, not library contents or the display name', async () => {
+  test('user details carry counts and the display name, not library contents', async () => {
     await as(alice, (q) => q(`update profiles set display_name = 'Alice Private' where id = auth.uid()`));
     const u = await as(owner, (q) => q('select admin_get_user($1)', [alice])).then(one);
     assert.equal(u.library_count >= 1, true);
     assert.equal(JSON.stringify(u).includes('Secret Serum'), false);
-    assert.equal(JSON.stringify(u).includes('Alice Private'), false);
+    assert.equal(u.display_name, 'Alice Private');
     const list = await as(owner, (q) => q('select admin_list_users($1)', ['alice'])).then(one);
     assert.equal(JSON.stringify(list).includes('Alice Private'), false);
   });
