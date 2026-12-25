@@ -821,3 +821,4 @@ Both are tested locally. The app works the same without them until they're deplo
 - **Product name on New product starts one line tall**, like Brand, and grows with a long name. It had the height of the review box, which looked like a description and pushed the Add button off the screen.
 - **A name's circle shows its first letter,** on Profile, by reviews and in Search's brands: "🌸 Mané" gives M, not a broken "?" (`src/domain/initial.ts`).
 - **Search leaves out what no name matches:** brackets, quotes, a lone "&" or emoji, and the invisible characters that come with a name copied from a web page. Every word sent has to match, so "anua & toner" found nothing. A note shortened on Profile never cuts an emoji in half.
+- **New product: the cursor goes to the field you tapped.** + Shade then + Size left it in Shade, and a shade read off a photo pulled the keyboard up by itself. Invisible characters pasted with a name are left out.

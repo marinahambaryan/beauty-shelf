@@ -146,6 +146,14 @@ export default function AddManuallyScreen() {
     link: false,
     note: false,
   });
+  // The cursor goes to the field that was asked for, not to one filled in from a photo or a page.
+  const [asked, setAsked] = useState<keyof typeof shown | null>(
+    params.ask === 'shade' && !params.variant && variants.length < 2 ? 'shade' : params.ask === 'size' && !startVariant.size ? 'size' : null,
+  );
+  const open = (field: keyof typeof shown) => {
+    setAsked(field);
+    setShown((v) => ({ ...v, [field]: true }));
+  };
   // The category follows the name until it's picked by hand (or came from the shop).
   const [catTouched, setCatTouched] = useState(Boolean(startCategory));
   // The same, for a pack still being read when the category is picked.
@@ -976,7 +984,7 @@ export default function AddManuallyScreen() {
                 onBlur={field.onBlur}
                 error={fieldState.error?.message}
                 maxLength={120}
-                autoFocus={shown.shade && !params.variant && variants.length < 2 && !startVariant.size}
+                autoFocus={asked === 'shade'}
               />
             )}
           />
@@ -1013,7 +1021,7 @@ export default function AddManuallyScreen() {
               onBlur={field.onBlur}
               error={fieldState.error?.message}
               maxLength={60}
-              autoFocus={!startVariant.size && !shadeShown}
+              autoFocus={asked === 'size'}
             />
           )}
         />
@@ -1057,10 +1065,10 @@ export default function AddManuallyScreen() {
       ) : null}
       {!shadeShown || !shown.size || (!shown.link && !fromLink) || !shown.note ? (
         <View style={styles.more}>
-          {shadeShown ? null : <AddChip label="Shade" onPress={() => setShown((v) => ({ ...v, shade: true }))} />}
-          {shown.size ? null : <AddChip label="Size" onPress={() => setShown((v) => ({ ...v, size: true }))} />}
-          {shown.link || fromLink ? null : <AddChip label="Link" onPress={() => setShown((v) => ({ ...v, link: true }))} />}
-          {shown.note ? null : <AddChip label="Note" onPress={() => setShown((v) => ({ ...v, note: true }))} />}
+          {shadeShown ? null : <AddChip label="Shade" onPress={() => open('shade')} />}
+          {shown.size ? null : <AddChip label="Size" onPress={() => open('size')} />}
+          {shown.link || fromLink ? null : <AddChip label="Link" onPress={() => open('link')} />}
+          {shown.note ? null : <AddChip label="Note" onPress={() => open('note')} />}
         </View>
       ) : null}
 
