@@ -835,3 +835,5 @@ Both are tested locally. The app works the same without them until they're deplo
 - **A new name shows everywhere at once.** After Save name, the field went back to the old name until the profile was read again, and your reviews kept it for up to 30 seconds. Search’s Top rated follows your own rating too, instead of up to 10 minutes later.
 - **A long name of yours keeps clear of the menu button** on Profile.
 - **"Save" on Edit routine ends at the page margin**, in line with everything below it. It sat 12 points further out, close to the edge of the screen.
+- **Edit routine asks before it drops your changes.** Closing it, or pulling it down, threw away a new order, products and notes without a word. It asks Keep editing or Discard like the other pages; a first routine that starts filled in closes without asking until you change it.
+- **Clear routine closes the page.** The routine was cleared, but the page stayed open and filled itself with everything in Have, ready to save, as if Clear had done the opposite.

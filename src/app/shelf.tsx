@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, StyleSheet, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 
@@ -44,6 +44,9 @@ export default function ShelfEditorScreen() {
   const shelves = useShelves();
   const current = useShelf();
   const creating = params.new === '1';
+  // While a save or Clear runs, the routine it started from: the list changes before they finish, and
+  // an editor started afresh from it would never close (after Clear it came back full of products).
+  const [held, setHeld] = useState<CollectionSummary | null>();
 
   // Only one routine exists now (D30), so the editor is always "Edit routine".
   const title = 'Edit routine';
@@ -71,11 +74,12 @@ export default function ShelfEditorScreen() {
       </Screen>
     );
   }
-  const stored: CollectionSummary | null = creating
+  const found: CollectionSummary | null = creating
     ? null
     : params.id
       ? (shelves.shelves.find((s) => s.id === params.id) ?? null)
       : current.shelf;
+  const stored = held === undefined ? found : held;
   if (params.id && !stored) {
     return (
       <Screen card bottomInset>
@@ -97,6 +101,7 @@ export default function ShelfEditorScreen() {
         stored ? stored.items.flatMap((i) => (i.libraryItemId ? [{ libraryItemId: i.libraryItemId, note: i.note }] : [])) : null
       }
       onReload={() => void shelves.refetch()}
+      onBusy={(busy) => setHeld(busy ? stored : undefined)}
     />
   );
 }
@@ -109,6 +114,7 @@ function Editor({
   otherShelves,
   initial,
   onReload,
+  onBusy,
 }: {
   title: string;
   library: readonly LibraryEntry[];
@@ -118,6 +124,8 @@ function Editor({
   /** null: a shelf that doesn't exist yet. */
   initial: ShelfPlacement[] | null;
   onReload: () => void;
+  /** A save or Clear started, or failed. After one that worked the page closes. */
+  onBusy: (busy: boolean) => void;
 }) {
   const byId = useMemo(() => new Map(library.map((e) => [e.id, e])), [library]);
   const [name, setName] = useState(shelf?.name ?? (firstShelf ? 'My shelf' : ''));
@@ -138,6 +146,30 @@ function Editor({
 
   const cleaned = placements.map((p) => ({ ...p, note: p.note?.trim() || null }));
   const dirty = JSON.stringify(cleaned) !== JSON.stringify(initial ?? []) || name.trim() !== (shelf?.name ?? '');
+  // A first routine starts filled in: closing it untouched has nothing to ask about.
+  const [start] = useState({ placements: JSON.stringify(cleaned), name: name.trim() });
+  const changed = JSON.stringify(cleaned) !== start.placements || name.trim() !== start.name;
+  const [leaving, setLeaving] = useState(false);
+  const allowLeaving = usePreventRemove(changed && !leaving && !save.isPending && !remove.isPending, ({ repeat }) => {
+    const discard = () => {
+      setLeaving(true);
+      repeat();
+    };
+    if (process.env.EXPO_OS === 'web') {
+      if (globalThis.confirm?.('Discard your changes?')) discard();
+      return;
+    }
+    Alert.alert('Discard your changes?', 'Your routine stays as it was.', [
+      { text: 'Keep editing', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: discard },
+    ]);
+  });
+  /** Closes after a save or a delete, without asking. */
+  const leave = () => {
+    setLeaving(true);
+    allowLeaving();
+    goBack();
+  };
   const full = placements.length >= SHELF_CAPACITY;
   const placedIds = new Set(placements.map((p) => p.libraryItemId));
   // The shelf is what you use now, so you add from Have.
@@ -159,23 +191,27 @@ function Editor({
     const parsed = collectionNameSchema.safeParse(name);
     if (!parsed.success) return setNameError(parsed.error.issues[0]?.message);
     setNameError(undefined);
+    onBusy(true);
     save.mutate(
       { shelf, placements: cleaned, name: parsed.data },
       {
         onSuccess: ({ id }) => {
           setCurrentShelf(id);
-          goBack();
+          leave();
         },
+        onError: () => onBusy(false),
       },
     );
   };
   const doDelete = () => {
     if (!shelf) return;
+    onBusy(true);
     remove.mutate(shelf.id, {
       onSuccess: () => {
         setCurrentShelf(otherShelves[0]?.id ?? null);
-        goBack();
+        leave();
       },
+      onError: () => onBusy(false),
     });
   };
   const askDelete = () => {
