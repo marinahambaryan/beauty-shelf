@@ -100,7 +100,7 @@ export default function AddProductScreen() {
   if (another && single) return <Redirect href={anotherOne(known)} />;
   const shown = variant ?? variants[0];
   const photo = shown?.imageUrl ?? p.imageUrl;
-  const barHeight = 52 + space.md * 2 + insets.bottom;
+  const barHeight = 52 + space.md * 2 + insets.bottom + (existing ? 32 : 0);
 
   return (
     <View style={styles.root}>
@@ -114,7 +114,7 @@ export default function AddProductScreen() {
         topStrip={false}
         onScroll={(e) => setPastPhoto(e.nativeEvent.contentOffset.y > PHOTO_HEIGHT - HEADER)}
         onScrollBeginDrag={foldShops}
-        contentStyle={[styles.content, { paddingTop: 0, paddingBottom: (existing ? space.xxxl : barHeight + space.xl) + insets.bottom }]}
+        contentStyle={[styles.content, { paddingTop: 0, paddingBottom: barHeight + space.xl + insets.bottom }]}
       >
         {/* A tap on the photo that nothing on it takes folds the shops back. */}
         <View style={[styles.hero, { height: insets.top + PHOTO_HEIGHT }]} onStartShouldSetResponder={() => true} onResponderRelease={foldShops}>
@@ -177,16 +177,6 @@ export default function AddProductScreen() {
         </Section>
       ) : null}
 
-      {existing ? (
-        <Section>
-          <Notice tone="info">{`Already in ${existing.where}.`}</Notice>
-          <Button label="Open it" variant="secondary" onPress={() => openItem(existing.id, 'existing')} />
-          <View style={styles.center}>
-            <TextAction label="Add another one" onPress={() => router.push(anotherOne({ ...known, variant: variant && !single ? variantName(variant) : null }))} />
-          </View>
-        </Section>
-      ) : null}
-
         {/* Deciding whether you want it: what other people think. */}
         <FromEveryone productId={p.id} productName={p.name} />
 
@@ -197,21 +187,37 @@ export default function AddProductScreen() {
         )}
       </Screen>
 
-      {existing ? null : (
-        <View style={[styles.bar, { paddingBottom: insets.bottom + space.md }]}>
-          {/* By the buttons just tapped: the list may be scrolled out of sight. */}
-          {needsChoice ? <Notice>{`Choose a ${kind.toLowerCase()} first.`}</Notice> : null}
-          {add.isError ? <Notice>{toAppError(add.error).message}</Notice> : null}
-          <View style={styles.barButtons}>
-            <View style={styles.flex}>
+      <View style={[styles.bar, { paddingBottom: insets.bottom + space.md }]}>
+        {/* By the buttons just tapped: the list may be scrolled out of sight. */}
+        {needsChoice ? <Notice>{`Choose a ${kind.toLowerCase()} first.`}</Notice> : null}
+        {add.isError ? <Notice>{toAppError(add.error).message}</Notice> : null}
+        {/* One you have, or a shade you have, chosen from the list: the same two places offer what's left to do. */}
+        {existing ? (
+          <Text style={styles.already} accessibilityLiveRegion="polite">
+            {`${variant && !single ? `${variantName(variant)} is` : 'It’s'} already ${existing.where === 'Archived' ? 'archived' : `in ${existing.where}`}.`}
+          </Text>
+        ) : null}
+        <View style={styles.barButtons}>
+          <View style={styles.flex}>
+            {existing ? (
+              <Button label="Open it" onPress={() => openItem(existing.id, 'existing')} />
+            ) : (
               <Button label="I have it" onPress={() => addTo('owned')} loading={adding === 'owned'} disabled={add.isPending} />
-            </View>
-            <View style={styles.flex}>
+            )}
+          </View>
+          <View style={styles.flex}>
+            {existing ? (
+              <Button
+                label="Add another"
+                variant="secondary"
+                onPress={() => router.push(anotherOne({ ...known, variant: variant && !single ? variantName(variant) : null }))}
+              />
+            ) : (
               <Button label="I want it" variant="secondary" onPress={() => addTo('wishlist')} loading={adding === 'wishlist'} disabled={add.isPending} />
-            </View>
+            )}
           </View>
         </View>
-      )}
+      </View>
     </View>
   );
 }
@@ -265,6 +271,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: colors.rule,
   },
+  already: { ...text.bodySm, color: colors.ink, textAlign: 'center' },
   barButtons: { flexDirection: 'row', gap: space.md },
   pressed: { opacity: 0.5 },
 });
