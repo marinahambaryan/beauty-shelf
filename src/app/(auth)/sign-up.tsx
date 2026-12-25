@@ -128,7 +128,7 @@ export default function SignUpScreen() {
         )}
       />
       <Button label="Create account" onPress={onSubmit} loading={formState.isSubmitting} />
-      <Text style={styles.privacy}>Your shelf and notes are private. Only ratings you choose to share are public.</Text>
+      <Text style={styles.privacy}>Your products and notes are private. Only ratings and reviews you share are public.</Text>
     </AuthFrame>
   );
 }

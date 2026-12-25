@@ -151,7 +151,7 @@ export type ShelfProduct = {
   note?: string | null;
   /** While it's being dragged its note isn't drawn, but its space stays, so the shelf doesn't jump. */
   noteHidden?: boolean;
-  /** Edit mode on Home (D73): every product shows its note as a dashed pill to tap; empty ones read "+ note". */
+  /** Edit mode on Home (D73): every product shows its note as a dashed pill to tap; empty ones read "+ Note". */
   onNotePress?: () => void;
   /** What a screen reader says for the product. */
   label: string;
@@ -248,9 +248,9 @@ export function ShelfLedge({
         ? products.map((p, i) => {
             if (p.noteHidden || !p.onNotePress) return null;
             const pillWidth = Math.min(column - 6, 124);
-            // Five or six on a ledge leave too little room for "Add note": it shortens to "note",
+            // Five or six on a ledge leave too little room for "Add note": it shortens to "Note",
             // then to just the +, and never wraps.
-            const emptyLabel = pillWidth >= 96 ? 'Add note' : pillWidth >= 52 ? 'note' : null;
+            const emptyLabel = pillWidth >= 96 ? 'Add note' : pillWidth >= 52 ? 'Note' : null;
             return (
               <View key={`pill-${p.key}`} style={[styles.pillSpot, { left: column * i + (column - pillWidth) / 2, width: pillWidth }]}>
                 <Pressable

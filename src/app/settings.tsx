@@ -108,14 +108,14 @@ export default function SettingsScreen() {
         {dirty ? <Button label="Save name" onPress={onSaveName} loading={saveName.isPending} /> : null}
       </Section>
 
-      <Section label="Account" footer="Your products, notes and dates are private. Only ratings and reviews you choose to share are public.">
+      <Section label="Account" footer="Your products, notes and dates are private. Only ratings and reviews you share are public.">
         <View>
           <Row
             title={session?.user.email ?? 'Signed in'}
             chevron={false}
             accessibilityLabel={`Signed in as ${session?.user.email ?? 'unknown email'}`}
           />
-          <Row title={signOut.isPending ? 'Logging out…' : 'Log out'} chevron={false} onPress={signOut.isPending ? undefined : () => signOut.mutate()} />
+          <Row title={signOut.isPending ? 'Signing out…' : 'Sign out'} chevron={false} onPress={signOut.isPending ? undefined : () => signOut.mutate()} />
           <Row
             title={remove.isPending ? 'Deleting account…' : 'Delete account'}
             tone="danger"
