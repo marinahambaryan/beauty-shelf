@@ -55,7 +55,8 @@ export default function ShelfEditorScreen() {
       </Screen>
     );
   }
-  const error = library.error ?? shelves.error;
+  // Only when there's nothing to show: a refresh that fails mustn't take the changes you're making.
+  const error = (library.isLoadingError ? library.error : null) ?? (shelves.isLoadingError ? shelves.error : null);
   if (error) {
     return (
       <Screen card bottomInset>

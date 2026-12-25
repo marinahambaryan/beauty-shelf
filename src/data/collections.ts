@@ -1,5 +1,6 @@
 import type { ProductCategory } from '@/domain/library';
 import type { Supabase } from '@/lib/supabase';
+import { pickShelf } from '@/lib/current-shelf';
 import type { Database } from './database.types';
 import { catalogImageUrl } from './images';
 
@@ -225,6 +226,18 @@ export async function putBackOnShelves(db: Supabase, libraryItemId: string, spot
     else all = false;
   }
   return all;
+}
+
+/**
+ * A new product onto the shelf Home shows, last in line. The shelf is read here, not taken from the
+ * page: one that hadn't loaded there would be made a second time, where Home never shows it.
+ */
+export async function putLastOnShelf(db: Supabase, libraryItemId: string, shownId: string | null): Promise<void> {
+  const shelf = pickShelf((await listCollections(db)).filter((c) => c.type === 'shelf'), shownId);
+  if (shelf?.items.some((i) => i.libraryItemId === libraryItemId)) return;
+  const placements = shelf ? withSpot(shelf, libraryItemId, { shelfId: shelf.id, index: shelf.items.length, note: null }) : [{ libraryItemId, note: null }];
+  if (!placements) throw new Error('shelf_full');
+  await saveShelfLayout(db, shelf, placements, shelf?.name);
 }
 
 /**

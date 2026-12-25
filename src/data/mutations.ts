@@ -23,6 +23,7 @@ import {
   deleteCollection,
   markPurchased,
   putBackOnShelves,
+  putLastOnShelf,
   removeFromCollection,
   saveShelfLayout,
   setCollectionOrder,
@@ -91,7 +92,8 @@ export function useAddCatalogueFromForm() {
       photoFromShop?: boolean;
       /** Its cut-out, already made on the form (D90). */
       photoCutout?: string | null;
-      routine?: { shelf: { id: string; version: number } | null; placements: ShelfPlacement[]; name: string };
+      /** Put it on this shelf, the one Home shows; null when there's none yet. */
+      routine?: { shelfId: string | null };
     }): Promise<{ libraryItemId: string; created: boolean; partial: boolean }> => {
       const db = requireSupabase();
       const r = await addVariantToLibrary(db, { variantId: input.variantId, status: input.status, notes: input.notes });
@@ -117,7 +119,7 @@ export function useAddCatalogueFromForm() {
         }
       }
       try {
-        if (input.routine) await saveShelfLayout(db, input.routine.shelf, [...input.routine.placements, { libraryItemId: r.libraryItemId, note: null }], input.routine.name);
+        if (input.routine) await putLastOnShelf(db, r.libraryItemId, input.routine.shelfId);
       } catch {
         partial = true;
       }
@@ -162,7 +164,8 @@ export function useAddManually() {
         cutoutBase64?: string | null;
         patch?: ItemPatch;
         catalogue: Parameters<typeof addNewToCatalogue>[2];
-        routine?: { shelf: { id: string; version: number } | null; placements: ShelfPlacement[]; name: string };
+        /** Put it on this shelf, the one Home shows; null when there's none yet. */
+        routine?: { shelfId: string | null };
       },
     ): Promise<{ id: string; partial: boolean }> => {
       const db = requireSupabase();
@@ -174,7 +177,7 @@ export function useAddManually() {
         partial = true;
       }
       try {
-        if (input.routine) await saveShelfLayout(db, input.routine.shelf, [...input.routine.placements, { libraryItemId: id, note: null }], input.routine.name);
+        if (input.routine) await putLastOnShelf(db, id, input.routine.shelfId);
       } catch {
         partial = true;
       }

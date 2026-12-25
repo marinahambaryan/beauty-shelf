@@ -129,7 +129,7 @@ export default function AddManuallyScreen() {
   const toggle = (r: Row) => setOpenRow((o) => (o === r ? null : r));
   const [extraErrors, setExtraErrors] = useState<{ openedOn?: string; finishedOn?: string; link?: string }>({});
   const [link, setLink] = useState('');
-  const routine = useShelf().shelf;
+  const { shelf: routine, data: shelvesRead } = useShelf();
   const onShelf = routine?.items.filter((i) => i.libraryItemId).length ?? 0;
   const shelfFull = onShelf >= SHELF_CAPACITY;
   const [toShelf, setToShelf] = useState(!spare);
@@ -538,11 +538,7 @@ export default function AddManuallyScreen() {
         cutoutBase64: useFromShop && usePhoto && cutNow?.photo === usePhoto ? cutNow.base64 : null,
         routine:
           values.status === 'owned' && toShelf && !shelfFull
-            ? {
-                shelf: routine ? { id: routine.id, version: routine.version } : null,
-                placements: (routine?.items ?? []).flatMap((i) => (i.libraryItemId ? [{ libraryItemId: i.libraryItemId, note: i.note }] : [])),
-                name: routine?.name ?? 'My shelf',
-              }
+            ? { shelfId: routine?.id ?? null }
             : undefined,
         // Straight into the catalogue (D81), as part of saving: it happens even if they leave the page meanwhile.
         catalogue: {
@@ -614,11 +610,7 @@ export default function AddManuallyScreen() {
         photoCutout: fromShop && cutNow ? cutNow.base64 : null,
         routine:
           v.status === 'owned' && toShelf && !shelfFull
-            ? {
-                shelf: routine ? { id: routine.id, version: routine.version } : null,
-                placements: (routine?.items ?? []).flatMap((i) => (i.libraryItemId ? [{ libraryItemId: i.libraryItemId, note: i.note }] : [])),
-                name: routine?.name ?? 'My shelf',
-              }
+            ? { shelfId: routine?.id ?? null }
             : undefined,
       },
       {
@@ -1112,7 +1104,7 @@ export default function AddManuallyScreen() {
             <View style={[styles.switchRow, shelfFull && styles.disabled]}>
               <View style={styles.flex}>
                 <Text style={styles.rowLabel}>Add to your routine</Text>
-                <Text style={styles.small}>{shelfFull ? `Your shelf on Home is full (${SHELF_CAPACITY}). Remove one there first.` : `Your shelf on Home · ${onShelf} of ${SHELF_CAPACITY} places taken`}</Text>
+                <Text style={styles.small}>{shelfFull ? `Your shelf on Home is full (${SHELF_CAPACITY}). Remove one there first.` : shelvesRead ? `Your shelf on Home · ${onShelf} of ${SHELF_CAPACITY} places taken` : 'Your shelf on Home'}</Text>
               </View>
               {/* The same switch as "Where is it?" (D42). */}
               <Switch
