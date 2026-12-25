@@ -208,8 +208,8 @@ export function Icon({
         </>
       ) : name === 'empties' ? (
         <>
-          <Rect {...stroke} x={9} y={1.5} width={13} height={3.5} rx={1} transform="rotate(18 15.5 3.25)" />
-          <Path {...stroke} d="M6.5 8h11v10.5a2.5 2.5 0 0 1-2.5 2.5H9a2.5 2.5 0 0 1-2.5-2.5z" />
+          <Rect {...stroke} x={9} y={2.9} width={13} height={3.5} rx={1} transform="rotate(18 15.5 4.65)" />
+          <Path {...stroke} d="M6.5 9.4h11v10.5a2.5 2.5 0 0 1-2.5 2.5H9a2.5 2.5 0 0 1-2.5-2.5z" />
         </>
       ) : name === 'usedUp' ? (
         <Path {...stroke} d="M4 7h16M6 7l1 13h10l1-13M9 7V4h6v3" />
