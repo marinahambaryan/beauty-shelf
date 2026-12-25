@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Alert, Animated, LayoutAnimation, Pressable, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -29,6 +29,8 @@ import { colors, fonts, space, stone, text } from '@/theme/tokens';
 
 /** How many of your Have products the empty routine shows as a peek. */
 const PEEK_COUNT = 5;
+/** How long a shelf that didn't save says so. */
+const FAILURE_MS = 8000;
 
 const describeEntry = (e: LibraryEntry) => [e.brand, e.name, e.variant].filter(Boolean).join(', ');
 
@@ -77,6 +79,13 @@ export default function HomeScreen() {
   };
   const reduceMotion = useReduceMotion();
   const saveRoutine = useSaveShelf();
+  // Over the shelf, so it makes room again once read.
+  const { isError: shelfFailed, reset: forgetFailure } = saveRoutine;
+  useEffect(() => {
+    if (!shelfFailed) return undefined;
+    const t = setTimeout(forgetFailure, FAILURE_MS);
+    return () => clearTimeout(t);
+  }, [shelfFailed, forgetFailure]);
 
   const { arranged, products } = useMemo(() => {
     // The routine holds products in Have (D72); one moved to Want or used up leaves it at once.
@@ -293,6 +302,12 @@ export default function HomeScreen() {
             ) : null}
           </View>
         </View>
+        {/* A shelf that didn't save says so here, not on the page: that may be scrolled away from it. */}
+        {saveRoutine.isError ? (
+          <View style={styles.saveFailed}>
+            <Notice>{toAppError(saveRoutine.error).message}</Notice>
+          </View>
+        ) : null}
       </View>
       <Screen
         ref={scroller}
@@ -319,9 +334,6 @@ export default function HomeScreen() {
               : `What you use now · ${products.length} of ${SHELF_CAPACITY}`}
           </Text>
         ) : null}
-
-        {/* Above the shelf in every state of it, so a save that failed is never silent. */}
-        {saveRoutine.isError ? <Notice>{toAppError(saveRoutine.error).message}</Notice> : null}
 
         {library.isPending || shelf.isPending ? (
           <LoadingState label="Loading your routine" />
@@ -378,7 +390,7 @@ export default function HomeScreen() {
         ) : (
           <>
             {editing ? (
-              <Text style={styles.editHint}>Drag to rearrange. Tap − to remove a product, or its note to write one.</Text>
+              <Text style={styles.editHint}>Drag to rearrange. Tap − to remove, or a note to write it.</Text>
             ) : (
               // Option E: what needs you, one at a time, above the shelf (DECISIONS.md D36).
               <View style={styles.needs}>
@@ -454,6 +466,7 @@ const styles = StyleSheet.create({
     borderColor: colors.ground,
     zIndex: 1,
   },
+  saveFailed: { paddingTop: space.sm, paddingBottom: space.sm },
   headerOver: { borderColor: colors.rule },
   content: { paddingTop: 14 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md, height: 52 },
