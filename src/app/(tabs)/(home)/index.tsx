@@ -357,14 +357,24 @@ export default function HomeScreen() {
             />
             {owned.length ? (
               <>
-                <View style={styles.peek} accessibilityLabel={`In Have: ${owned.map((e) => e.name).join(', ')}`}>
+                <View style={styles.peek}>
+                  {/* They look like they go on the shelf, so a tap puts one there, with the tray open for more. */}
                   {owned.slice(0, PEEK_COUNT).map((e) => (
-                    <View key={e.id} style={styles.peekItem}>
+                    <Pressable
+                      key={e.id}
+                      onPress={() => {
+                        setEditing(true);
+                        addToRoutine(e.id);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Put ${describeEntry(e)} on your shelf`}
+                      style={({ pressed }) => [styles.peekItem, pressed && styles.pressed]}
+                    >
                       <Bottle uri={e.imageUrl} own={e.ownPhoto} category={e.category} name={e.name} sub={e.variant} photoHeight={54} />
                       <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.peekName} numberOfLines={1}>
                         {e.name}
                       </Text>
-                    </View>
+                    </Pressable>
                   ))}
                   {owned.length > PEEK_COUNT ? <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.peekMore}>{`+${owned.length - PEEK_COUNT}`}</Text> : null}
                 </View>
