@@ -1,31 +1,24 @@
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { TopStrip } from '@/components/ui';
+import { Screen } from '@/components/ui';
 import { Text } from './text';
 import { colors, fonts, space, text } from '@/theme/tokens';
+
+/** The button under the last field, kept above the keyboard. */
+const BUTTON = 48;
 
 /** Signed-out screens: the masthead and form in a readable column, an optional line pinned at the bottom. */
 export function AuthFrame({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={process.env.EXPO_OS === 'web' ? undefined : 'padding'}>
-      <ScrollView
-        style={styles.flex}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        contentContainerStyle={[
-          styles.content,
-          { paddingTop: insets.top + space.xl, paddingBottom: insets.bottom + space.xl },
-        ]}
-      >
-        <View style={styles.inner}>{children}</View>
-        {footer ? <View style={styles.footer}>{footer}</View> : null}
-      </ScrollView>
-      <TopStrip />
-    </KeyboardAvoidingView>
+    // The focused field scrolls up far enough to show the button under it, too.
+    <Screen keyboardBar={BUTTON} contentStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}>
+      <View style={styles.inner}>{children}</View>
+      {footer ? <View style={styles.footer}>{footer}</View> : null}
+    </Screen>
   );
 }
 
@@ -94,8 +87,7 @@ export const canOpenMail = process.env.EXPO_OS === 'ios';
 export const openMail = () => Linking.openURL('message:').catch(() => undefined);
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.ground },
-  content: { flexGrow: 1, paddingHorizontal: space.xl },
+  content: { flexGrow: 1, gap: 0 },
   inner: { width: '100%', maxWidth: 440, alignSelf: 'center', gap: space.lg },
   footer: { marginTop: 'auto', paddingTop: space.xl, alignItems: 'center' },
   masthead: { gap: space.lg, marginBottom: space.xs },
