@@ -129,8 +129,15 @@ export function useAddCatalogueFromForm() {
 /** "Make it one" on the Two of the same card (D84). */
 export function useCombineEntries() {
   const refresh = useRefreshLibrary();
+  const spotsOf = useShelfSpots();
   return useMutation({
-    mutationFn: ({ keepId, dropId }: { keepId: string; dropId: string }) => combineEntries(requireSupabase(), keepId, dropId),
+    mutationFn: async ({ keepId, dropId }: { keepId: string; dropId: string }): Promise<void> => {
+      const db = requireSupabase();
+      // The one on the shelf may be the one that goes: its place and note go to the one that stays.
+      const spots = spotsOf(dropId);
+      await combineEntries(db, keepId, dropId);
+      await putBackOnShelves(db, keepId, spots).catch(() => false);
+    },
     onSettled: () => refresh(),
   });
 }

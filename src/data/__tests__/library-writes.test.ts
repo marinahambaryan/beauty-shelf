@@ -194,6 +194,15 @@ describe('setPhoto', () => {
     expect(removedCuts.at(-1)).toBe('user-1/a.cut.png');
   });
 
+  it('replaces the photo that came with Make it one, which shows before the product’s own', async () => {
+    photoBytes(1000);
+    const { db, calls } = fakeDb({});
+    await setPhoto(db, 'user-1', entry({ source: 'personal', personalProductId: 'pp1', photoPath: 'user-1/moved.jpg' }), 'file:///new.jpg');
+    expect(calls[1]).toMatch(/^update library_items \{"photo_path":"user-1\/.+\.jpg"\}$/);
+    expect(calls.at(-1)).toBe('remove 1');
+    expect(removedCuts.at(-1)).toBe('user-1/moved.cut.png');
+  });
+
   it('keeps the old photo if the save is stale', async () => {
     photoBytes(1000);
     const { db, calls } = fakeDb({ update: { data: null, error: null }, exists: true });

@@ -348,7 +348,7 @@ export function attentionCards(
         patch: {},
         combine: {
           dropId: drop.id,
-          loses: `One stays in ${where[keep.ownershipStatus]}, with the notes of both. The other leaves your products, shelf and collections, with its Diary lines${used ? ` and its used-up count (${used === 1 ? 'once' : `${used} times`})` : ''}. You can’t undo this.`,
+          loses: `One stays in ${where[keep.ownershipStatus]}, with the notes of both. The other leaves your products, with its Diary lines${used ? ` and its used-up count (${used === 1 ? 'once' : `${used} times`})` : ''}. You can’t undo this.`,
         },
       },
       laterLabel: 'Keep both',

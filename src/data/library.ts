@@ -384,7 +384,8 @@ export async function setPhoto(
 ) {
   const next = uri ? await uploadPhoto(db, userId, uri) : null;
   try {
-    if (entry.personalProductId) {
+    // One that came with "Make it one" is on the entry, and shows before the product's own.
+    if (entry.personalProductId && !entry.photoPath) {
       // A product added manually keeps its one photo on the product itself.
       const { error } = await db.from('personal_products').update({ image_path: next }).eq('id', entry.personalProductId);
       if (error) throw error;
@@ -395,7 +396,7 @@ export async function setPhoto(
     await removePhotos(db, [next]);
     throw error;
   }
-  await removePhotos(db, [entry.personalProductId ? entry.imagePath : entry.photoPath]);
+  await removePhotos(db, [entry.photoPath ?? entry.imagePath]);
   if (options.fromShop && next && uri) cutOutLater(db, next, uri);
 }
 
