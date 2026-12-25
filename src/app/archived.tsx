@@ -45,7 +45,7 @@ export default function ArchivedScreen() {
   return (
     <Screen bottomInset>
       <TopBar onBack={() => goBack('/profile')} title="Archived" />
-      <Text style={styles.lead}>Products you put away without using them up. Nothing here is deleted; open one to bring it back.</Text>
+      {archived.length ? <Text style={styles.lead}>Products you put away without using them up. Nothing here is deleted; open one to bring it back.</Text> : null}
       {library.isPending ? (
         <LoadingState label="Loading your archive" />
       ) : library.isError ? (

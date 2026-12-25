@@ -48,7 +48,7 @@ const EMPTY: Record<OwnershipStatus, { title: string; body: string; action: { la
   },
   wishlist: {
     title: 'Nothing in Want yet',
-    body: 'Save products you’d like to try, and buy-agains from Empties.',
+    body: 'Save products you’d like to try, or to buy again.',
     action: { label: 'Find products' },
   },
 };

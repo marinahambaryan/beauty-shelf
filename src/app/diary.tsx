@@ -38,7 +38,7 @@ export default function DiaryScreen() {
   return (
     <Screen bottomInset>
       <TopBar onBack={() => goBack('/profile')} title="Diary" />
-      <Text style={styles.lead}>Everything you did, newest first</Text>
+      {events.data?.length ? <Text style={styles.lead}>Everything you did, newest first</Text> : null}
       {events.isPending || library.isPending ? (
         <LoadingState label="Loading your diary" />
       ) : events.isError ? (
