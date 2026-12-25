@@ -92,6 +92,12 @@ describe('attentionCards', () => {
     expect(cards[0]?.action.patch).toEqual({ opened_on: '2026-11-11' });
   });
 
+  test('the date alone promises no reminder: it needs how long the product lasts too', () => {
+    const body = (over: Partial<AttentionEntry>) => attentionCards([entry({ usageStatus: 'using', ...over })], [], none, now)[0]?.body;
+    expect(body({ lastsMonths: 6 })).toBe('Add the date to get a reminder before it expires.');
+    expect(body({})).toBe('For a reminder before it expires, add how long it lasts too, on its page.');
+  });
+
   test('dismissed cards stay away, and at most three show', () => {
     const many = ['a', 'b', 'c', 'd'].map((id) => entry({ id, usageStatus: 'using' }));
     expect(attentionCards(many, [], none, now)).toHaveLength(3);

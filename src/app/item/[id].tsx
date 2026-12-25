@@ -67,6 +67,8 @@ import { useToday } from '@/lib/use-today';
 import { colors, fonts, radius, space, stone, text } from '@/theme/tokens';
 
 /** The editor keeps text fields as typed; they are validated on save. */
+const REMINDER = 'Get a reminder before it expires';
+
 type Form = Omit<ItemDraft, 'finishedAt' | 'openedOn' | 'notes'> & { finishedAt: string; openedOn: string; notes: string };
 
 const toForm = (e: LibraryEntry): Form => ({
@@ -429,6 +431,8 @@ function Editor({
   const dirty = Object.keys(patch).length > 0 || !notes.success || !finished.success || !opened.success;
   const bestBefore = expiresOn(draft.openedOn, draft.lastsMonths, draft.packExpiresOn);
   const left = bestBefore ? daysUntil(bestBefore) : null;
+  // Said only on the line that's still missing: a reminder needs both the date and how long it lasts.
+  const asksReminder = !bestBefore && form.ownershipStatus === 'owned' && !entry.archivedAt;
 
   const save = () => {
     const nextErrors = {
@@ -825,7 +829,7 @@ function Editor({
                     <Detail
                       label="Opened"
                       value={opensOn ? dateLabel(opensOn) : usedUp || entry.archivedAt ? 'Add' : 'Add the date'}
-                      sub={opensOn || usedUp || entry.archivedAt ? undefined : 'Get a reminder before it expires'}
+                      sub={!opensOn && form.lastsMonths && asksReminder ? REMINDER : undefined}
                       open={open === 'opened' || Boolean(errors.openedOn)}
                       onPress={() => toggle('opened')}
                     >
@@ -849,6 +853,7 @@ function Editor({
                       <ExpiryRow
                         label="After opening"
                         value={form.lastsMonths ? monthsLabel(form.lastsMonths) : 'Add'}
+                        sub={opensOn && !form.lastsMonths && asksReminder ? REMINDER : undefined}
                         jar={form.lastsMonths}
                         open={open === 'lasts'}
                         onPress={() => toggle('lasts')}

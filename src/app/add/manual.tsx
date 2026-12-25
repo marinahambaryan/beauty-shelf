@@ -1097,6 +1097,8 @@ export default function AddManuallyScreen() {
             <ExpiryRow
               label="After opening"
               value={lasts ? monthsLabel(lasts) : 'Add'}
+              // The opened date alone gives no reminder; this is what's missing.
+              sub={openedOn && !bestBefore ? 'Get a reminder before it expires' : undefined}
               jar={lasts}
               open={openRow === 'lasts'}
               onPress={() => toggle('lasts')}

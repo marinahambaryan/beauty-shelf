@@ -283,7 +283,10 @@ export function attentionCards(
           ...about(e),
           kicker: bought ? 'JUST BOUGHT' : 'NO OPENING DATE',
           title: bought ? `${full(e)} is here — opened it yet?` : `When did you open ${full(e)}?`,
-          body: 'Add the date to get a reminder before it expires.',
+          // The date alone gives no best-before date: how long it lasts once open is needed too.
+          body: e.lastsMonths
+            ? 'Add the date to get a reminder before it expires.'
+            : 'For a reminder before it expires, add how long it lasts too, on its page.',
           action: { label: 'Opened today', patch: { opened_on: today } },
           laterLabel: 'Skip',
         });
