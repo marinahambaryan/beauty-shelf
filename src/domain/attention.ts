@@ -212,7 +212,7 @@ export function attentionCards(
   for (const e of entries) {
     if (e.archivedAt) {
       if (e.archiveReason === 'lent' && e.remindOn && e.remindOn <= today) {
-        const since = -daysUntil(e.archivedAt.slice(0, 10), now);
+        const since = -daysUntil(todayISO(new Date(e.archivedAt)), now);
         lent.push({
           id: `lent:${e.id}:${e.remindOn}`,
           kind: 'lent',

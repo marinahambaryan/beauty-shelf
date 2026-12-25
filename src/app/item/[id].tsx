@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Dimensions, Linking, Pressable, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -78,6 +78,11 @@ const toForm = (e: LibraryEntry): Form => ({
   packExpiresOn: e.packExpiresOn,
   notes: e.notes ?? '',
 });
+/** What's changed in the editor and not saved yet. */
+const typedIn = (form: Form, e: LibraryEntry): Partial<Form> => {
+  const saved = toForm(e);
+  return Object.fromEntries(Object.entries(form).filter(([k, v]) => v !== saved[k as keyof Form]));
+};
 const savedDraft = (e: LibraryEntry): ItemDraft => ({ ...toForm(e), finishedAt: e.finishedAt, openedOn: e.openedOn, notes: e.notes });
 
 /** Below the status bar: the photo, the bar with Back and ⋯, and the room the Save bar takes. */
@@ -112,6 +117,12 @@ export default function ItemScreen() {
   const [placesOpen, setPlacesOpen] = useState(false);
   // The editor says whether it has unsaved changes: "Where is it?" waits for them to be saved.
   const [editorDirty, setEditorDirty] = useState(false);
+  // What's typed and not saved. The product can change while you write (on another phone, or its
+  // photo being cut out in the background); the editor that starts fresh from it gets this back.
+  const typed = useRef<Partial<Form>>({});
+  const onTyped = useCallback((changes: Partial<Form>) => {
+    typed.current = changes;
+  }, []);
   // Also outside the Editor, so a save doesn't jump back to Yours.
   const [tab, setTab] = useState<Tab>('yours');
 
@@ -166,6 +177,8 @@ export default function ItemScreen() {
       key={`${entry.id}:${entry.version}`}
       entry={entry}
       onDirtyChange={setEditorDirty}
+      carried={() => typed.current}
+      onTyped={onTyped}
       notice={
         notice ??
         (justAdded && asArrived
@@ -291,6 +304,8 @@ type Open = 'note' | 'finished' | 'opened' | 'lasts' | 'pack' | 'again' | 'ratin
 function Editor({
   entry,
   onDirtyChange,
+  carried,
+  onTyped,
   onPlacesOpen: setPlacesOpen,
   tab,
   onTab,
@@ -304,6 +319,9 @@ function Editor({
 }: {
   entry: LibraryEntry;
   onDirtyChange: (dirty: boolean) => void;
+  /** Unsaved changes from before the product changed underneath. */
+  carried: () => Partial<Form>;
+  onTyped: (changes: Partial<Form>) => void;
   onPlacesOpen: (open: boolean) => void;
   tab: Tab;
   onTab: (tab: Tab) => void;
@@ -317,10 +335,10 @@ function Editor({
   onSaved: () => void;
   onReload: () => void;
 }) {
-  const [form, setForm] = useState<Form>(() => toForm(entry));
+  const [form, setForm] = useState<Form>(() => ({ ...toForm(entry), ...carried() }));
   const [errors, setErrors] = useState<{ notes?: string; finishedAt?: string; openedOn?: string }>({});
   const [confirmInline, setConfirmInline] = useState(false);
-  const [open, setOpen] = useState<Open>(null);
+  const [open, setOpen] = useState<Open>(() => (carried().notes === undefined ? null : 'note'));
   const toggle = (row: Exclude<Open, null>) => setOpen((o) => (o === row ? null : row));
   const [menuOpen, setMenuOpen] = useState(false);
   const insets = useSafeAreaInsets();
@@ -362,7 +380,9 @@ function Editor({
     }
     // Waits on the save itself: this editor is replaced by a fresh one as soon as it's stored.
     // Left meanwhile, a failure still has to reach you.
+    onTyped({}); // Stored now, so the fresh editor shows it as saved.
     update.mutateAsync({ id: entry.id, version: entry.version, patch }).then(onSaved, (e) => {
+      onTyped(typedIn(form, entry));
       if (!here.current) showToast(toAppError(e).message);
     });
   };
@@ -390,6 +410,7 @@ function Editor({
   const usedUp = form.ownershipStatus === 'finished';
   // "Where is it?" lives beside the editor (ItemPlaces); it waits while there are unsaved changes.
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
+  useEffect(() => onTyped(typedIn(form, entry)), [form, entry, onTyped]);
   // ⋯ → Archive in one tap; the reason is optional and added on the page (D37).
   const archived = Boolean(entry.archivedAt);
   const toggleArchive = () => {
@@ -846,7 +867,9 @@ function Editor({
 
       {dirty || update.isError ? (
         <View style={[styles.saveBar, { paddingBottom: insets.bottom + space.md }]}>
-          {update.isError ? <Notice>{toAppError(update.error).message}</Notice> : null}
+          {update.isError ? (
+            <Notice>{conflict ? 'This changed on another device. Reload to see that; what you typed stays.' : toAppError(update.error).message}</Notice>
+          ) : null}
           {conflict ? (
             <Button label="Reload" variant="secondary" onPress={onReload} />
           ) : dirty ? (
