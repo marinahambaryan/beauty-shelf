@@ -62,6 +62,7 @@ import { changedElsewhere, toAppError } from '@/lib/errors';
 import { anotherOne } from '@/lib/another-one';
 import { goBack } from '@/lib/navigation';
 import { showToast } from '@/lib/toast';
+import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { useToday } from '@/lib/use-today';
 import { colors, fonts, radius, space, stone, text } from '@/theme/tokens';
 
@@ -90,6 +91,8 @@ const savedDraft = (e: LibraryEntry): ItemDraft => ({ ...toForm(e), finishedAt: 
 const PHOTO = 270;
 const HEADER = 52;
 const SAVE_BAR = 140;
+/** The same bar above the keyboard, without the room for the home indicator. */
+const SAVE_BAR_TYPING = 68;
 
 /** A change made outside the editor starts it fresh, which would lose what's typed in it. */
 const saveFirst = () => {
@@ -399,6 +402,7 @@ function Editor({
   const toggle = (row: Exclude<Open, null>) => setOpen((o) => (o === row ? null : row));
   const [menuOpen, setMenuOpen] = useState(false);
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardHeight();
   const update = useUpdateItem({ keepsEdits: true });
   useToday();
   const archiver = useUpdateItem();
@@ -561,6 +565,7 @@ function Editor({
         }}
         onScrollBeginDrag={foldShops}
         bottomInset
+        keyboardBar={dirty || update.isError ? SAVE_BAR_TYPING : 0}
         contentStyle={[styles.content, { paddingTop: 0, paddingBottom: insets.bottom + (dirty || update.isError || open ? SAVE_BAR : space.xxxl) }]}
       >
         {/* A tap on the photo that nothing on it takes folds the shops back. */}
@@ -930,7 +935,8 @@ function Editor({
       </Sheet>
 
       {dirty || update.isError ? (
-        <View style={[styles.saveBar, { paddingBottom: insets.bottom + space.md }]}>
+        // Above the keyboard while you write a note: behind it, nothing showed how to save.
+        <View style={[styles.saveBar, keyboard ? { bottom: keyboard, paddingBottom: space.md } : { paddingBottom: insets.bottom + space.md }]}>
           {update.isError ? (
             <Notice>{conflict ? 'This changed on another device. Reload to see that; what you typed stays.' : toAppError(update.error).message}</Notice>
           ) : null}

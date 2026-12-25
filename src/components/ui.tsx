@@ -50,6 +50,7 @@ export function Screen({
   card = false,
   topStrip = !card,
   revealFields = true,
+  keyboardBar = 0,
   ref,
   onScroll,
   ...rest
@@ -68,6 +69,8 @@ export function Screen({
    * scroll area and moves with the keyboard itself (Search's bar), so the page stays put.
    */
   revealFields?: boolean;
+  /** Height of a bar the page draws just above the keyboard: a focused field stays clear of it too. */
+  keyboardBar?: number;
 }) {
   const insets = useSafeAreaInsets();
   // Fields stay above the keyboard: the page gets room to scroll past it, and the focused field
@@ -77,8 +80,10 @@ export function Screen({
   const offset = useRef(0);
   const keyboardRef = useRef(0);
   useEffect(() => {
-    keyboardRef.current = keyboard;
-  }, [keyboard]);
+    keyboardRef.current = keyboard && keyboard + keyboardBar;
+  }, [keyboard, keyboardBar]);
+  // On iPhone a card starts below the status bar, and places in it are measured from its own top.
+  const cardTop = card && Platform.OS === 'ios' ? insets.top : 0;
   // Kept for when the keyboard opens, after the field was focused.
   const caretAt = useRef<(() => number) | undefined>(undefined);
   const show = useCallback(() => {
@@ -92,11 +97,11 @@ export function Screen({
       input.measureInWindow((_x, y, _w, h) => {
         const visibleBottom = Dimensions.get('window').height - height;
         const down = h > TALL_FIELD ? h * (caretAt.current?.() ?? 1) : h;
-        const over = y + down + KEYBOARD_GAP - visibleBottom;
+        const over = cardTop + y + down + KEYBOARD_GAP - visibleBottom;
         if (over > 0) scroller.current?.scrollTo({ y: offset.current + over, animated: true });
       });
     }, Platform.OS === 'ios' ? 80 : 120);
-  }, []);
+  }, [cardTop]);
   const reveal = useCallback<Reveal>(
     (caret) => {
       caretAt.current = caret;
@@ -106,7 +111,7 @@ export function Screen({
   );
   useEffect(() => {
     if (keyboard && revealFields) show();
-  }, [keyboard, show, revealFields]);
+  }, [keyboard, keyboardBar, show, revealFields]);
   const setRef = (node: ScrollViewInstance | null) => {
     scroller.current = node;
     if (typeof ref === 'function') ref(node);
