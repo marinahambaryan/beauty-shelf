@@ -37,7 +37,7 @@ import {
 } from '@/components/ui';
 import { Text } from '@/components/text';
 import type { LibraryEntry } from '@/data/library';
-import { useDeleteItem, useUpdateItem } from '@/data/mutations';
+import { undoneMessage, useDeleteItem, useShelfSpots, useUndoLeftHave, useUpdateItem } from '@/data/mutations';
 import { useLibrary, useLibraryItem, useRatingSummary } from '@/data/queries';
 import {
   archivePatch,
@@ -248,9 +248,15 @@ function ItemPlaces({
   onClose: () => void;
 }) {
   const placed = useUpdateItem();
+  const undo = useUndoLeftHave();
+  const spotsOf = useShelfSpots();
+  // As it was before "I used it up" here, for "Not used up?": back in its place on the shelf too.
+  const left = useRef<{ before: LibraryEntry; spots: ReturnType<typeof spotsOf> } | null>(null);
   const place = (patch: ItemPatch) => {
     if (dirty) return saveFirst();
-    placed.mutate({ id: entry.id, version: entry.version, patch });
+    undo.reset();
+    const was = patch.ownership_status === 'finished' ? { before: entry, spots: spotsOf(entry.id) } : null;
+    placed.mutate({ id: entry.id, version: entry.version, patch }, { onSuccess: () => (left.current = was) });
   };
   const askDelete = () => {
     const title = `Remove ${entry.name} from your products?`;
@@ -286,18 +292,33 @@ function ItemPlaces({
   // or never yours at all (D114): remove it, after the usual question.
   const takeOut = (to: TakeOut) => {
     if (to === 'never') return askDelete();
+    const was = left.current;
+    if (to === 'owned' && was) {
+      if (dirty) return saveFirst();
+      placed.reset();
+      return undo.mutate(
+        { before: was.before, version: entry.version, did: 'usedUp', spots: was.spots },
+        {
+          onSuccess: (r) => {
+            left.current = null;
+            if (!r.whole) showToast(undoneMessage(r));
+          },
+        },
+      );
+    }
     place({ ownership_status: to, finished_at: null });
   };
   return (
     <PlacesSheet
       entry={entry}
       visible={visible}
-      busy={placed.isPending || removing}
-      error={placed.isError ? toAppError(placed.error).message : removeError}
+      busy={placed.isPending || undo.isPending || removing}
+      error={placed.isError || undo.isError ? toAppError(placed.error ?? undo.error).message : removeError}
       onClose={onClose}
       onHave={(have) => (have ? place({ ownership_status: 'owned', ...(entry.ownershipStatus === 'finished' ? newOnePatch : {}) }) : turnHaveOff())}
       // Only in Want: out of it means out of your products, so it asks.
       onList={(on) => (!on && entry.ownershipStatus === 'wishlist' ? askDelete() : place({ on_list: on }))}
+      onUsedUp={usedUp}
       onTakeOut={takeOut}
     />
   );

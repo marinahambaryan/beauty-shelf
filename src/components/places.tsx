@@ -49,8 +49,8 @@ export function Stickers({ entry, onPress }: { entry: LibraryEntry; onPress?: ()
 }
 
 /**
- * "Where is it?": Have and Want are switches that save at once; Empties is a count,
- * since using one up is something you do (Mark used up), not a setting.
+ * "Where is it?": Have and Want are switches that save at once; Empties is a count with a
+ * button, since using one up is something you do, not a setting.
  */
 export function PlacesSheet({
   entry,
@@ -60,6 +60,7 @@ export function PlacesSheet({
   onClose,
   onHave,
   onList,
+  onUsedUp,
   onTakeOut,
 }: {
   entry: LibraryEntry;
@@ -70,6 +71,8 @@ export function PlacesSheet({
   onClose: () => void;
   onHave: (have: boolean) => void;
   onList: (on: boolean) => void;
+  /** The one you have is finished: it goes in Empties. "Not used up?" beside it takes that back. */
+  onUsedUp: () => void;
   /**
    * Takes it out of Empties when it was put there by mistake (D71): back to Have, to Want, or
    * "I never had it", which removes it from your products after asking (D114).
@@ -156,6 +159,17 @@ export function PlacesSheet({
                 style={({ pressed }) => [styles.outlined, (pressed || busy) && styles.outlinedPressed]}
               >
                 <Text style={styles.outlinedLabel}>Not used up?</Text>
+              </Pressable>
+            ) : have ? (
+              // Turning Have off asks this too, but nothing here said so.
+              <Pressable
+                onPress={onUsedUp}
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityLabel="I used it up. Move it to Empties"
+                style={({ pressed }) => [styles.outlined, (pressed || busy) && styles.outlinedPressed]}
+              >
+                <Text style={styles.outlinedLabel}>I used it up</Text>
               </Pressable>
             ) : null}
           </View>
