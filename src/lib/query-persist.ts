@@ -89,6 +89,8 @@ export function useAccountCache(userId: string | null): boolean {
     return () => {
       active = false;
       stop();
+      // Signing back in to the same account loads afresh too, before its screens show.
+      setReadyFor(null);
     };
   }, [client, userId]);
   return userId === null || readyFor === userId;

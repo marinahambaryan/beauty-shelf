@@ -106,8 +106,9 @@ export function useAddCatalogueFromForm() {
         let path: string | null = null;
         try {
           path = await uploadPhoto(db, userId, input.photoUri);
-          const { data } = await db.from('library_items').select('version').eq('id', r.libraryItemId).single();
-          if (data) await updateLibraryItem(db, { id: r.libraryItemId, version: data.version, patch: { photo_path: path } });
+          const { data, error } = await db.from('library_items').select('version').eq('id', r.libraryItemId).single();
+          if (error) throw error;
+          await updateLibraryItem(db, { id: r.libraryItemId, version: data.version, patch: { photo_path: path } });
           if (input.photoFromShop && input.photoCutout) await saveCutout(db, path, input.photoCutout);
           else if (input.photoFromShop) cutOutLater(db, path, input.photoUri);
         } catch {

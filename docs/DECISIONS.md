@@ -810,3 +810,5 @@ Both are tested locally. The app works the same without them until they're deplo
 - **Bring it back, straight after Archive or Toss it on the same page,** puts the product in its old place on the routine shelf with its note. Later on it only comes back to Have, as before.
 - **"Make it one" keeps the routine as it is:** when the copy that goes is the one on the shelf, its place and note go to the copy that stays. A photo that came across this way can be replaced or removed again.
 - **Home's messages have a white edge,** so they don't melt into the black reminder cards.
+- **Signing back in to the same account loads afresh:** its screens wait for its data, as for any other account, instead of opening and having it emptied underneath them.
+- **A photo that couldn't be attached is said:** picking a catalogue product from the New product form now reports it, like the other parts that didn't save.
