@@ -283,7 +283,7 @@ export function attentionCards(
       headline: 'Two of the same',
       ...about(keep),
       title: `${keep.name}, twice`,
-      body: `${places}. Make them one, or keep both if you have a spare or want another`,
+      body: `${places}. Make them one, or keep both if you have a spare or want another.`,
       action: {
         label: 'Make it one',
         patch: {},

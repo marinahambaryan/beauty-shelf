@@ -15,6 +15,9 @@ import { Bottle } from './shelf';
 import { Notice } from './ui';
 import { Text, TEXT_GROWS_LITTLE } from './text';
 
+/** Ends with one full stop, or the mark it already has. */
+const sentence = (text: string) => (/[.?!]$/.test(text) ? text : `${text}.`);
+
 /** A sideways move this long, or a flick, goes to the next reminder. */
 const PAGE_AT = 56;
 const native = process.env.EXPO_OS !== 'web';
@@ -162,7 +165,7 @@ export function NeedsCard({
         <Pressable
           onPress={() => openItem(card.itemId)}
           accessibilityRole="button"
-          accessibilityLabel={`${card.title}. ${card.body}. Opens the product.${cards.length > 1 ? ` ${index + 1} of ${cards.length}.` : ''}`}
+          accessibilityLabel={`${sentence(card.title)} ${sentence(card.body)} Opens the product.${cards.length > 1 ? ` ${index + 1} of ${cards.length}.` : ''}`}
           accessibilityActions={[
             ...(index < cards.length - 1 ? [{ name: 'next', label: 'Next reminder' }] : []),
             ...(index > 0 ? [{ name: 'previous', label: 'Previous reminder' }] : []),
