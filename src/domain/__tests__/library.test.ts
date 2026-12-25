@@ -1,4 +1,4 @@
-import { matchesQuery, productTitle, sortLibrary, statusPatch } from '../library';
+import { lentReminder, matchesQuery, productTitle, remindsAhead, sortLibrary, statusPatch } from '../library';
 
 describe('statusPatch', () => {
   it('clears usage state when leaving Owned', () => {
@@ -83,5 +83,21 @@ describe('archivePatch / restorePatch (D37)', () => {
     expect(restorePatch('wishlist')).toMatchObject({ ownership_status: 'wishlist', usage_status: null });
     expect(restorePatch('owned')).toMatchObject({ ownership_status: 'owned' });
     expect(restorePatch('owned')).not.toHaveProperty('usage_status');
+  });
+});
+
+describe('a reminder about something lent', () => {
+  const now = new Date(2026, 11, 25);
+  it('is ahead only before its day', () => {
+    expect(remindsAhead('2026-12-26', now)).toBe(true);
+    expect(remindsAhead('2026-12-25', now)).toBe(false);
+    expect(remindsAhead(null, now)).toBe(false);
+  });
+  it('keeps a date to come, and starts a new month once it has come', () => {
+    expect(lentReminder('2027-01-02', true, '2027-01-24', now)).toBe('2027-01-02');
+    expect(lentReminder('2027-01-02', false, '2027-01-24', now)).toBeNull();
+    expect(lentReminder('2026-12-01', true, '2027-01-24', now)).toBe('2027-01-24');
+    expect(lentReminder('2026-12-01', false, '2027-01-24', now)).toBe('2026-12-01');
+    expect(lentReminder(null, true, '2027-01-24', now)).toBe('2027-01-24');
   });
 });

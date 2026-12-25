@@ -11,8 +11,10 @@ import {
   archiveReasonLabel,
   dateLabel,
   LENT_REMIND_DAYS,
+  lentReminder,
   newOnePatch,
   ownershipLabel,
+  remindsAhead,
   restorePatch,
   todayISO,
   type ArchiveReason,
@@ -120,7 +122,7 @@ export function ArchivedPanel({ entry, ready }: { entry: LibraryEntry; ready: ()
         <Text style={styles.panelKicker}>ARCHIVED</Text>
       </View>
       <Text style={styles.panelTitle}>{archivedTitle(entry)}</Text>
-      {lent && entry.remindOn ? <Text style={styles.panelSub}>{`We’ll remind you on ${dateLabel(entry.remindOn)}`}</Text> : null}
+      {lent && remindsAhead(entry.remindOn) ? <Text style={styles.panelSub}>{`We’ll remind you on ${dateLabel(entry.remindOn!)}`}</Text> : null}
       {entry.archiveNote ? <Text style={styles.panelNote}>{entry.archiveNote}</Text> : null}
       {error ? <Notice>{error}</Notice> : null}
 
@@ -203,7 +205,7 @@ function ReasonPicker({
   const [reason, setReason] = useState<ArchiveReason | null>(entry.archiveReason);
   const [note, setNote] = useState(entry.archiveNote ?? '');
   const [lentTo, setLentTo] = useState(entry.lentTo ?? '');
-  const [remind, setRemind] = useState(entry.archiveReason === 'lent' ? Boolean(entry.remindOn) : true);
+  const [remind, setRemind] = useState(entry.archiveReason === 'lent' ? remindsAhead(entry.remindOn) : true);
   const lent = reason === 'lent';
   const blocked = lent && !lentTo.trim();
 
@@ -211,7 +213,7 @@ function ReasonPicker({
     const p = archivePatch(reason, {
       note,
       lentTo,
-      remindOn: lent && remind ? (entry.remindOn ?? plusDays(LENT_REMIND_DAYS)) : null,
+      remindOn: lent ? lentReminder(entry.remindOn, remind, plusDays(LENT_REMIND_DAYS)) : null,
     });
     // Keep when it was archived; only the reason and its details change.
     const { archived_at: _ignored, ...rest } = p;

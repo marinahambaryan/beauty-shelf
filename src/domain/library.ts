@@ -234,6 +234,18 @@ export function variantKind(variants: readonly { shadeName: string | null; sizeL
   return variants.some((v) => v.shadeName) ? 'Shade' : 'Size';
 }
 
+/** A reminder about something you lent that is still to come. One that has come is on Home until you answer it. */
+export const remindsAhead = (remindOn: string | null, now = new Date()): boolean => Boolean(remindOn && remindOn > todayISO(now));
+
+/**
+ * The reminder to save when you edit something you lent. A date still to come stays; asking again
+ * after it has come starts a new month (with the old date, no reminder ever came).
+ */
+export function lentReminder(saved: string | null, wanted: boolean, inAMonth: string, now = new Date()): string | null {
+  if (remindsAhead(saved, now)) return wanted ? saved : null;
+  return wanted ? inAMonth : saved;
+}
+
 /** Today in the device's time zone, as YYYY-MM-DD. */
 export function todayISO(now = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0');
