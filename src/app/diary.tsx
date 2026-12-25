@@ -47,6 +47,9 @@ export default function DiaryScreen() {
         <LoadingState label="Loading your diary" />
       ) : events.isLoadingError ? (
         <ErrorState message={toAppError(events.error).message} onRetry={() => events.refetch()} />
+      ) : library.isLoadingError ? (
+        // Its lines take the products' names from here.
+        <ErrorState message={toAppError(library.error).message} onRetry={() => library.refetch()} />
       ) : !events.data?.length ? (
         <EmptyWords title="Nothing here yet" body="Add, open or finish a product and it shows up here." />
       ) : (

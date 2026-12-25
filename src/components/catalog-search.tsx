@@ -83,11 +83,21 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
   const mine = useMemo(() => (showResults ? ownMatches(library.data ?? [], settled, category) : []), [library.data, settled, category, showResults]);
 
   const quickAdd = useAddVariant();
+  // Several can be on their way at once: each shows its own progress, and one that fails is named.
+  const [adding, setAdding] = useState<ReadonlySet<string>>(new Set());
+  const [notAdded, setNotAdded] = useState<string | null>(null);
   // + adds a single-shade product straight away to Have; with shades or sizes, pick one first.
   const add = (r: CatalogSearchResult) => {
     if (settled) remember(settled);
-    if (r.defaultVariantId) quickAdd.mutate({ variantId: r.defaultVariantId, status: 'owned', notes: null });
-    else router.push({ pathname: '/add/[productId]', params: { productId: r.productId } });
+    const variantId = r.defaultVariantId;
+    if (variantId) {
+      setNotAdded(null);
+      setAdding((now) => new Set(now).add(variantId));
+      quickAdd
+        .mutateAsync({ variantId, status: 'owned', notes: null })
+        .catch((e: unknown) => setNotAdded(`${r.name}: ${toAppError(e).message}`))
+        .finally(() => setAdding((now) => new Set([...now].filter((id) => id !== variantId))));
+    } else router.push({ pathname: '/add/[productId]', params: { productId: r.productId } });
   };
   const open = (productId: string) => {
     if (settled) remember(settled);
@@ -209,7 +219,7 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
               existing={inLibrary.get(r.productId)}
               onPress={() => open(r.productId)}
               onAdd={() => add(r)}
-              adding={quickAdd.isPending && quickAdd.variables?.variantId === r.defaultVariantId}
+              adding={r.defaultVariantId !== null && adding.has(r.defaultVariantId)}
             />
           )}
           onEndReached={() => {
@@ -325,9 +335,9 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
       {showResults ? <TopStrip /> : null}
 
       {/* By the search bar, in sight however far down the list the + was. */}
-      {showAdd && quickAdd.isError ? (
+      {showAdd && notAdded ? (
         <View style={[styles.addError, { bottom: addBottom + ADD_HEIGHT }]}>
-          <Notice>{toAppError(quickAdd.error).message}</Notice>
+          <Notice>{notAdded}</Notice>
         </View>
       ) : null}
       {/* Before the strip, so it doesn't cut the + button's shadow. */}
@@ -379,7 +389,7 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
             value={query}
             onChangeText={(t) => {
               setQuery(t);
-              if (quickAdd.isError) quickAdd.reset();
+              setNotAdded(null);
             }}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
