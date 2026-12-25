@@ -725,8 +725,8 @@ function Editor({
                   <>
                     <Detail
                       label="Opened"
-                      value={opensOn ? dateLabel(opensOn) : usedUp ? 'Add' : 'Add the date'}
-                      sub={opensOn || usedUp ? undefined : 'Get a reminder before it expires'}
+                      value={opensOn ? dateLabel(opensOn) : usedUp || entry.archivedAt ? 'Add' : 'Add the date'}
+                      sub={opensOn || usedUp || entry.archivedAt ? undefined : 'Get a reminder before it expires'}
                       open={open === 'opened' || Boolean(errors.openedOn)}
                       onPress={() => toggle('opened')}
                     >

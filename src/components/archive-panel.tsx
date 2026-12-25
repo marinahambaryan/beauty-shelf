@@ -116,7 +116,8 @@ export function ArchivedPanel({ entry, ready }: { entry: LibraryEntry; ready: ()
   const lent = entry.archiveReason === 'lent';
 
   return (
-    <View style={styles.panel}>
+    // White while you answer: the choices and the field's label are drawn for a white page.
+    <View style={[styles.panel, picking && styles.panelOpen]}>
       <View style={styles.panelHead}>
         <Icon name="archive" size={14} color={colors.inkSoft} strokeWidth={2} />
         <Text style={styles.panelKicker}>ARCHIVED</Text>
@@ -306,6 +307,7 @@ const styles = StyleSheet.create({
   quietText: { flex: 1, ...text.caption, color: colors.inkSoft },
   quietUndo: { ...text.caption, color: colors.ink, textDecorationLine: 'underline' },
   panel: { borderRadius: radius.lg, backgroundColor: colors.rule, padding: space.lg, gap: 4 },
+  panelOpen: { backgroundColor: colors.ground, borderWidth: 1, borderColor: colors.border, padding: space.lg - 1 },
   panelHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   panelKicker: { ...text.kicker, color: colors.inkSoft },
   panelTitle: { ...text.section, color: colors.ink, marginTop: 2 },
