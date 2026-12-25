@@ -5,6 +5,7 @@ import { Alert, StyleSheet, View } from 'react-native';
 import { useMyReview, useRatingSummary, useReviews } from '@/data/queries';
 import type { PublicReview } from '@/data/reviews';
 import { whenLabel } from '@/domain/events';
+import { initialOf } from '@/domain/initial';
 import { starFill } from '@/domain/rating';
 import { colors, fonts, space, text } from '@/theme/tokens';
 import { Icon } from './icons';
@@ -157,7 +158,7 @@ export function ReviewRow({ review }: { review: PublicReview }) {
     <View style={styles.review}>
       <View style={styles.reviewHead}>
         <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.avatarLetter}>{review.authorName.trim().charAt(0).toUpperCase() || '·'}</Text>
+          <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.avatarLetter}>{initialOf(review.authorName) || '·'}</Text>
         </View>
         <View style={styles.flex}>
           <Text style={styles.author}>{review.isMine ? `${review.authorName} (you)` : review.authorName}</Text>

@@ -17,6 +17,7 @@ import type { LibraryEntry } from '@/data/library';
 import { undoneMessage, useDeleteItem, useShelfSpots, useUndoLeftHave, useUpdateItem } from '@/data/mutations';
 import { useLibrary, useProfile, useRecentEvents, useShelf } from '@/data/queries';
 import { OWNERSHIP_STATUSES, ownershipLabel, type ItemPatch, type OwnershipStatus } from '@/domain/library';
+import { initialOf } from '@/domain/initial';
 import { hasNewSince } from '@/domain/events';
 import { isIn, onYourList, removeBody } from '@/domain/places';
 import { anotherOnePatch, swipeActions, swipeDone, swipePatch, type SwipeAction, type SwipeKey } from '@/domain/swipe';
@@ -154,7 +155,7 @@ export default function ProfileScreen() {
           style={({ pressed }) => [styles.headerLeft, pressed && styles.pressed]}
         >
           <View style={styles.avatar} accessible={false}>
-            <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.avatarText}>{name.charAt(0).toUpperCase()}</Text>
+            <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.avatarText}>{initialOf(name)}</Text>
           </View>
           <View style={styles.flex}>
             <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.name} numberOfLines={1}>

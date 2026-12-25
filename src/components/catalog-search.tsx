@@ -10,6 +10,7 @@ import { useAddVariant } from '@/data/mutations';
 import { useCatalogCount, useCatalogSearchPages, useLibrary, useTopRated } from '@/data/queries';
 import type { TopRated } from '@/data/reviews';
 import { CATEGORIES, categoryLabel, ownershipLabel, type ProductCategory } from '@/domain/library';
+import { initialOf } from '@/domain/initial';
 import { entryByProduct, normalize, ownMatches } from '@/domain/duplicates';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
@@ -257,7 +258,7 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
                       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
                     >
                       <View style={styles.brandMark}>
-                        <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.brandLetter}>{brand.charAt(0).toUpperCase()}</Text>
+                        <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.brandLetter}>{initialOf(brand)}</Text>
                       </View>
                       <View style={styles.flex}>
                         <Text style={styles.rowName}>{brand}</Text>
