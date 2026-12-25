@@ -8,7 +8,7 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "app.beautyshelf.mobile",
+      "bundleIdentifier": "app.marinahambaryan.beautyshelf",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -67,6 +67,12 @@
     "scheme": "beautyshelf",
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "5d0997a1-a9bd-46c4-a31c-3b2975fb2588"
+      }
+    },
+    "owner": "marinahambaryan"
   }
 }

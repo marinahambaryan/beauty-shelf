@@ -16,3 +16,5 @@ expo-env.d.ts
 supabase/.branches
 supabase/.temp
 .env.local.paused
+# Scratch files: old snapshots, backups, test accounts
+.claude-tmp/
