@@ -50,7 +50,7 @@ export default function ArchivedScreen() {
       {archived.length ? <Text style={styles.lead}>Products you put away without using them up. Nothing here is deleted; open one to bring it back.</Text> : null}
       {library.isPending ? (
         <LoadingState label="Loading your archive" />
-      ) : library.isError ? (
+      ) : library.isLoadingError ? (
         <ErrorState message={toAppError(library.error).message} onRetry={() => library.refetch()} />
       ) : !archived.length ? (
         <EmptyWords title="Nothing archived" body="When something expires, doesn’t suit you or goes to a friend, archive it from its page (⋯)." />

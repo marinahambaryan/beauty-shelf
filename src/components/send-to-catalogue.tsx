@@ -29,7 +29,7 @@ export function SendToCatalogue({
   const [sharePhoto, setSharePhoto] = useState(false);
 
   // This is an extra, so a failed lookup leaves the page as it was.
-  if (submission.isPending || submission.isError) return null;
+  if (submission.isPending || submission.isLoadingError) return null;
   const latest = submission.data;
   // A product from a link already says it's in review in its Photo coming soon card.
   if (quietWhilePending && latest?.status === 'pending') return null;
@@ -88,7 +88,7 @@ export function SendToCatalogue({
  */
 export function CatalogueStatus({ personalProductId }: { personalProductId: string }) {
   const submission = useSubmission(personalProductId);
-  if (submission.isPending || submission.isError) return null;
+  if (submission.isPending || submission.isLoadingError) return null;
   const s = submission.data;
   const label = catalogueStatusLabel(s);
   return (

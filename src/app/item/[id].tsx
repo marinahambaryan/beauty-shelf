@@ -146,7 +146,7 @@ export default function ItemScreen() {
       </Screen>
     );
   }
-  if (item.isError) {
+  if (item.isLoadingError) {
     return (
       <Screen bottomInset>
         <TopBar onBack={() => goBack()} />

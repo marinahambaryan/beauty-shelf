@@ -81,7 +81,7 @@ export default function AddProductScreen() {
       </Screen>
     );
   }
-  if (product.isError || !product.data) {
+  if (!product.data) {
     return (
       <Screen bottomInset>
         <TopBar onBack={() => goBack('/search')} />

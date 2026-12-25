@@ -287,7 +287,7 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
           ListEmptyComponent={
             search.isPending || typing ? (
               <LoadingState label="Searching the catalogue" />
-            ) : search.isError ? (
+            ) : search.isLoadingError ? (
               <ErrorState message={toAppError(search.error).message} onRetry={() => search.refetch()} />
             ) : mine.length ? undefined : (
               <View style={styles.noResults}>
@@ -311,6 +311,11 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
                 <View style={styles.more} accessibilityLiveRegion="polite">
                   <ActivityIndicator color={colors.ink} />
                   <Text style={styles.rowMeta}>Loading more…</Text>
+                </View>
+              ) : search.isFetchNextPageError ? (
+                <View style={styles.more} accessibilityLiveRegion="polite">
+                  <Text style={styles.rowMeta}>The rest didn’t load.</Text>
+                  <PillAction label="Try again" onPress={() => void search.fetchNextPage()} />
                 </View>
               ) : undefined
             ) : undefined

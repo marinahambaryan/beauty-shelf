@@ -813,3 +813,4 @@ Both are tested locally. The app works the same without them until they're deplo
 - **Signing back in to the same account loads afresh:** its screens wait for its data, as for any other account, instead of opening and having it emptied underneath them.
 - **A photo that couldn't be attached is said:** picking a catalogue product from the New product form now reports it, like the other parts that didn't save.
 - **One check for the connection at a time:** coming back to the app while offline asks at once without leaving a second repeating check behind.
+- **A refresh that fails keeps what's on the phone:** Home, Profile, the Diary, Archive and a product's page show "This didn't load" only when there's nothing saved to show; before, one failed answer from the server hid your products and a note being typed. When Search can't load its next page, it says so with Try again instead of ending there.

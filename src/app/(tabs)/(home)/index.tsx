@@ -346,7 +346,7 @@ export default function HomeScreen() {
 
         {library.isPending || shelf.isPending ? (
           <LoadingState label="Loading your routine" />
-        ) : library.isError ? (
+        ) : library.isLoadingError ? (
           <ErrorState message={toAppError(library.error).message} onRetry={() => library.refetch()} />
         ) : shelf.isError && !shelf.data ? (
           <ErrorState message={toAppError(shelf.error).message} onRetry={() => shelf.refetch()} />

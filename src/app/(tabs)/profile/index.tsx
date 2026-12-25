@@ -132,7 +132,7 @@ export default function ProfileScreen() {
   // Swipe a row left for its actions (D110); one row open at a time.
   const swipe = useSwipeActions(data);
   const hintSeen = useSwipeHintSeen();
-  const showList = !library.isPending && !library.isError && items.length > 0 && prefs.view === 'list';
+  const showList = !library.isPending && !library.isLoadingError && items.length > 0 && prefs.view === 'list';
   const first = items[0];
   const peekFirst = showList && !hintSeen && first !== undefined && swipeActions(first, status).length > 0;
   useEffect(() => {
@@ -265,7 +265,7 @@ export default function ProfileScreen() {
 
       {library.isPending ? (
         <LoadingState label="Loading your products" />
-      ) : library.isError ? (
+      ) : library.isLoadingError ? (
         <ErrorState message={toAppError(library.error).message} onRetry={() => library.refetch()} />
       ) : items.length === 0 ? (
         <View style={styles.empty}>

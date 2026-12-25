@@ -45,7 +45,7 @@ export default function DiaryScreen() {
       {events.data?.length ? <Text style={styles.lead}>Everything you did, newest first</Text> : null}
       {events.isPending || library.isPending ? (
         <LoadingState label="Loading your diary" />
-      ) : events.isError ? (
+      ) : events.isLoadingError ? (
         <ErrorState message={toAppError(events.error).message} onRetry={() => events.refetch()} />
       ) : !events.data?.length ? (
         <EmptyWords title="Nothing here yet" body="Add, open or finish a product and it shows up here." />
