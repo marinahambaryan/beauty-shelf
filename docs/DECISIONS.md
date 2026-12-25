@@ -770,3 +770,13 @@ With the phone's largest text sizes, words broke letter by letter, tabs overlapp
 - The `product-from-link` function reads pages in older encodings (windows-1251, euc-kr), so names from some Russian and Korean shops no longer come out garbled.
 
 Both are tested locally. The app works the same without them until they're deployed.
+
+## D119 · A second round of using the app (25 Dec 2026)
+
+- **Sheets close when you pull them down**, from the handle or, when everything fits, from anywhere on them. A short pull springs back.
+- **A product's ⋯ menu is a sheet** like Profile's, instead of the iPhone alert: Where is it? · **Add another one** · Archive (or Bring it back) · Remove from my products. Each row says what it does. Add another one is for a spare or another shade or size; a spare starts as not opened and off the routine shelf. A product's shades end with **Mine isn't listed**.
+- **"I have it now"** is a button on a product in Want.
+- **Two of the same:** Home doesn't ask about a second one you added on purpose. **Make it one** keeps the one you've had longer when both are in the same place, so its dates, place on the shelf and Diary stay (it could keep the new one).
+- **Home's reminders:** every answer now says what it did and has Undo, also Later, Skip, Still using it and Keep both, which hid the card for good without a word. An undone "Opened today" still leaves its line in the Diary; the database writes those.
+- **A shelf that didn't save** says so under the title, where it's always in sight, for 8 seconds. It was at the top of the page, scrolled away, so a product you added offline just jumped back to the tray.
+- **Small ones:** the Have tray lost a handle that did nothing; Archived rows show brand and shade and say nothing is deleted; Search's field and Browse tiles end at the page's edge; "Added to Have and the catalogue" is just "Added to Have", as a new product starts private (D88).

@@ -3,6 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Undo on every reminder, and an easier product menu**: each answer on Home's card says what it did and can be undone; sheets close when you pull them down; a product's menu has Add another one, for a spare or another shade; a product in Want has "I have it now". (D119)
 - **A night of using the app like a person**: dragging on the shelf no longer gets stuck, and the page scrolls while you carry a product; Undo puts a product back on its shelf with its note; leaving with unsaved changes asks first; date rows no longer fill themselves in; adding says when you already have it; Log out always works; offline and server errors say what's wrong. (D116)
 - **Large text stays readable**: text follows the phone's text size up to a limit, so nothing breaks apart or overlaps. (D117)
 - **Search ignores accents and apostrophes** ("loreal" finds L'Oréal), and names from older Russian and Korean shop pages are no longer garbled. Needs the `match_accents` migration and the `product-from-link` function, not on hosted yet. (D118)
