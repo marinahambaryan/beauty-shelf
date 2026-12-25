@@ -27,6 +27,7 @@ import { toAppError } from '@/lib/errors';
 import { setProfileSort, setProfileView, useProfilePrefs, type ProfileView } from '@/lib/profile-prefs';
 import { markSwipeHintSeen, useSwipeHintSeen } from '@/lib/swipe-hint';
 import { useToast } from '@/lib/toast';
+import { useToday } from '@/lib/use-today';
 import { colors, fonts, space, text } from '@/theme/tokens';
 
 const ROW_HEIGHT = 72;
@@ -67,6 +68,7 @@ export default function ProfileScreen() {
   const library = useLibrary();
   const prefs = useProfilePrefs();
   const shelf = useShelf();
+  useToday();
   const [status, setStatus] = useState<OwnershipStatus>(isStatus(params.view) ? params.view : 'owned');
   const [sortOpen, setSortOpen] = useState(false);
 

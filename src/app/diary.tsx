@@ -10,6 +10,7 @@ import { diaryGroups } from '@/domain/events';
 import { markDiarySeen } from '@/lib/diary-seen';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
+import { useToday } from '@/lib/use-today';
 import { colors, space, text } from '@/theme/tokens';
 
 /**
@@ -22,13 +23,15 @@ const LATEST = 100;
 export default function DiaryScreen() {
   const library = useLibrary();
   const events = useRecentEvents();
+  const today = useToday();
   const groups = useMemo(
     () =>
       diaryGroups(
         events.data ?? [],
         new Map((library.data ?? []).map((e) => [e.id, { name: e.name, imageUrl: e.imageUrl, category: e.category }])),
       ),
-    [events.data, library.data],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- worked out from today's date inside
+    [events.data, library.data, today],
   );
   const latest = events.data?.[0]?.at;
   useEffect(() => {

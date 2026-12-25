@@ -61,6 +61,7 @@ import { toAppError } from '@/lib/errors';
 import { anotherOne } from '@/lib/another-one';
 import { goBack } from '@/lib/navigation';
 import { showToast } from '@/lib/toast';
+import { useToday } from '@/lib/use-today';
 import { colors, fonts, radius, space, stone, text } from '@/theme/tokens';
 
 /** The editor keeps text fields as typed; they are validated on save. */
@@ -324,6 +325,7 @@ function Editor({
   const [menuOpen, setMenuOpen] = useState(false);
   const insets = useSafeAreaInsets();
   const update = useUpdateItem();
+  useToday();
   const archiver = useUpdateItem();
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => {

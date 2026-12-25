@@ -25,6 +25,7 @@ import { undismissCard, useDismissedCards } from '@/lib/dismissed-cards';
 import { toAppError } from '@/lib/errors';
 import { useReduceMotion } from '@/lib/reduce-motion';
 import { useHideTabBar } from '@/lib/tab-bar';
+import { useToday } from '@/lib/use-today';
 import { colors, fonts, space, stone, text } from '@/theme/tokens';
 
 /** How many of your Have products the empty routine shows as a peek. */
@@ -45,7 +46,10 @@ export default function HomeScreen() {
   const events = useRecentEvents();
   const dismissed = useDismissedCards();
   const data = useMemo(() => library.data ?? [], [library.data]);
-  const cards = useMemo(() => attentionCards(data, events.data ?? [], dismissed), [data, events.data, dismissed]);
+  // `today`: a new day has its own reminders, even when nothing else changed.
+  const today = useToday();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- worked out from today's date inside
+  const cards = useMemo(() => attentionCards(data, events.data ?? [], dismissed), [data, events.data, dismissed, today]);
 
   // Archived products (D37) are off the routine and out of Have.
   const owned = useMemo(() => data.filter((e) => e.ownershipStatus === 'owned' && !e.archivedAt), [data]);

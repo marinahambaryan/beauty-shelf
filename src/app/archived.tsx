@@ -13,6 +13,7 @@ import { archiveReasonLabel, restorePatch, type ArchiveReason } from '@/domain/l
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
 import { showToast } from '@/lib/toast';
+import { useToday } from '@/lib/use-today';
 import { colors, space, text } from '@/theme/tokens';
 
 type Filter = 'all' | ArchiveReason | 'none';
@@ -24,6 +25,7 @@ type Filter = 'all' | ArchiveReason | 'none';
 export default function ArchivedScreen() {
   const library = useLibrary();
   const update = useUpdateItem();
+  useToday();
   const [filter, setFilter] = useState<Filter>('all');
   const archived = useMemo(
     () => (library.data ?? []).filter((e) => e.archivedAt).sort((a, b) => (b.archivedAt ?? '').localeCompare(a.archivedAt ?? '')),
