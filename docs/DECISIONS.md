@@ -895,5 +895,5 @@ The rest of the design begun in D126: the product page, Want, Empties, Search an
 - **Search:** yours first; + puts it on your shelf as opened, and the message offers It's a spare and Undo.
 - **Profile:** numbers, All products, Diary, Your reviews, Archived. All products has the filter by kind that Home lost in D126.
 
-**Out of Have without touching Empties.** "I never had it" would also have to answer for the ones used up before. "Take it out of Have" only takes out the one you have now: with empties, the product goes back to used up with its old date, and its count stays. It needs `take_out_of_have` (`20261228000000`), because the trigger counts every change to used up. Without the function the app archives the product instead, and the count stays right too.
+**Out of Have without touching Empties.** "I never had it" would also have to answer for the ones used up before. "Take it out of Have" only takes out the one you have now: with empties, the product goes back to used up with its old date, and its count stays. It needs `take_out_of_have` (`20261226173707`, on hosted), because the trigger counts every change to used up. Without the function the app archives the product instead, and the count stays right too.
 

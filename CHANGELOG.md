@@ -4,7 +4,7 @@
 
 ### Changed
 - **Several of the same product**: a product's page shows them as one line of life: Buy again, spares, the one you're using, empties. **I got another one** asks where it goes, **Used up** offers to open your spare, or to buy it again (Add to Want, or Don't buy again). Two open ones of the same stand on My shelf as one with ×2. (D127)
-- **Take it out of Have**: in a product's ⋯ menu, for one you don't have after all. Empties stays as it was, and there's Undo. Needs the `take_out_of_have` migration, not on hosted yet; until then a product with empties goes to Archived instead. (D127)
+- **Take it out of Have**: in a product's ⋯ menu, for one you don't have after all. Empties stays as it was, and there's Undo. Uses the `take_out_of_have` migration (applied to hosted). (D127)
 - **Pages for Want and Empties**: Want has **Got it** on every product; Empties stand by month, with "Your 2nd" and how long each lasted. (D127)
 - **Search starts with yours**: products you have come first with where they are; + adds in one tap with **It's a spare** and Undo, and the black label moves it. Ratings show in results. (D127)
 - **Profile is new**: your numbers, All products (sorting, filters, dates, swipes), Diary by month, Your reviews and Archived. The Want · Have · Used up tabs are gone. (D127)
