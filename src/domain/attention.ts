@@ -1,4 +1,5 @@
 import type { ProductEvent } from '@/domain/events';
+import { normalize } from '@/domain/duplicates';
 import { archivePatch, dateLabel, daysUntil, expiresInLabel, expiresOn, monthsIn, timeLeftLabel, restorePatch, todayISO, type ItemPatch, type OwnershipStatus, type ProductCategory, type RepurchaseIntent, type UsageStatus } from '@/domain/library';
 
 /** What a card needs to know about a library entry. */
@@ -329,6 +330,9 @@ export function attentionCards(
       (a, b) => rank[a.ownershipStatus] - rank[b.ownershipStatus] || (a.createdAt ?? '').localeCompare(b.createdAt ?? ''),
     );
     if (!keep || !drop) continue;
+    // Two of one product is a spare or two open ones (D127), nothing to ask about. Only one you
+    // typed in under another name, that turned out to be this one, may be the same bottle twice.
+    if (![keep, drop].some((e) => e.typedName && normalize(e.typedName) !== normalize(e.name))) continue;
     const as = (e: AttentionEntry) => (e.typedName && e.typedName !== e.name ? ` as “${e.typedName}”` : '');
     const places =
       keep.ownershipStatus === drop.ownershipStatus

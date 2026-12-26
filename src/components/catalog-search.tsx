@@ -7,11 +7,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CatalogSearchResult } from '@/data/catalog';
 import type { LibraryEntry } from '@/data/library';
 import { useAddVariant } from '@/data/mutations';
-import { useCatalogCount, useCatalogSearchPages, useLibrary, useTopRated } from '@/data/queries';
+import { useCatalogCount, useCatalogSearchPages, useLibrary, useRatingSummary, useRoutineIds, useTopRated } from '@/data/queries';
 import type { TopRated } from '@/data/reviews';
 import { CATEGORIES, categoryLabel, ownershipLabel, type ProductCategory } from '@/domain/library';
 import { initialOf } from '@/domain/initial';
-import { entryByProduct, normalize, ownMatches } from '@/domain/duplicates';
+import { entryByProduct, normalize } from '@/domain/duplicates';
+import { findYours, productLine, yourProducts, type YourProduct } from '@/domain/products';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
 import { useRecentSearches } from '@/lib/recent-searches';
@@ -19,9 +20,13 @@ import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { colors, fonts, radius, space, text } from '@/theme/tokens';
 import { Icon } from './icons';
-import { AddSheet } from './add-sheet';
+import { AddSheet, AddWays } from './add-sheet';
+import { useBottles } from './bottle-actions';
+import { ProductLine } from './product-line';
+import { openItem } from './ProductRow';
+import { WordFilter } from './word-filter';
 import { Bottle } from './shelf';
-import { Chips, ErrorState, LoadingState, Notice, PillAction, Screen, TextAction, TopBar, TopStrip } from './ui';
+import { ErrorState, LoadingState, Notice, PillAction, Screen, TextAction, TopBar, TopStrip } from './ui';
 import { Text, TEXT_GROWS, TEXT_GROWS_LITTLE } from './text';
 
 /** The categories Search lets you browse, with what each holds. */
@@ -46,8 +51,8 @@ const webNoOutline = process.env.EXPO_OS === 'web' ? ({ outlineStyle: 'none' } a
  * Search the catalogue and add what you find: the Search tab, and the Add product page.
  * The search bar sits at the bottom, in reach of your thumb, and rides up with the
  * keyboard. Idle, the page offers recent searches, categories to browse and the
- * best-rated products. Searching lists brands, then products; + adds one to Have,
- * and anything already in your library shows where it is instead.
+ * best-rated products. Searching lists yours first, then brands and the catalogue (D127); + adds
+ * one to your shelf, and anything you have already shows where it is instead.
  */
 export function CatalogSearch({ modal = false }: { modal?: boolean }) {
   const insets = useSafeAreaInsets();
@@ -64,7 +69,7 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
   const library = useLibrary();
   const topRated = useTopRated();
   const { recent, remember, clear } = useRecentSearches();
-  const results = useMemo(() => (showResults ? (search.data?.pages.flat() ?? []) : []), [search.data, showResults]);
+  const found = useMemo(() => (showResults ? (search.data?.pages.flat() ?? []) : []), [search.data, showResults]);
   const typing = query.trim() !== settled;
 
   // Which catalogue products are already in the library, and how.
@@ -77,28 +82,53 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
     const q = plain(settled);
     if (!q) return [];
     const counts = new Map<string, number>();
-    for (const r of results) if (plain(r.brand).includes(q)) counts.set(r.brand, (counts.get(r.brand) ?? 0) + 1);
+    for (const r of found) if (plain(r.brand).includes(q)) counts.set(r.brand, (counts.get(r.brand) ?? 0) + 1);
     return [...counts].filter(([b]) => plain(b) !== q).slice(0, 3);
-  }, [results, settled]);
+  }, [found, settled]);
 
-  const mine = useMemo(() => (showResults ? ownMatches(library.data ?? [], settled, category) : []), [library.data, settled, category, showResults]);
+  // Yours first (D127), one row each however many you have. What you add from this list stays where
+  // you tapped it, instead of jumping up to Yours.
+  const [justAdded, setJustAdded] = useState<ReadonlySet<string>>(new Set());
+  const routine = useRoutineIds();
+  const products = useMemo(() => yourProducts(library.data ?? [], routine), [library.data, routine]);
+  const mine = useMemo(
+    () => (showResults ? findYours(products, settled, category).filter((p) => !justAdded.has(p.entry.productId ?? '')) : []),
+    [products, settled, category, showResults, justAdded],
+  );
+  const results = useMemo(() => {
+    const above = new Set(mine.map((p) => p.entry.productId));
+    return found.filter((r) => !above.has(r.productId));
+  }, [found, mine]);
+  const others = total === null ? null : Math.max(results.length, total - new Set(mine.flatMap((p) => (p.entry.productId && p.entry.productIsPublic !== false ? [p.entry.productId] : []))).size);
+  /** The same product may be here in two shades. */
+  const rowsOf = (productId: string) => products.filter((p) => p.entry.productId === productId);
 
+  const bottles = useBottles();
   const quickAdd = useAddVariant();
   // Several can be on their way at once: each shows its own progress, and one that fails is named.
   const [adding, setAdding] = useState<ReadonlySet<string>>(new Set());
   const [notAdded, setNotAdded] = useState<string | null>(null);
-  // + adds a single-shade product straight away to Have; with shades or sizes, pick one first.
+  // + adds a single-shade product straight away, as open; with shades or sizes, pick one first.
   const add = (r: CatalogSearchResult) => {
     if (settled) remember(settled);
     const variantId = r.defaultVariantId;
-    if (variantId) {
-      setNotAdded(null);
-      setAdding((now) => new Set(now).add(variantId));
-      quickAdd
-        .mutateAsync({ variantId, status: 'owned', notes: null })
-        .catch((e: unknown) => setNotAdded(`${r.name}: ${toAppError(e).message}`))
-        .finally(() => setAdding((now) => new Set([...now].filter((id) => id !== variantId))));
-    } else router.push({ pathname: '/add/[productId]', params: { productId: r.productId } });
+    if (!variantId) return router.push({ pathname: '/add/[productId]', params: { productId: r.productId } });
+    setNotAdded(null);
+    setAdding((now) => new Set(now).add(variantId));
+    setJustAdded((now) => new Set(now).add(r.productId));
+    quickAdd
+      .mutateAsync({ variantId, status: 'owned', notes: null })
+      .then(({ libraryItemId }) => bottles.sayAdded(libraryItemId))
+      .catch((e: unknown) => setNotAdded(`${r.name}: ${toAppError(e).message}`))
+      .finally(() => setAdding((now) => new Set([...now].filter((id) => id !== variantId))));
+  };
+  // The black label: with only one of it, it moves right here; with more to it, its page has the rest.
+  const change = (productId: string) => {
+    const rows = rowsOf(productId);
+    const p = rows[0];
+    const existing = inLibrary.get(productId);
+    if (p && rows.length === 1 && !p.empties && p.open.length + p.spares.length + Number(p.entry.ownershipStatus === 'wishlist') === 1) return bottles.askWhere(p.entry);
+    if (existing) openItem(existing.id);
   };
   const open = (productId: string) => {
     if (settled) remember(settled);
@@ -128,7 +158,9 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
   // "can't find it? add it here" (D92): its own fixed place above the search bar while there are
   // results to look through. The list scrolls only above it, so nothing ever goes under it.
   const [addOpen, setAddOpen] = useState(false);
-  const showAdd = showResults;
+  // With nothing found, the ways to add it are on the page itself.
+  const nothing = showResults && !typing && !search.isPending && !search.isError && !results.length && !mine.length;
+  const showAdd = showResults && !nothing;
   const addBottom = barBottom + BAR_HEIGHT + space.sm;
 
   return (
@@ -217,9 +249,10 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
           renderItem={({ item: r }) => (
             <ResultRow
               result={r}
-              existing={inLibrary.get(r.productId)}
+              where={whereIs(rowsOf(r.productId), inLibrary.get(r.productId))}
               onPress={() => open(r.productId)}
               onAdd={() => add(r)}
+              onChange={() => change(r.productId)}
               adding={r.defaultVariantId !== null && adding.has(r.defaultVariantId)}
             />
           )}
@@ -233,17 +266,37 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
           ListHeaderComponent={
             <View style={styles.listHead}>
               {modal ? <TopBar onBack={() => goBack()} icon="close" backLabel="Close" title="Add product" /> : null}
-              {/* A category chosen here or in Browse becomes the tag in the search bar (D74). */}
-              {category ? null : (
-                <Chips
-                  scroll
-                  options={CATEGORIES.map((c) => ({ value: c, label: categoryLabel[c] }))}
-                  value={category}
-                  onChange={setCategory}
-                  onClear={() => setCategory(null)}
-                  accessibilityLabel="Category"
-                />
-              )}
+              <WordFilter
+                label="Category"
+                options={[{ value: 'all' as const, label: 'All' }, ...CATEGORIES.map((c) => ({ value: c, label: categoryLabel[c] }))]}
+                value={category ?? 'all'}
+                onChange={(c) => setCategory(c === 'all' ? null : c)}
+              />
+              {mine.length ? (
+                <View>
+                  <Text style={styles.kicker} accessibilityRole="header">
+                    YOURS
+                  </Text>
+                  {mine.map((p) => (
+                    <ProductLine
+                      key={p.key}
+                      product={p.entry}
+                      sub={productLine(p, true)}
+                      onPress={() => {
+                        remember(settled);
+                        openItem(p.entry.id);
+                      }}
+                      right={
+                        <AddRound
+                          label={p.open.length || p.spares.length || p.empties ? `Got another ${p.entry.name}` : `Got ${p.entry.name}`}
+                          onPress={() => (p.open.length || p.spares.length || p.empties ? bottles.gotAnother(p.entry) : bottles.gotIt(p.entry))}
+                          busy={bottles.busy}
+                        />
+                      }
+                    />
+                  ))}
+                </View>
+              ) : null}
               {brands.length ? (
                 <View style={styles.group}>
                   <Text style={styles.kicker} accessibilityRole="header">
@@ -268,29 +321,9 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
                   ))}
                 </View>
               ) : null}
-              {mine.length ? (
-                <View style={styles.group}>
-                  <Text style={styles.kicker} accessibilityRole="header">
-                    ONLY YOURS
-                  </Text>
-                  {mine.map((e) => (
-                    <ResultRow
-                      key={e.id}
-                      result={{ productId: e.id, brand: e.brand, name: e.name, category: e.category, imageUrl: e.imageUrl, variantCount: 1, defaultVariantId: null }}
-                      existing={e}
-                      onPress={() => {
-                        remember(settled);
-                        router.push({ pathname: '/item/[id]', params: { id: e.id } });
-                      }}
-                      onAdd={() => {}}
-                      adding={false}
-                    />
-                  ))}
-                </View>
-              ) : null}
               {results.length ? (
                 <Text style={styles.kicker} accessibilityRole="header">
-                  {`${(category ? categoryLabel[category] : 'Products').toUpperCase()}${total !== null ? ` · ${total}` : ''}`}
+                  {`${settled ? 'IN THE CATALOGUE' : (category ? categoryLabel[category] : 'Products').toUpperCase()}${others !== null ? ` · ${others}` : ''}`}
                 </Text>
               ) : null}
             </View>
@@ -306,13 +339,14 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
                   {settled ? `No results for “${settled}”${category ? ` in ${categoryLabel[category]}` : ''}` : `Nothing in ${category ? categoryLabel[category] : 'the catalogue'} yet`}
                 </Text>
                 <Text style={styles.noResultsBody}>
-                  {!settled ? 'Add the first one with the + below.' : category ? 'It may be in another category.' : 'It’s not in Beauty Shelf yet. Add it with the + below.'}
+                  {settled && category ? 'It may be in another category. Or add it yourself: it’s in your products right away.' : 'Add it yourself. It’s in your products right away.'}
                 </Text>
                 {settled && category ? (
                   <View style={styles.everywhere}>
                     <PillAction label="Search all categories" onPress={() => setCategory(null)} />
                   </View>
                 ) : null}
+                <AddWays name={settled} category={category} />
               </View>
             )
           }
@@ -334,6 +368,7 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
         />
       )}
       {showResults ? <TopStrip /> : null}
+      {bottles.sheet}
 
       {/* By the search bar, in sight however far down the list the + was. */}
       {showAdd && notAdded ? (
@@ -370,19 +405,6 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
       <View style={[styles.barRow, showCancel && styles.barRowCancel, { bottom: barBottom }]}>
         <View style={[styles.bar, focused && styles.barFocused]}>
           <Icon name="search" size={19} strokeWidth={1.9} />
-          {/* Searching inside a category (D74): the category as a tag in the bar; × leaves it. */}
-          {category ? (
-            <Pressable
-              onPress={() => setCategory(null)}
-              accessibilityRole="button"
-              accessibilityLabel={`Searching in ${categoryLabel[category]}. Remove`}
-              hitSlop={6}
-              style={({ pressed }) => [styles.scope, pressed && styles.pressed]}
-            >
-              <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.scopeLabel}>{categoryLabel[category]}</Text>
-              <Icon name="close" size={11} color={colors.ground} strokeWidth={2.6} />
-            </Pressable>
-          ) : null}
           <TextInput
             selectionColor={colors.ink}
             maxFontSizeMultiplier={TEXT_GROWS}
@@ -395,7 +417,7 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             onSubmitEditing={() => remember(query)}
-            placeholder={category ? 'Search' : 'Products and brands'}
+            placeholder={category ? `Search ${categoryLabel[category].toLowerCase()}` : 'Products and brands'}
             placeholderTextColor={colors.inkMuted}
             accessibilityLabel="Search products and brands"
             autoFocus={modal}
@@ -448,57 +470,90 @@ function Thumb({ uri, category, name }: { uri: string | null; category: ProductC
 /** For VoiceOver: "already in Have", "already archived". */
 const alreadyIn = (where: string) => (where === 'Archived' ? 'already archived' : `already in ${where}`);
 
+/** The black label on something you have already: where it is now. */
+function whereIs(rows: readonly YourProduct<LibraryEntry>[], existing: LibraryEntry | undefined): string | null {
+  if (!existing) return null;
+  if (rows.some((p) => p.open.length)) return 'On shelf';
+  if (rows.some((p) => p.spares.length)) return 'Spare';
+  if (rows.some((p) => p.wanted)) return ownershipLabel.wishlist;
+  if (rows.length) return ownershipLabel.finished;
+  return 'Archived';
+}
+
+function AddRound({ label, hint, onPress, busy }: { label: string; hint?: string; onPress: () => void; busy: boolean }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={busy}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      accessibilityState={{ busy }}
+      style={({ pressed }) => [styles.add, pressed && styles.pressed]}
+    >
+      {busy ? <ActivityIndicator color={colors.ink} /> : <Icon name="plus" size={18} strokeWidth={2.4} />}
+    </Pressable>
+  );
+}
+
 function ResultRow({
   result,
-  existing,
+  where,
   onPress,
   onAdd,
+  onChange,
   adding,
 }: {
   result: CatalogSearchResult;
-  existing: LibraryEntry | undefined;
+  /** "On shelf", when you have it. */
+  where: string | null;
   onPress: () => void;
   onAdd: () => void;
+  /** The label was tapped: put it somewhere else. */
+  onChange: () => void;
   adding: boolean;
 }) {
-  const where = existing ? (existing.archivedAt ? 'Archived' : ownershipLabel[existing.ownershipStatus]) : null;
-  // The + sits beside the row's button, not inside it: a button can't contain a button.
+  const { data: rated } = useRatingSummary(result.productId);
+  const average = rated?.ratings ? rated.average : null;
   return (
-    <View style={styles.resultRow}>
-      <Pressable
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel={[result.brand, result.name, where ? alreadyIn(where) : null].filter(Boolean).join(', ')}
-        accessibilityHint={existing ? 'Opens the one you already have' : 'Opens the product'}
-        style={({ pressed }) => [styles.row, styles.flex, pressed && styles.pressed]}
-      >
-        <Thumb uri={result.imageUrl} category={result.category} name={result.name} />
-        <View style={styles.flex}>
-          <Text style={styles.rowMeta} numberOfLines={1}>
-            {result.brand}
-          </Text>
-          <Text style={styles.rowName} numberOfLines={2}>
-            {result.name}
-          </Text>
+    <ProductLine
+      product={result}
+      lines={2}
+      onPress={onPress}
+      hint={[categoryLabel[result.category], average ? `rated ${average} by ${rated!.ratings}` : null, where ? `you have it: ${where}` : null].filter(Boolean).join(', ')}
+      sub={
+        <View style={styles.rated}>
+          <Text style={styles.rowMeta}>{`${categoryLabel[result.category]} · `}</Text>
+          {average ? (
+            <>
+              <Icon name="star" size={12} filled />
+              <Text style={styles.ratedValue}>{average.toFixed(1)}</Text>
+              <Text style={styles.rowMeta}>{`(${rated!.ratings})`}</Text>
+            </>
+          ) : (
+            // Nothing until it's known: "No ratings yet" shouldn't blink on every row.
+            <Text style={styles.rowMeta}>{rated ? 'No ratings yet' : ''}</Text>
+          )}
         </View>
-      </Pressable>
-      {where ? (
-        <View style={styles.status}>
-          <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.statusLabel}>{where}</Text>
-        </View>
-      ) : (
-        <Pressable
-          onPress={onAdd}
-          disabled={adding}
-          accessibilityRole="button"
-          accessibilityLabel={`Add ${result.name}`}
-          accessibilityHint={result.defaultVariantId ? 'Adds it to Have' : 'Choose a shade or size first'}
-          style={({ pressed }) => [styles.add, pressed && styles.pressed]}
-        >
-          {adding ? <ActivityIndicator color={colors.ink} /> : <Icon name="plus" size={18} strokeWidth={2.4} />}
-        </Pressable>
-      )}
-    </View>
+      }
+      right={
+        where ? (
+          <Pressable
+            onPress={onChange}
+            accessibilityRole="button"
+            accessibilityLabel={`${where}. Change where ${result.name} is`}
+            hitSlop={8}
+            style={({ pressed }) => [styles.status, pressed && styles.pressed]}
+          >
+            <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.statusLabel}>
+              {where}
+            </Text>
+          </Pressable>
+        ) : (
+          <AddRound label={`Add ${result.name}`} hint={result.defaultVariantId ? 'Adds it to your shelf' : 'Choose a shade or size first'} onPress={onAdd} busy={adding} />
+        )
+      }
+    />
   );
 }
 
@@ -562,17 +617,6 @@ const styles = StyleSheet.create({
   hiddenHeading: { position: 'absolute', top: 0, left: 0, width: 1, height: 1, overflow: 'hidden', color: 'transparent' },
   listHead: { gap: space.xl, marginBottom: space.sm },
   more: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, minHeight: 56 },
-  scope: {
-    height: 30,
-    paddingLeft: 10,
-    paddingRight: 7,
-    borderRadius: radius.full,
-    backgroundColor: colors.ink,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  scopeLabel: { ...text.caption, fontFamily: fonts.semibold, color: colors.ground },
   root: { flex: 1, backgroundColor: colors.ground },
   flex: { flex: 1 },
   pressed: { opacity: 0.55 },
@@ -611,7 +655,8 @@ const styles = StyleSheet.create({
   browseName: { ...text.label, color: colors.ink },
   browseHint: { ...text.small, color: colors.inkSoft },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.xs },
-  resultRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderBottomWidth: 1, borderColor: colors.rule },
+  rated: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 1 },
+  ratedValue: { ...text.smallStrong, color: colors.ink },
   thumb: { width: 46, height: 46, borderRadius: 10, backgroundColor: colors.tile, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   rowName: { ...text.label, color: colors.ink },
   rowMeta: { ...text.small, color: colors.inkSoft },

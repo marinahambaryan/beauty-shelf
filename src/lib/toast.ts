@@ -11,6 +11,8 @@ export type Toast = {
   key: number;
   message: string;
   button?: ToastButton;
+  /** A second thing to do about it, under the message: "It’s a spare" (D127). */
+  more?: ToastButton;
   /** It went without its button being tapped: its time was up, or another message took its place. */
   onGone?: () => void;
 };
@@ -21,9 +23,9 @@ const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
 /** With a button ("Try again", D124), it stays a little longer. */
-export function showToast(message: string, button?: ToastButton, onGone?: () => void): number {
+export function showToast(message: string, button?: ToastButton, onGone?: () => void, more?: ToastButton): number {
   const before = current;
-  current = { key: ++lastKey, message, button, onGone };
+  current = { key: ++lastKey, message, button, more, onGone };
   emit();
   before?.onGone?.();
   return lastKey;
@@ -39,11 +41,11 @@ export function hideToast(key?: number) {
 }
 
 /** Its button was tapped: hides it without `onGone`, then does what the button says. */
-export function pressToast() {
+export function pressToast(which: 'button' | 'more' = 'button') {
   const before = current;
   current = null;
   emit();
-  before?.button?.onPress();
+  before?.[which]?.onPress();
 }
 
 export const showingToast = () => current?.message ?? null;

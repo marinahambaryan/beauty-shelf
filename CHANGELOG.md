@@ -3,6 +3,11 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
+- **Several of the same product**: a product's page shows them as one line of life: Buy again, spares, the one you're using, empties. **I got another one** asks where it goes, **Used up** offers to open your spare, or to buy it again (Add to Want, or Don't buy again). Two open ones of the same stand on My shelf as one with ×2. (D127)
+- **Take it out of Have**: in a product's ⋯ menu, for one you don't have after all. Empties stays as it was, and there's Undo. Needs the `take_out_of_have` migration, not on hosted yet; until then a product with empties goes to Archived instead. (D127)
+- **Pages for Want and Empties**: Want has **Got it** on every product; Empties stand by month, with "Your 2nd" and how long each lasted. (D127)
+- **Search starts with yours**: products you have come first with where they are; + adds in one tap with **It's a spare** and Undo, and the black label moves it. Ratings show in results. (D127)
+- **Profile is new**: your numbers, All products (sorting, filters, dates, swipes), Diary by month, Your reviews and Archived. The Want · Have · Used up tabs are gone. (D127)
 - **My shelf**: Home shows your routine, what else is open, a drawer with your spares, and Empties and Want. Tap the drawer to open a spare. + adds a product, and editing is only for the routine: tap a product there to write its note. The filter by kind is gone for now. (D126)
 - **Undo after removing a product**: "Removed …" has Undo for 8 seconds, which brings back everything: notes, dates, its place in your routine and its Diary lines. A public product you added stays in the catalogue when you remove it from yours, and "I never had it" clears its opening and pack dates. D125
 - **No page just for a message**: when a product, collection or routine isn't there any more, or didn't load, its page closes itself. You're back where you tapped, and a message at the bottom says why, with **Try again** when it didn't load. (D124)

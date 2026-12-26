@@ -881,3 +881,19 @@ Marina's choice, from the mocks. The first step of the new design for having sev
 **Edit mode is only for the routine.** Tap a product to write its note; the dashed note pills (D73) are gone and notes stay handwritten while you edit. The tray holds what's open; a spare is opened first.
 
 **The kinds above the routine (D78) are gone.** The design moves the filter to a list of all products, which is a later step; until then there's no filter by kind.
+
+## D127 · Several of the same product, everywhere (26 Dec 2026)
+The rest of the design begun in D126: the product page, Want, Empties, Search and Profile. Marina asked to build everything already decided on the mocks. A routine of 20, daily logging, "getting ready" and friends are still open and are not built.
+
+**No numbers on products.** Several of the same shade or size are told apart by what they are (a spare, in use, an empty), not by #1 and #2.
+
+- **Product page (Yours):** Buy again, spares, using now, empties, each with one button (`bottle-timeline.tsx`, `bottle-actions.tsx`). The routine button and its note sit above it. The status chips (ItemPlaces) are gone.
+- **Used up** asks at most one thing: open your spare, which takes the same place in the routine; or, with none left, buy it again or not. It asks neither when it's already in Want or marked Don't buy again. Before a spare is offered, it's saved as unopened, or it would count as the one in use.
+- **Another one** is a personal product linked to the same shade, since a person can have a catalogue shade only once. That goes through `add_to_catalogue`, so it counts towards its limit of 40 a day.
+- **Two open ones** stand as one with ×2 on My shelf.
+- **Empties** come from the Diary's events, by month. An empty with no event still shows, without a date if none was saved.
+- **Search:** yours first; + puts it on your shelf as opened, and the message offers It's a spare and Undo.
+- **Profile:** numbers, All products, Diary, Your reviews, Archived. All products has the filter by kind that Home lost in D126.
+
+**Out of Have without touching Empties.** "I never had it" would also have to answer for the ones used up before. "Take it out of Have" only takes out the one you have now: with empties, the product goes back to used up with its old date, and its count stays. It needs `take_out_of_have` (`20261228000000`), because the trigger counts every change to used up. Without the function the app archives the product instead, and the count stays right too.
+

@@ -14,7 +14,6 @@ import { AuthProvider, useAuth } from '@/lib/auth';
 import { reportFailure, retryRead } from '@/lib/connectivity';
 import { env } from '@/lib/env';
 import { useAccountCache } from '@/lib/query-persist';
-import { supabase } from '@/lib/supabase';
 import { tellUnseenFailures } from '@/lib/unseen-failures';
 import { fontAssets } from '@/theme/fonts';
 import { colors } from '@/theme/tokens';
@@ -77,16 +76,6 @@ export default function RootLayout() {
   );
 }
 
-/**
- * Where a fresh sign-in lands: Profile while the library is empty (that's where "Add a product"
- * is), Home once there's something in it. Opening the app with a saved sign-in keeps its route.
- */
-async function landAfterSignIn() {
-  if (!supabase) return;
-  const { count, error } = await supabase.from('library_items').select('id', { count: 'exact', head: true });
-  router.replace(!error && count === 0 ? '/(tabs)/profile' : '/(tabs)/(home)');
-}
-
 function RootNavigator() {
   const { session, ready } = useAuth();
   const userId = session?.user.id ?? null;
@@ -101,7 +90,8 @@ function RootNavigator() {
     const before = lastUser.current;
     lastUser.current = userId;
     if (before === undefined || !userId || before === userId) return;
-    if (!resetting) void landAfterSignIn();
+    // A fresh sign-in lands on My shelf; opening the app with a saved one keeps its page.
+    if (!resetting) router.replace('/(tabs)/(home)');
   }, [ready, userId, resetting]);
 
   useEffect(() => {
@@ -128,6 +118,10 @@ function RootNavigator() {
         <Stack.Screen name="settings" />
         <Stack.Screen name="archived" />
         <Stack.Screen name="spares" />
+        <Stack.Screen name="want" />
+        <Stack.Screen name="empties" />
+        <Stack.Screen name="products" />
+        <Stack.Screen name="your-reviews" />
         <Stack.Screen name="diary" />
         <Stack.Screen name="collection/[id]" />
         <Stack.Screen name="collection/new" options={{ presentation: 'modal' }} />

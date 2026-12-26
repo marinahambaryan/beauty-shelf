@@ -240,6 +240,23 @@ export async function putLastOnShelf(db: Supabase, libraryItemId: string, shownI
   await saveShelfLayout(db, shelf, placements, shelf?.name);
 }
 
+/** Saves every shelf this product stands on, changed by `change`. Read here, so its version is the latest. */
+async function changeShelvesWith(db: Supabase, libraryItemId: string, change: (now: ShelfPlacement[]) => ShelfPlacement[]) {
+  const shelves = (await listCollections(db)).filter((c) => c.type === 'shelf' && c.items.some((i) => i.libraryItemId === libraryItemId));
+  for (const shelf of shelves) {
+    const now = shelf.items.flatMap((i): ShelfPlacement[] => (i.libraryItemId ? [{ libraryItemId: i.libraryItemId, note: i.note }] : []));
+    await saveShelfLayout(db, shelf, change(now), shelf.name);
+  }
+}
+
+/** Takes a product off your shelf; it stays in Have. */
+export const takeOffShelves = (db: Supabase, libraryItemId: string) =>
+  changeShelvesWith(db, libraryItemId, (now) => now.filter((p) => p.libraryItemId !== libraryItemId));
+
+/** Writes, or removes, the note on the glass above it. */
+export const noteOnShelves = (db: Supabase, libraryItemId: string, note: string | null) =>
+  changeShelvesWith(db, libraryItemId, (now) => now.map((p) => (p.libraryItemId === libraryItemId ? { ...p, note } : p)));
+
 /**
  * Saves the whole shelf — which products, their order and the note on each — in one
  * version-checked call. Saving a shelf that doesn't exist yet creates it with `name`.

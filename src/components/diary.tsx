@@ -28,8 +28,7 @@ const ICON: Record<ProductEventType, IconName> = {
 const TILE = { w: 44, h: 52 };
 
 /**
- * The diary on Home: everything you did, newest first, under Today, Yesterday, This week and
- * Earlier. Each row is the product's picture with what happened as a badge, a few grey words
+ * The diary: everything you did, newest first, month by month. Each row is the product's picture with what happened as a badge, a few grey words
  * and the short name; the same thing done to several products on one day folds into one row
  * that opens to show them (D48).
  */
@@ -55,7 +54,7 @@ export function Diary({ groups }: { groups: DiaryGroup[] }) {
       {groups.map((g) => (
         <View key={g.key}>
           <Text style={styles.groupTitle} accessibilityRole="header">
-            {g.title.toUpperCase()}
+            {g.title}
           </Text>
           {g.rows.map((r) => {
             if (r.kind === 'one') return <EntryRow key={r.entry.id} entry={r.entry} />;
@@ -104,7 +103,8 @@ export function Diary({ groups }: { groups: DiaryGroup[] }) {
   );
 }
 
-function EntryRow({ entry: e }: { entry: DiaryEntry }) {
+/** One line of the Diary; Profile shows the latest three. */
+export function EntryRow({ entry: e }: { entry: DiaryEntry }) {
   return (
     <Pressable
       onPress={() => openItem(e.libraryItemId)}
@@ -150,7 +150,7 @@ function Picture({ entry: e, type }: { entry: DiaryEntry; type: ProductEventType
 
 const styles = StyleSheet.create({
   groups: { gap: 14 },
-  groupTitle: { ...text.kicker, color: colors.inkSoft, marginBottom: 2 },
+  groupTitle: { ...text.section, color: colors.ink, marginBottom: 2 },
   row: {
     minHeight: 64,
     flexDirection: 'row',

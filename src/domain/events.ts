@@ -15,6 +15,8 @@ export type ProductEvent = {
   /** Archived: why, and who has it when lent (D37). */
   reason?: string | null;
   lentTo?: string | null;
+  /** Opened: the day it was opened, which can be before the day you said so. */
+  openedOn?: string | null;
 };
 
 const place = (s: OwnershipStatus | null) => (s ? ownershipLabel[s] : 'your library');
@@ -110,7 +112,7 @@ export type DiaryEntry = EventParts & {
   id: string;
   libraryItemId: string;
   type: ProductEventType;
-  /** "9:40" today and yesterday, "Mon" this week, then a date ("2 Nov"). */
+  /** "Today", "Yesterday", then a date ("2 Nov"). */
   time: string;
   /** The whole line with its day, for screen readers. */
   label: string;
@@ -130,7 +132,8 @@ export type DiaryEntry = EventParts & {
 export type DiaryRow =
   | { kind: 'one'; entry: DiaryEntry }
   | { kind: 'many'; id: string; verb: string; type: ProductEventType; time: string; label: string; entries: DiaryEntry[] };
-export type DiaryGroup = { key: 'today' | 'yesterday' | 'week' | 'earlier'; title: string; entries: DiaryEntry[]; rows: DiaryRow[] };
+/** One month: "2026-12", titled "December", or "December 2025" when it isn't this year's. */
+export type DiaryGroup = { key: string; title: string; entries: DiaryEntry[]; rows: DiaryRow[] };
 /** What the Diary needs to know about a product: its name, and its picture when it has one. */
 export type DiaryProduct = {
   name: string;
@@ -140,23 +143,23 @@ export type DiaryProduct = {
   category?: ProductCategory;
 };
 
-const GROUP_TITLES: Record<DiaryGroup['key'], string> = {
-  today: 'Today',
-  yesterday: 'Yesterday',
-  week: 'This week',
-  earlier: 'Earlier',
-};
+/** "December", or "December 2025" when it isn't this year's. `month` is "2026-12". */
+export function monthTitle(month: string, now: Date = new Date()): string {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  return new Date(y, m - 1, 1).toLocaleDateString('en-GB', { month: 'long', ...(y === now.getFullYear() ? {} : { year: 'numeric' }) });
+}
 
 /**
- * The diary: your events, newest first, under Today, Yesterday, This week and Earlier.
- * Events for products no longer in your library are left out. Empty groups are dropped.
+ * The diary: your events, newest first, month by month. Events for products no longer in your
+ * library are left out. `lasted`: how long a used-up one lasted, by the event's id ("11 weeks").
  */
 export function diaryGroups(
   events: readonly ProductEvent[],
   products: ReadonlyMap<string, string | DiaryProduct>,
   now: Date = new Date(),
+  lasted: ReadonlyMap<string, string> = new Map(),
 ): DiaryGroup[] {
-  const groups = new Map<DiaryGroup['key'], DiaryEntry[]>();
+  const groups = new Map<string, DiaryEntry[]>();
   const sorted = [...events].sort((a, b) => b.at.localeCompare(a.at));
   for (const e of sorted) {
     const found = products.get(e.libraryItemId);
@@ -166,37 +169,29 @@ export function diaryGroups(
     const name = `${product.name}${shade}`;
     const then = new Date(e.at);
     const days = Math.round((startOfDay(now) - startOfDay(then)) / DAY);
-    const key: DiaryGroup['key'] = days <= 0 ? 'today' : days === 1 ? 'yesterday' : days < 7 ? 'week' : 'earlier';
-    // Times only for today; yesterday's header already says the day (D48).
     const time =
-      key === 'today'
-        ? `${then.getHours()}:${String(then.getMinutes()).padStart(2, '0')}`
-        : key === 'yesterday'
-          ? ''
-        : key === 'week'
-          ? then.toLocaleDateString('en-GB', { weekday: 'short' })
-          : whenLabel(e.at, now);
+      days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : then.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
     const parts = eventParts(e, name);
-    const line = parts.before + parts.product + parts.after;
+    const after = lasted.get(e.id);
+    const line = `${parts.before}${parts.product}${parts.after}${after ? ` after ${after}` : ''}`;
+    const day = `${then.getFullYear()}-${String(then.getMonth() + 1).padStart(2, '0')}-${String(then.getDate()).padStart(2, '0')}`;
     const entry: DiaryEntry = {
       ...parts,
       id: e.id,
       libraryItemId: e.libraryItemId,
       type: e.type,
       time,
-      label: `${line}, ${key === 'today' ? `today at ${time}` : key === 'yesterday' ? 'yesterday' : key === 'week' ? whenLabel(e.at, now) : time}`,
-      verb: eventVerb(e),
+      label: `${line}, ${whenLabel(e.at, now)}`,
+      verb: `${eventVerb(e)}${after ? ` after ${after}` : ''}`,
       short: `${shortName(product.name)}${shade}`,
       imageUrl: product.imageUrl ?? null,
       category: product.category ?? 'other',
-      day: `${then.getFullYear()}-${String(then.getMonth() + 1).padStart(2, '0')}-${String(then.getDate()).padStart(2, '0')}`,
+      day,
     };
+    const key = day.slice(0, 7);
     groups.set(key, [...(groups.get(key) ?? []), entry]);
   }
-  return (['today', 'yesterday', 'week', 'earlier'] as const).flatMap((key) => {
-    const entries = groups.get(key);
-    return entries ? [{ key, title: GROUP_TITLES[key], entries, rows: foldRows(entries) }] : [];
-  });
+  return [...groups].map(([key, entries]) => ({ key, title: monthTitle(key, now), entries, rows: foldRows(entries) }));
 }
 
 /** Folds events next to each other that did the same thing on the same day into one row. */

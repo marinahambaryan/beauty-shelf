@@ -7,9 +7,12 @@ const dismiss = () => hideToast();
 export function GlobalToast() {
   const toast = useToast();
   if (!toast) return null;
-  const { button } = toast;
+  const { button, more } = toast;
   // Undo sits beside the message, as it does after a swipe on Profile.
-  const undo = button?.label === 'Undo' ? pressToast : undefined;
-  const buttons = button && !undo ? [{ label: button.label, onPress: pressToast }] : undefined;
+  const undo = button?.label === 'Undo' ? () => pressToast() : undefined;
+  const buttons = [
+    ...(button && !undo ? [{ label: button.label, onPress: () => pressToast() }] : []),
+    ...(more ? [{ label: more.label, onPress: () => pressToast('more') }] : []),
+  ];
   return <ActionToast key={toast.key} message={toast.message} undo={undo} buttons={buttons} onDismiss={dismiss} seconds={button ? 8 : 4} />;
 }

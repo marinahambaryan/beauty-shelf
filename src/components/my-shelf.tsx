@@ -2,12 +2,12 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { LibraryEntry } from '@/data/library';
-import type { OwnershipStatus } from '@/domain/library';
+import { ownershipLabel } from '@/domain/library';
 import { spareCount, type SpareGroup } from '@/domain/my-shelf';
-import { colors, fonts, radius, space, text } from '@/theme/tokens';
+import { colors, radius, space, text } from '@/theme/tokens';
 import { Icon, STATUS_ICON } from './icons';
 import { openItem } from './ProductRow';
-import { Bottle, ledgesOf, ShelfLedge, type ShelfProduct } from './shelf';
+import { Bottle, ledgesOf, ShelfLedge, Times, type ShelfProduct } from './shelf';
 import { Text, TEXT_GROWS_LITTLE } from './text';
 
 /** Ledges of Also open on My shelf; the rest is behind See all, so the drawer stays in reach. */
@@ -18,11 +18,9 @@ const TILE_PHOTOS = 3;
 
 const describe = (e: LibraryEntry) => [e.brand, e.name, e.variant].filter(Boolean).join(', ');
 
-/** Profile on one of its tabs. `at` makes each tap count, also when that tab was asked for before. */
-const openTab = (view: OwnershipStatus) => router.navigate({ pathname: '/profile', params: { view, at: String(Date.now()) } });
 
 /** What's open besides your routine, on the same glass. */
-export function AlsoOpen({ items }: { items: readonly LibraryEntry[] }) {
+export function AlsoOpen({ items, times }: { items: readonly LibraryEntry[]; times: ReadonlyMap<string, number> }) {
   if (!items.length) return null;
   const ledges = ledgesOf(
     items.map((e): ShelfProduct => ({
@@ -32,7 +30,8 @@ export function AlsoOpen({ items }: { items: readonly LibraryEntry[] }) {
       category: e.category,
       name: e.name,
       sub: e.variant,
-      label: describe(e),
+      times: times.get(e.id),
+      label: `${describe(e)}${times.has(e.id) ? `. ${times.get(e.id)} open` : ''}`,
       onPress: () => openItem(e.id),
     })),
   );
@@ -45,9 +44,9 @@ export function AlsoOpen({ items }: { items: readonly LibraryEntry[] }) {
         </Text>
         {more ? (
           <Pressable
-            onPress={() => openTab('owned')}
+            onPress={() => router.push({ pathname: '/products', params: { show: 'open' } })}
             accessibilityRole="button"
-            accessibilityLabel={`See all in Have. ${items.length} also open`}
+            accessibilityLabel={`See all that’s open. ${items.length} besides your routine`}
             hitSlop={12}
             style={({ pressed }) => [styles.all, pressed && styles.pressed]}
           >
@@ -89,11 +88,7 @@ export function SparesDrawer({ groups }: { groups: readonly SpareGroup<LibraryEn
             return e ? (
               <View key={key}>
                 <Bottle uri={e.imageUrl} own={e.ownPhoto} category={e.category} name={e.name} sub={e.variant} photoHeight={92} />
-                {items.length > 1 ? (
-                  <View style={styles.times}>
-                    <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.timesLabel}>{`×${items.length}`}</Text>
-                  </View>
-                ) : null}
+                {items.length > 1 ? <Times n={items.length} /> : null}
               </View>
             ) : null;
           })}
@@ -106,11 +101,13 @@ export function SparesDrawer({ groups }: { groups: readonly SpareGroup<LibraryEn
   );
 }
 
-/** Empties or Want as a small tile with its last few products. */
-export function StatusTile({ status, title, items }: { status: OwnershipStatus; title: string; items: readonly LibraryEntry[] }) {
+/** Empties or Want as a small tile with its last few products. An empty of the same product counts again. */
+export function StatusTile({ status, items }: { status: 'finished' | 'wishlist'; items: readonly LibraryEntry[] }) {
+  const title = ownershipLabel[status];
+  const last = [...new Map(items.map((e) => [e.id, e])).values()].slice(0, TILE_PHOTOS);
   return (
     <Pressable
-      onPress={() => openTab(status)}
+      onPress={() => router.push(status === 'finished' ? '/empties' : '/want')}
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${items.length}`}
       style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
@@ -125,7 +122,7 @@ export function StatusTile({ status, title, items }: { status: OwnershipStatus; 
         </Text>
       </View>
       <View style={[styles.tilePhotos, status === 'finished' && styles.faded]}>
-        {items.slice(0, TILE_PHOTOS).map((e) => (
+        {last.map((e) => (
           <Bottle key={e.id} uri={e.imageUrl} own={e.ownPhoto} category={e.category} name={e.name} photoHeight={46} />
         ))}
       </View>
@@ -157,8 +154,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   handle: { width: 64, height: 8, borderRadius: radius.full, backgroundColor: colors.ledge },
-  times: { position: 'absolute', right: -8, top: 6, height: 22, paddingHorizontal: 7, borderRadius: 11, backgroundColor: colors.ink, justifyContent: 'center' },
-  timesLabel: { fontFamily: fonts.bold, fontSize: 12, color: colors.ground },
   tile: { flex: 1, minHeight: 98, borderRadius: radius.lg, backgroundColor: colors.wash, paddingVertical: space.md, paddingHorizontal: 14, justifyContent: 'space-between', gap: 6 },
   tileHead: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   tileTitle: { ...text.strong, color: colors.ink },

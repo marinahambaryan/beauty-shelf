@@ -157,11 +157,22 @@ export type ShelfProduct = {
   /** What a screen reader says for the product. */
   label: string;
   onPress?: () => void;
+  /** How many of it are open, when it stands for more than itself: ×2 (D127). */
+  times?: number;
   /** A small tag hanging over the product when it needs you: "3 wks", "opened?". */
   tag?: ShelfTag;
 };
 
 export type ShelfTag = { label: string; strong: boolean; onPress: () => void; accessibilityLabel: string };
+
+/** ×2 on the corner of a product that stands for two. */
+export function Times({ n }: { n: number }) {
+  return (
+    <View style={styles.times} accessible={false} pointerEvents="none">
+      <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.timesLabel}>{`×${n}`}</Text>
+    </View>
+  );
+}
 
 /** A small tag on a string, hanging over a product that needs you. */
 export function ShelfTagView({ tag }: { tag: ShelfTag }) {
@@ -237,6 +248,7 @@ export function ShelfLedge({
               style={({ pressed }) => [styles.product, pressed && styles.pressed]}
             >
               <Bottle uri={p.uri} own={p.own} category={p.category} name={p.name} sub={p.sub} photoHeight={photoHeight} />
+              {p.times ? <Times n={p.times} /> : null}
             </Pressable>
           </View>
           ),
@@ -345,6 +357,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', paddingHorizontal: space.xs },
   column: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
   product: { alignItems: 'center', justifyContent: 'flex-end' },
+  times: { position: 'absolute', right: -8, top: 2, height: 22, paddingHorizontal: 7, borderRadius: 11, backgroundColor: colors.ink, justifyContent: 'center' },
+  timesLabel: { fontFamily: fonts.bold, fontSize: 12, color: colors.ground },
   tagWrap: { alignItems: 'center', marginBottom: -1 },
   tag: { height: 22, minWidth: 34, paddingHorizontal: 7, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   tagStrong: { backgroundColor: colors.ink },

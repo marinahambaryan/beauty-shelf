@@ -1,15 +1,20 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
-import type { ProductEvent } from '@/domain/events';
+import { whichShade } from '@/domain/attention';
+import { emptiesOf, lastedByEvent } from '@/domain/empties';
+import { diaryGroups, type ProductEvent } from '@/domain/events';
 import type { ProductCategory } from '@/domain/library';
+import { yourProducts } from '@/domain/products';
+import { canRate } from '@/domain/rating';
 import { pickShelf, useCurrentShelfId } from '@/lib/current-shelf';
 import { useHiddenProducts } from '@/lib/removing';
 import { requireSupabase } from '@/lib/supabase';
+import { useToday } from '@/lib/use-today';
 import { listShopLinks, supabaseCatalog } from './catalog';
 import { listCollections, type CollectionSummary } from './collections';
-import { listRecentEvents } from './events';
-import { getMyReview, getRatingSummary, listReviews, listTopRated } from './reviews';
+import { listBottleEvents, listRecentEvents } from './events';
+import { getMyReview, getRatingSummary, listMyReviews, listReviews, listTopRated } from './reviews';
 import { collectionsWithout, withoutProducts } from './hidden';
 import { libraryCounts, listLibrary, type LibraryEntry } from './library';
 import { getProfile } from './profile';
@@ -21,6 +26,7 @@ export const keys = {
   libraryCounts: ['library', 'counts'] as const,
   /** Under 'library' so every library write refreshes it too. */
   recentEvents: ['library', 'events'] as const,
+  bottleEvents: ['library', 'bottles'] as const,
   collections: ['collections'] as const,
   profile: ['profile'] as const,
   catalogSearch: (query: string, category: ProductCategory | null) => ['catalog', 'search', query, category] as const,
@@ -32,6 +38,7 @@ export const keys = {
   ratingSummary: (productId: string) => ['reviews', productId, 'summary'] as const,
   reviewList: (productId: string) => ['reviews', productId, 'list'] as const,
   topRated: ['reviews', 'top'] as const,
+  myReviews: ['reviews', 'mine'] as const,
 };
 
 /** Your products. One you just removed is out of every list at once, while Undo can still bring it back. */
@@ -52,6 +59,46 @@ export function useRecentEvents() {
     queryFn: () => listRecentEvents(requireSupabase(), 100),
     select: useCallback((all: ProductEvent[]) => withoutProducts(all, (e) => e.libraryItemId, hidden), [hidden]),
   });
+}
+/** Everything you opened and used up, for Empties and how long one lasts (D127). */
+export function useBottleEvents() {
+  const hidden = useHiddenProducts();
+  return useQuery({
+    queryKey: keys.bottleEvents,
+    queryFn: () => listBottleEvents(requireSupabase()),
+    select: useCallback((all: ProductEvent[]) => withoutProducts(all, (e) => e.libraryItemId, hidden), [hidden]),
+  });
+}
+/** Your empties, newest first. Each is one you used up, so a product can be here several times. */
+export function useEmpties() {
+  const library = useLibrary();
+  const events = useBottleEvents();
+  const empties = useMemo(() => emptiesOf(library.data ?? [], events.data ?? []), [library.data, events.data]);
+  return { empties, library, events };
+}
+/** Your Diary, month by month, with how long what you used up lasted. */
+export function useDiary() {
+  const library = useLibrary();
+  const events = useRecentEvents();
+  const { empties } = useEmpties();
+  const today = useToday();
+  const groups = useMemo(
+    () =>
+      diaryGroups(
+        events.data ?? [],
+        new Map((library.data ?? []).map((e) => [e.id, { name: e.name, shade: whichShade(e, library.data ?? []), imageUrl: e.imageUrl, category: e.category }])),
+        undefined,
+        lastedByEvent(empties),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- worked out from today's date inside
+    [events.data, library.data, empties, today],
+  );
+  return { groups, library, events };
+}
+/** The products in your routine: the shelf My shelf shows. */
+export function useRoutineIds(): ReadonlySet<string> {
+  const { shelf } = useShelf();
+  return useMemo(() => new Set((shelf?.items ?? []).flatMap((i) => (i.libraryItemId ? [i.libraryItemId] : []))), [shelf]);
 }
 export function useCollections() {
   const hidden = useHiddenProducts();
@@ -165,6 +212,23 @@ export const useRatingSummary = (productId: string | null | undefined) =>
     queryFn: () => getRatingSummary(requireSupabase(), productId as string),
     enabled: Boolean(productId),
   });
+/** Every review you shared, newest first. */
+export const useMyReviews = () => useQuery({ queryKey: keys.myReviews, queryFn: () => listMyReviews(requireSupabase()) });
+/** What you have or used up, that everyone can find and you haven't rated: one row a product, however many shades. */
+export function useToRate() {
+  const library = useLibrary();
+  const reviews = useMyReviews();
+  const routine = useRoutineIds();
+  return useMemo(() => {
+    if (!library.data || !reviews.data) return [];
+    const done = new Set(reviews.data.map((r) => r.productId));
+    return yourProducts(library.data, routine).filter(({ entry: e }) => {
+      if (!e.productId || e.productIsPublic === false || done.has(e.productId) || !canRate(library.data, e.productId)) return false;
+      done.add(e.productId);
+      return true;
+    });
+  }, [library.data, reviews.data, routine]);
+}
 /** Where to buy a catalogue product (D44). */
 export const useShopLinks = (productId: string | null | undefined) =>
   useQuery({

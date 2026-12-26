@@ -42,6 +42,8 @@ export type IconName =
   | 'info'
   | 'flag'
   | 'have'
+  | 'drawer'
+  | 'never'
   | 'want'
   | 'empties'
   | 'catMakeup'
@@ -204,6 +206,13 @@ export function Icon({
         <>
           <Circle {...stroke} cx={12} cy={12} r={9} />
           <Path {...stroke} d="m8 12.4 2.8 2.8L16 9.8" />
+        </>
+      ) : name === 'drawer' ? (
+        <Path {...stroke} d="M4 4.5h16v15H4zM4 12h16M10 8.3h4M10 15.8h4" />
+      ) : name === 'never' ? (
+        <>
+          <Circle {...stroke} cx={12} cy={12} r={8.5} />
+          <Path {...stroke} d="m6 6 12 12" />
         </>
       ) : name === 'want' ? (
         <>

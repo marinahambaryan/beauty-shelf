@@ -4,7 +4,7 @@ import { variantText } from '@/domain/variant';
 import { catalogImageUrl } from './images';
 import { cutOutLater, cutoutPathOf, saveCutout } from './cutout';
 import { removePhotos, signPhotos, uploadPhoto } from './photos';
-import { isArchiveReason, todayISO } from '@/domain/library';
+import { archivePatch, isArchiveReason, todayISO } from '@/domain/library';
 import type {
   ArchiveReason,
   OwnershipStatus,
@@ -326,6 +326,19 @@ export async function updateLibraryItem(
   const { data: still } = await db.from('library_items').select('id').eq('id', input.id).maybeSingle();
   if (still) throw new Error('version_conflict');
   throw Object.assign(new Error('not found'), { code: 'P0002' });
+}
+
+/**
+ * Out of Have, and only that: the ones you used up before stay counted and dated (D127). The
+ * database does it in one step (take_out_of_have). One that doesn't have that yet can't put it
+ * back in Empties without counting it once more, so there the product is archived instead.
+ */
+export async function takeOutOfHave(db: Supabase, entry: Pick<LibraryEntry, 'id' | 'version'>): Promise<'empties' | 'archived'> {
+  const { error } = await db.rpc('take_out_of_have', { p_library_item_id: entry.id, p_expected_version: entry.version });
+  if (!error) return 'empties';
+  if (error.code !== 'PGRST202') throw error;
+  await updateLibraryItem(db, { id: entry.id, version: entry.version, patch: archivePatch() });
+  return 'archived';
 }
 
 /** Deletes the entry (memberships and history cascade in the database). */

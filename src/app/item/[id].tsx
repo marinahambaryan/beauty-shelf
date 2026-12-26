@@ -14,8 +14,11 @@ import { FromEveryone, RatingLine, YourReview } from '@/components/reviews';
 import { CreditBadge } from '@/components/photo-credit';
 import { ShopStack } from '@/components/where-to-buy';
 import { PhotoSoon } from '@/components/photo-soon';
-import { PlacesSheet, Stickers, type TakeOut } from '@/components/places';
-import { onYourList, removeBody } from '@/domain/places';
+import { useBottles, type Bottling } from '@/components/bottle-actions';
+import { BottleTimeline } from '@/components/bottle-timeline';
+import { Stickers } from '@/components/places';
+import { bottlesOf } from '@/domain/my-shelf';
+import { removeBody, usedUpCount } from '@/domain/places';
 import { CatalogueStatus, SendToCatalogue } from '@/components/send-to-catalogue';
 import { MenuRow } from '@/components/menu-row';
 import { ReportRow, ReportSheet } from '@/components/report-problem';
@@ -26,7 +29,6 @@ import { WhenPicker } from '@/components/when-picker';
 import {
   AppText,
   Button,
-  Chips,
   IconButton,
   LoadingState,
   Notice,
@@ -47,16 +49,11 @@ import {
   daysUntil,
   expiresOn,
   itemPatch,
-  newOnePatch,
-  toWantPatch,
   ownershipLabel,
-  REPURCHASE_INTENTS,
-  repurchaseLabel,
   restorePatch,
   timeLeftLabel,
   todayISO,
   type ItemDraft,
-  type ItemPatch,
 } from '@/domain/library';
 import { finishedDateSchema, noteSchema, openedDateSchema } from '@/domain/validation';
 import { changedElsewhere, toAppError } from '@/lib/errors';
@@ -140,10 +137,10 @@ export default function ItemScreen() {
       here.current = false;
     };
   }, []);
-  // Outside the Editor, which starts fresh after each save, so "Where is it?" stays open (D42).
-  const [placesOpen, setPlacesOpen] = useState(false);
-  // The editor says whether it has unsaved changes: "Where is it?" waits for them to be saved.
-  const [editorDirty, setEditorDirty] = useState(false);
+  // Another one of the same product took its place (a spare you opened, D127): the page follows.
+  const show = useCallback((id: string) => router.setParams({ id, added: '', existing: '', partial: '' }), []);
+  // Outside the Editor, which starts fresh after each save, so a question stays open.
+  const bottles = useBottles({ onShow: show });
   // What's typed and not saved. The product can change while you write (on another phone, or its
   // photo being cut out in the background); the editor that starts fresh from it gets this back.
   const typed = useRef<{ id: string; changes: Partial<Form> } | null>(null);
@@ -197,14 +194,13 @@ export default function ItemScreen() {
   const removeError = remove.isError ? toAppError(remove.error).message : null;
   const asArrived = entry.version === firstVersion;
   // Keyed by version: a save (here or elsewhere) starts the editor fresh from what was stored.
-  // "Where is it?" sits beside the editor, not in it: the editor starts fresh after every save,
-  // and a sheet inside it went away and slid up again on each switch.
+  // The questions about using it up sit beside the editor, not in it: it starts fresh after every
+  // save, and a sheet inside it went away and slid up again.
   return (
     <>
       <Editor
       key={`${entry.id}:${entry.version}`}
       entry={entry}
-      onDirtyChange={setEditorDirty}
       carried={() => (typed.current?.id === entry.id ? typed.current.changes : {})}
       onTyped={onTyped}
       stood={() => (stood.current?.before.id === entry.id ? stood.current : null)}
@@ -220,10 +216,8 @@ export default function ItemScreen() {
       onRemove={() => removeIt(`Removed ${entry.name}`)}
       removing={remove.isPending || removed !== null}
       removeError={removeError}
-      onPlacesOpen={(open) => {
-        remove.reset();
-        setPlacesOpen(open);
-      }}
+      bottles={bottles}
+      onShow={show}
       tab={tab}
       onTab={setTab}
       onSaved={() => {
@@ -237,138 +231,23 @@ export default function ItemScreen() {
         void item.refetch();
       }}
       />
-      {/* Gone with the product, before the page goes back: a sheet can't stay over it. */}
-      {item.entry ? (
-        <ItemPlaces
-          entry={entry}
-          visible={placesOpen && !entry.archivedAt}
-          dirty={editorDirty}
-          onRemove={() => removeIt(`Removed ${entry.name}`)}
-          removing={remove.isPending}
-          removeError={removeError}
-          onClose={() => setPlacesOpen(false)}
-        />
-      ) : null}
+      {bottles.sheet}
     </>
-  );
-}
-
-/** "Where is it?" for one library entry (D42, D71): Have and Want save at once. */
-function ItemPlaces({
-  entry,
-  visible,
-  dirty,
-  onRemove,
-  removing,
-  removeError,
-  onClose,
-}: {
-  entry: LibraryEntry;
-  visible: boolean;
-  dirty: boolean;
-  onRemove: () => void;
-  removing: boolean;
-  removeError: string | null;
-  onClose: () => void;
-}) {
-  const placed = useUpdateItem();
-  const undo = useUndoLeftHave();
-  const spotsOf = useShelfSpots();
-  // As it was before "I used it up" here, for "Not used up?": back in its place on the shelf too.
-  const left = useRef<{ before: LibraryEntry; spots: ShelfSpot[] } | null>(null);
-  // "Done" while it's still saving: the message in the sheet would wait unseen until it's opened again.
-  const open = useRef(visible);
-  useEffect(() => {
-    open.current = visible;
-  }, [visible]);
-  const sayClosed = (e: unknown) => {
-    if (!open.current) showToast(toAppError(e).message);
-  };
-  const place = (patch: ItemPatch) => {
-    if (dirty) return saveFirst();
-    undo.reset();
-    const was = patch.ownership_status === 'finished' ? { before: entry, spots: spotsOf(entry.id) } : null;
-    placed.mutate({ id: entry.id, version: entry.version, patch }, { onSuccess: () => (left.current = was), onError: sayClosed });
-  };
-  const askDelete = () => {
-    const title = `Remove ${entry.name} from your products?`;
-    if (process.env.EXPO_OS === 'web') {
-      if (globalThis.confirm?.(`${title} ${removeBody(entry, spotsOf(entry.id).length > 0)}`)) onRemove();
-      return;
-    }
-    Alert.alert(title, removeBody(entry, spotsOf(entry.id).length > 0), [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: onRemove },
-    ]);
-  };
-  // Have off (D71): used it up, or never had it? Only a used-up product goes in Empties.
-  const usedUp = () =>
-    place({ ownership_status: 'finished', usage_status: null, finished_at: entry.finishedAt?.slice(0, 10) === todayISO() ? entry.finishedAt : todayISO() });
-  const neverHad = () => {
-    if (onYourList(entry)) return place(toWantPatch);
-    Alert.alert(`Where should ${entry.name} go?`, 'Move it to Want, or remove it from your products.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Move to Want', onPress: () => place(toWantPatch) },
-      { text: 'Remove it', style: 'destructive', onPress: askDelete },
-    ]);
-  };
-  const turnHaveOff = () => {
-    if (process.env.EXPO_OS === 'web') return usedUp();
-    Alert.alert('Not in Have any more?', 'If you used it up, it goes in Empties.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'I used it up', onPress: usedUp },
-      { text: 'I never had it', onPress: neverHad },
-    ]);
-  };
-  // In Empties by mistake (D71): back to Have or Want, its used-up date and history line removed;
-  // or never yours at all (D114): remove it, after the usual question.
-  const takeOut = (to: TakeOut) => {
-    if (to === 'never') return askDelete();
-    const was = left.current;
-    if (to === 'owned' && was) {
-      if (dirty) return saveFirst();
-      placed.reset();
-      return undo.mutate(
-        { before: was.before, version: entry.version, did: 'usedUp', spots: was.spots },
-        {
-          onSuccess: (r) => {
-            left.current = null;
-            if (!r.whole) showToast(undoneMessage(r));
-          },
-          onError: sayClosed,
-        },
-      );
-    }
-    place({ ...(to === 'wishlist' ? toWantPatch : { ownership_status: to }), finished_at: null });
-  };
-  return (
-    <PlacesSheet
-      entry={entry}
-      visible={visible}
-      busy={placed.isPending || undo.isPending || removing}
-      error={placed.isError || undo.isError ? toAppError(placed.error ?? undo.error).message : removeError}
-      onClose={onClose}
-      onHave={(have) => (have ? place({ ownership_status: 'owned', ...(entry.ownershipStatus === 'finished' ? newOnePatch : {}) }) : turnHaveOff())}
-      // Only in Want: out of it means out of your products, so it asks.
-      onList={(on) => (!on && entry.ownershipStatus === 'wishlist' ? askDelete() : place({ on_list: on }))}
-      onUsedUp={usedUp}
-      onTakeOut={takeOut}
-    />
   );
 }
 
 type Tab = 'yours' | 'reviews';
 /** The row whose editor is open under it on the Yours tab. */
-type Open = 'note' | 'finished' | 'opened' | 'lasts' | 'pack' | 'again' | 'rating' | null;
+type Open = 'note' | 'finished' | 'opened' | 'lasts' | 'pack' | 'rating' | null;
 
 function Editor({
   entry,
-  onDirtyChange,
   carried,
   onTyped,
   stood,
   onArchived,
-  onPlacesOpen: setPlacesOpen,
+  bottles,
+  onShow,
   tab,
   onTab,
   notice,
@@ -380,14 +259,14 @@ function Editor({
   onReload,
 }: {
   entry: LibraryEntry;
-  onDirtyChange: (dirty: boolean) => void;
   /** Unsaved changes from before the product changed underneath. */
   carried: () => Partial<Form>;
   onTyped: (changes: Partial<Form>) => void;
   /** It, and its places on the shelf, before Archive was tapped on this page. */
   stood: () => { before: LibraryEntry; spots: ShelfSpot[] } | null;
   onArchived: (was: { before: LibraryEntry; spots: ShelfSpot[] } | null) => void;
-  onPlacesOpen: (open: boolean) => void;
+  bottles: Bottling;
+  onShow: (id: string) => void;
   tab: Tab;
   onTab: (tab: Tab) => void;
   notice: string | null;
@@ -469,8 +348,6 @@ function Editor({
   const note = form.notes.trim();
   const opensOn = draft.openedOn;
   const usedUp = form.ownershipStatus === 'finished';
-  // "Where is it?" lives beside the editor (ItemPlaces); it waits while there are unsaved changes.
-  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
   useEffect(() => onTyped(typedIn(form, entry)), [form, entry, onTyped]);
   // ⋯ → Archive in one tap; the reason is optional and added on the page (D37).
   const archived = Boolean(entry.archivedAt);
@@ -494,7 +371,7 @@ function Editor({
     const spots = spotsOf(entry.id);
     archiver.mutateAsync({ id: entry.id, version: entry.version, patch: archivePatch(reason) }).then(() => onArchived({ before: entry, spots }), sayChanged);
   };
-  // A spare, or another shade or size: the product's shades when it's in the catalogue, else New product filled in.
+  // Another shade or size: the product's shades when it's in the catalogue, else New product filled in.
   const addAnother = () => {
     if (dirty) return saveFirst();
     router.push(
@@ -503,6 +380,9 @@ function Editor({
         : anotherOne({ brand: entry.brand, name: entry.name, category: entry.category, variant: entry.variant }),
     );
   };
+  // With several of them, whose dates these are.
+  const twins = bottlesOf(bottles.entries, entry, bottles.routine);
+  const which = archived || twins.all.length < 2 ? null : usedUp ? 'The one you used up' : twins.spares.some((e) => e.id === entry.id) ? 'The spare' : twins.open.length > 1 ? `The one ${entry.openedOn ? `opened ${dateLabel(entry.openedOn)}` : 'without an opening date'}` : 'The one you’re using';
   const savedBest = expiresOn(entry.openedOn, entry.lastsMonths, entry.packExpiresOn);
   const savedLeft = savedBest ? daysUntil(savedBest) : null;
   const expired = !archived && entry.ownershipStatus === 'owned' && savedBest && savedLeft !== null && savedLeft < 0;
@@ -596,7 +476,8 @@ function Editor({
               <Bottle uri={null} category={entry.category} name={entry.name} sub={entry.variant} scale={2} />
             )}
           </View>
-          <Stickers entry={entry} onPress={() => setPlacesOpen(true)} />
+          {/* Where it is stands under the title now (D127); only Archived is still stuck on the photo. */}
+          {entry.archivedAt ? <Stickers entry={entry} /> : null}
           {/* Your own photo needs no credit; a catalogue photo does (D43), now as an ⓘ on the photo. */}
           <CreditBadge credit={entry.ownPhoto || entry.ownCutout ? null : entry.imageCredit} sourceUrl={entry.catalogSourceUrl} />
           {entry.productId ? (
@@ -764,21 +645,11 @@ function Editor({
                 </>
               )}
 
-              {/* The next step for something you want, in sight; the sticker's sheet and the swipe on Profile do the same. */}
-              {!archived && entry.ownershipStatus === 'wishlist' ? (
-                <Button
-                  label="I have it now"
-                  variant="secondary"
-                  loading={archiver.isPending}
-                  onPress={() => {
-                    if (!ready()) return;
-                    archiver.mutateAsync({ id: entry.id, version: entry.version, patch: { ownership_status: 'owned' } }).then(
-                      () => showToast('Moved to Have'),
-                      sayChanged,
-                    );
-                  }}
-                  accessibilityHint="Moves it to Have"
-                />
+              {archived ? null : <BottleTimeline entry={entry} bottles={bottles} ready={ready} onShow={onShow} />}
+              {which ? (
+                <Text style={styles.which} accessibilityRole="header">
+                  {which}
+                </Text>
               ) : null}
 
               {open === 'note' || errors.notes ? (
@@ -884,22 +755,6 @@ function Editor({
                 {/* Only once you've had it: a product you just want has nothing to buy again or rate yet (23 Nov). */}
                 {form.ownershipStatus !== 'wishlist' ? (
                   <>
-                    <Detail
-                      label="Buy again?"
-                      value={form.repurchaseIntent ? repurchaseLabel[form.repurchaseIntent] : 'Add'}
-                      open={open === 'again'}
-                      onPress={() => toggle('again')}
-                      onOpened={revealOpened}
-                    >
-                      <Chips
-                        options={REPURCHASE_INTENTS.map((r) => ({ value: r, label: repurchaseLabel[r] }))}
-                        value={form.repurchaseIntent}
-                        onChange={(r) => set('repurchaseIntent', r)}
-                        onClear={() => set('repurchaseIntent', null)}
-                        accessibilityLabel="Would you buy it again?"
-                      />
-                    </Detail>
-
                     {/* Catalogue products are rated for everyone on the Reviews tab; ones added manually keep a private rating. */}
                     {!entry.productId ? (
                       <Detail
@@ -928,8 +783,15 @@ function Editor({
           <>
             {archived ? null : (
               <>
-                <MenuRow icon="have" title="Where is it?" sub="Have, Want or Empties" onPress={() => close(() => setPlacesOpen(true))} />
-                <MenuRow icon="plus" title="Add another one" sub="A spare, or another shade or size" onPress={() => close(addAnother)} />
+                {entry.ownershipStatus === 'owned' ? (
+                  <MenuRow
+                    icon="minus"
+                    title="Take it out of Have"
+                    sub={usedUpCount(entry) > 0 ? 'Empties stays as it is' : 'You don’t have it any more, or never did'}
+                    onPress={() => close(() => ready() && void bottles.takeOutOfHave(entry))}
+                  />
+                ) : null}
+                <MenuRow icon="plus" title="Add another shade or size" sub="It’s its own product on your shelf" onPress={() => close(addAnother)} />
               </>
             )}
             <MenuRow
@@ -1100,6 +962,7 @@ const styles = StyleSheet.create({
   tabSelected: { borderColor: colors.ink },
   tabLabel: { ...text.strong, color: colors.ink },
   tabLabelOff: { color: colors.inkMuted },
+  which: { ...text.section, color: colors.ink, marginTop: space.md },
   onlyYou: { ...text.small, color: colors.inkSoft },
   detail: { borderBottomWidth: 1, borderColor: colors.rule },
   detailRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 52, paddingVertical: 6 },

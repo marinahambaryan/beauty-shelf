@@ -1,7 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { restorePatch, type ItemPatch, type OwnershipStatus } from '@/domain/library';
+import { placingPatch, type Placing } from '@/domain/my-shelf';
 import { undoUsedUp } from '@/domain/swipe';
+import { splitVariant } from '@/domain/variant';
 import type { PersonalProductInput } from '@/domain/validation';
 import { useUserId } from '@/lib/auth';
 import { markRemovedHere } from '@/lib/empty-page';
@@ -17,6 +19,7 @@ import {
   deleteLibraryItem,
   setLibraryOrder,
   setPhoto,
+  takeOutOfHave,
   updateLibraryItem,
   type LibraryEntry,
 } from './library';
@@ -25,12 +28,14 @@ import {
   createCollection,
   deleteCollection,
   markPurchased,
+  noteOnShelves,
   putBackOnShelves,
   putLastOnShelf,
   removeFromCollection,
   saveShelfLayout,
   setCollectionOrder,
   shelfSpots,
+  takeOffShelves,
   updateCollection,
   updateShoppingItem,
   type CollectionLook,
@@ -241,6 +246,95 @@ export function useUndoLeftHave() {
         whole = false;
       }
       return { whole };
+    },
+    onSettled: () => refresh(),
+  });
+}
+
+/** Your routine, from outside My shelf: put a product on it, take it off, or change its note. */
+export function useRoutine() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (
+      input:
+        | { do: 'add'; id: string; shelfId: string | null }
+        | { do: 'putBack'; id: string; spots: readonly ShelfSpot[] }
+        | { do: 'takeOff'; id: string }
+        | { do: 'note'; id: string; note: string | null },
+    ): Promise<boolean> => {
+      const db = requireSupabase();
+      await finishRemoval();
+      if (input.do === 'add') await putLastOnShelf(db, input.id, input.shelfId);
+      else if (input.do === 'putBack') return putBackOnShelves(db, input.id, input.spots);
+      else if (input.do === 'takeOff') await takeOffShelves(db, input.id);
+      else await noteOnShelves(db, input.id, input.note);
+      return true;
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.collections }),
+  });
+}
+
+/**
+ * Another one of a product you have (D127): its own entry, so it has its own dates and can be used
+ * up, or taken out, on its own. It joins the same catalogue product; the note comes along.
+ */
+export function useAddTwin() {
+  const userId = useUserId();
+  const refresh = useRefreshLibrary();
+  return useMutation({
+    mutationFn: async ({ of, how }: { of: LibraryEntry; how: Placing }): Promise<string> => {
+      const db = requireSupabase();
+      await finishRemoval();
+      // In the catalogue it finds the same shade by its whole label, so that stays in one piece.
+      const { shade, size } = of.catalogueVariantId ? { shade: of.variant, size: null } : splitVariant(of.variant);
+      const id = await addManually(db, userId, {
+        brand: of.brand,
+        name: of.name,
+        category: of.category,
+        status: 'owned',
+        shade,
+        size,
+        notes: of.notes,
+        photoUri: of.catalogueVariantId ? null : of.ownPhotoUrl,
+        imageFromShop: !of.catalogueVariantId && of.hasCutout,
+        sourceUrl: of.sourceUrl,
+      });
+      // The product is there either way; without this it would only miss its place or its dates.
+      try {
+        await applyToNewItem(db, id, { ...placingPatch(how), ...(of.lastsMonths ? { lasts_months: of.lastsMonths } : {}) });
+      } catch (error) {
+        await deleteLibraryItem(db, id).catch(() => undefined);
+        throw error;
+      }
+      if (of.catalogueVariantId) await addNewToCatalogue(db, id, { pageImages: [], barcode: null });
+      return id;
+    },
+    onSettled: () => refresh(),
+  });
+}
+
+/** Undo for that, or for a product just added from Search: it was never there. */
+export function useTakeBackAdd() {
+  const queryClient = useQueryClient();
+  const deleteNow = useDeleteNow();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const entry = queryClient.getQueryData<LibraryEntry[]>(keys.library)?.find((e) => e.id === id);
+      if (entry) return deleteNow(entry);
+      await deleteLibraryItem(requireSupabase(), id);
+      void queryClient.invalidateQueries({ queryKey: keys.library });
+    },
+  });
+}
+
+/** Out of Have, with the ones you used up before left in Empties (D127). */
+export function useTakeOutOfHave() {
+  const refresh = useRefreshLibrary();
+  return useMutation({
+    mutationFn: async (entry: LibraryEntry): Promise<'empties' | 'archived'> => {
+      const db = requireSupabase();
+      await finishRemoval();
+      return takeOutOfHave(db, entry);
     },
     onSettled: () => refresh(),
   });
@@ -467,6 +561,7 @@ export function useSaveReview() {
     onSuccess: (_d, input) => {
       void queryClient.invalidateQueries({ queryKey: keys.reviews(input.productId) });
       void queryClient.invalidateQueries({ queryKey: keys.topRated });
+      void queryClient.invalidateQueries({ queryKey: keys.myReviews });
       if (input.mine) {
         // The review is out either way, so this one failing isn't worth a message.
         void updateLibraryItem(requireSupabase(), { ...input.mine, patch: { rating: input.rating } }).then(() => refresh(), () => undefined);
@@ -484,6 +579,7 @@ export function useDeleteReview() {
     onSuccess: (_d, input) => {
       void queryClient.invalidateQueries({ queryKey: keys.reviews(input.productId) });
       void queryClient.invalidateQueries({ queryKey: keys.topRated });
+      void queryClient.invalidateQueries({ queryKey: keys.myReviews });
     },
   });
 }

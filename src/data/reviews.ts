@@ -36,6 +36,28 @@ export async function getMyReview(db: Supabase, productId: string): Promise<MyRe
     : null;
 }
 
+/** Every review you shared, newest first, with the product it's about. */
+export type MySharedReview = MyReview & { name: string; brand: string; category: ProductCategory; imageUrl: string | null };
+export async function listMyReviews(db: Supabase): Promise<MySharedReview[]> {
+  const { data, error } = await db
+    .from('product_reviews')
+    .select('id, product_id, rating, body, updated_at, version, products(name, category, image_url, brands(name))')
+    .order('updated_at', { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    productId: r.product_id,
+    rating: r.rating,
+    body: r.body,
+    updatedAt: r.updated_at,
+    version: r.version,
+    name: r.products?.name ?? 'A product',
+    brand: r.products?.brands?.name ?? '',
+    category: r.products?.category ?? 'other',
+    imageUrl: catalogImageUrl(r.products?.image_url ?? null),
+  }));
+}
+
 export async function getRatingSummary(db: Supabase, productId: string): Promise<RatingSummary> {
   const { data, error } = await db.rpc('product_rating_summary', { p_product_id: productId });
   if (error) throw error;

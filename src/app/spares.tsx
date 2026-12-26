@@ -1,18 +1,15 @@
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useBottles } from '@/components/bottle-actions';
 import { EmptyWords } from '@/components/empty-shelf';
+import { PageHead } from '@/components/page-head';
 import { openItem } from '@/components/ProductRow';
 import { Bottle } from '@/components/shelf';
 import { Text, TEXT_GROWS_LITTLE } from '@/components/text';
-import { LoadingState, Screen, TopBar } from '@/components/ui';
-import type { LibraryEntry } from '@/data/library';
-import { useUpdateItem } from '@/data/mutations';
+import { LoadingState, Screen } from '@/components/ui';
 import { useLibrary, useShelf } from '@/data/queries';
-import { closeSparePatch, openSparePatch, spareCount, spareLine, splitHave } from '@/domain/my-shelf';
-import { toAppError } from '@/lib/errors';
-import { goBack } from '@/lib/navigation';
-import { showToast } from '@/lib/toast';
+import { spareCount, spareLine, splitHave } from '@/domain/my-shelf';
 import { useLeaveEmptyPage } from '@/lib/use-leave-empty-page';
 import { useToday } from '@/lib/use-today';
 import { colors, fonts, space, text } from '@/theme/tokens';
@@ -21,7 +18,7 @@ import { colors, fonts, space, text } from '@/theme/tokens';
 export default function SparesScreen() {
   const library = useLibrary();
   const shelf = useShelf();
-  const update = useUpdateItem();
+  const bottles = useBottles();
   useToday();
   const groups = useMemo(() => {
     const routine = new Set((shelf.shelf?.items ?? []).flatMap((i) => (i.libraryItemId ? [i.libraryItemId] : [])));
@@ -32,24 +29,13 @@ export default function SparesScreen() {
 
   useLeaveEmptyPage({ reads: [library, shelf], found: loaded, what: 'Your spares', again: '/spares' });
 
-  const failed = (e: unknown) => showToast(toAppError(e).message);
-  const open = (e: LibraryEntry) =>
-    update.mutateAsync({ id: e.id, version: e.version, patch: openSparePatch() }).then(
-      (version) =>
-        showToast('Opened today. It’s on your shelf', {
-          label: 'Undo',
-          onPress: () => void update.mutateAsync({ id: e.id, version, patch: closeSparePatch(e) }).then(() => showToast('Back in your spares'), failed),
-        }),
-      failed,
-    );
-
   return (
     <Screen bottomInset>
-      <TopBar onBack={() => goBack('/')} title="Spares" />
+      <PageHead title="Spares" back="/" />
       {!loaded ? (
         <LoadingState label="Loading your spares" closes />
       ) : !groups.length ? (
-        <EmptyWords title="The drawer is empty" body="A second one of a product you have waits here until you open it. To add one, open the product, then ⋯ and Add another one." />
+        <EmptyWords title="The drawer is empty" body="A second one of a product you have waits here until you open it. To add one, open the product and tap I got another one." />
       ) : (
         <>
           <Text style={styles.lead}>{`${total}, not opened yet`}</Text>
@@ -57,7 +43,6 @@ export default function SparesScreen() {
             {groups.map(({ key, items }) => {
               const e = items[0];
               if (!e) return null;
-              const saving = update.isPending && update.variables?.id === e.id;
               return (
                 <View key={key} style={styles.row}>
                   <Pressable
@@ -89,12 +74,12 @@ export default function SparesScreen() {
                     </View>
                   </Pressable>
                   <Pressable
-                    onPress={() => void open(e)}
-                    disabled={update.isPending}
+                    onPress={() => void bottles.openSpare(e)}
+                    disabled={bottles.busy}
                     accessibilityRole="button"
                     accessibilityLabel={`Open ${e.name}`}
-                    accessibilityState={{ busy: saving }}
-                    style={({ pressed }) => [styles.open, (pressed || saving) && styles.pressed]}
+                    accessibilityState={{ busy: bottles.busy }}
+                    style={({ pressed }) => [styles.open, (pressed || bottles.busy) && styles.pressed]}
                   >
                     <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.openLabel}>
                       Open it
@@ -106,6 +91,7 @@ export default function SparesScreen() {
           </View>
         </>
       )}
+      {bottles.sheet}
     </Screen>
   );
 }

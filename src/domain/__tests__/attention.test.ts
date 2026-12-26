@@ -225,7 +225,7 @@ describe('two of the same (D84)', () => {
     const cards = attentionCards(
       [
         { ...base, id: 'h', name: 'X', ownershipStatus: 'owned', catalogueVariantId: 'v1' },
-        { ...base, id: 'f', name: 'X', ownershipStatus: 'finished', timesUsedUp: 2, catalogueVariantId: 'v1' },
+        { ...base, id: 'f', name: 'X', typedName: 'an x', ownershipStatus: 'finished', timesUsedUp: 2, catalogueVariantId: 'v1' },
       ],
       [],
       new Set(),
@@ -235,7 +235,7 @@ describe('two of the same (D84)', () => {
   test('both in Have: keep the one you have had longer, with its dates and place', () => {
     const cards = attentionCards(
       [
-        { ...base, id: 'new', name: 'X', ownershipStatus: 'owned', catalogueVariantId: 'v1', createdAt: '2026-12-25' },
+        { ...base, id: 'new', name: 'X', typedName: 'an x', ownershipStatus: 'owned', catalogueVariantId: 'v1', createdAt: '2026-12-25' },
         { ...base, id: 'old', name: 'X', ownershipStatus: 'owned', catalogueVariantId: 'v1', createdAt: '2026-10-01' },
       ],
       [],
@@ -244,12 +244,16 @@ describe('two of the same (D84)', () => {
     expect(cards.find((c) => c.kind === 'twice')).toMatchObject({ itemId: 'old', action: { combine: { dropId: 'new' } } });
   });
   test('another one added on purpose is not asked about', () => {
-    const entries: AttentionEntry[] = ['new', 'a', 'b'].map((id) => ({ ...base, id, name: 'X', ownershipStatus: 'owned', catalogueVariantId: 'v1' }));
+    const entries: AttentionEntry[] = ['new', 'a', 'b'].map((id) => ({ ...base, id, name: 'X', typedName: 'an x', ownershipStatus: 'owned', catalogueVariantId: 'v1' }));
     expect(twiceCardIds(entries, 'new')).toHaveLength(2);
     const two = entries.slice(0, 2);
     expect(attentionCards(two, [], new Set()).some((c) => c.kind === 'twice')).toBe(true);
     expect(attentionCards(two, [], new Set(twiceCardIds(two, 'new'))).some((c) => c.kind === 'twice')).toBe(false);
     expect(twiceCardIds([{ id: 'new', catalogueVariantId: null }], 'new')).toEqual([]);
+  });
+  test('a spare is not asked about: only one typed in under another name may be the same bottle (D127)', () => {
+    const two = [undefined, 'x!'].map((typedName, i): AttentionEntry => ({ ...base, id: `${i}`, name: 'X', typedName, ownershipStatus: 'owned', catalogueVariantId: 'v1' }));
+    expect(attentionCards(two, [], new Set()).some((c) => c.kind === 'twice')).toBe(false);
   });
   test('archived or different shades are not two of the same', () => {
     const cards = attentionCards(

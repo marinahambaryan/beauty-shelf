@@ -49,34 +49,40 @@ describe('diaryGroups', () => {
     ['b', 'Rose Balm'],
   ]);
 
-  it('groups newest first under Today, Yesterday, This week and Earlier', () => {
+  it('groups newest first, month by month', () => {
     const groups = diaryGroups(
       [
-        ev('1', 'a', new Date(2026, 10, 1, 12, 0), 'added'),
+        ev('1', 'a', new Date(2026, 9, 1, 12, 0), 'added'),
         ev('2', 'b', new Date(2026, 10, 12, 9, 5)),
         ev('3', 'a', new Date(2026, 10, 9, 10, 0)),
         ev('4', 'b', new Date(2026, 10, 11, 21, 2)),
-        ev('5', 'a', new Date(2026, 10, 12, 9, 40)),
+        ev('5', 'a', new Date(2025, 11, 12, 9, 40)),
       ],
       names,
       now,
     );
-    expect(groups.map((g) => g.title)).toEqual(['Today', 'Yesterday', 'This week', 'Earlier']);
-    expect(groups[0]?.entries.map((e) => [e.id, e.time])).toEqual([
-      ['5', '9:40'],
-      ['2', '9:05'],
+    expect(groups.map((g) => [g.key, g.title])).toEqual([
+      ['2026-11', 'November'],
+      ['2026-10', 'October'],
+      ['2025-12', 'December 2025'],
     ]);
-    expect(groups[1]?.entries[0]?.time).toBe('');
-    expect(groups[1]?.entries[0]?.label).toBe('Opened Rose Balm, yesterday');
-    expect(groups[2]?.entries[0]?.time).toBe('Mon');
-    expect(groups[3]?.entries[0]).toMatchObject({ before: 'Added ', product: 'Serum C', after: ' to Have', time: '1 Nov' });
-    expect(groups[0]?.entries[0]?.label).toBe('Opened Serum C, today at 9:40');
-    expect(groups[2]?.entries[0]?.label).toBe('Opened Serum C, 3 days ago');
+    expect(groups[0]?.entries.map((e) => [e.id, e.time])).toEqual([
+      ['2', 'Today'],
+      ['4', 'Yesterday'],
+      ['3', '9 Nov'],
+    ]);
+    expect(groups[0]?.entries.map((e) => e.label)).toEqual(['Opened Rose Balm, today', 'Opened Rose Balm, yesterday', 'Opened Serum C, 3 days ago']);
+    expect(groups[1]?.entries[0]).toMatchObject({ before: 'Added ', product: 'Serum C', after: ' to Have', time: '1 Oct' });
   });
 
-  it('leaves out products no longer in the library and drops empty groups', () => {
+  it('says how long a used-up one lasted', () => {
+    const [group] = diaryGroups([ev('u', 'a', new Date(2026, 10, 12, 9, 0), 'finished')], names, now, new Map([['u', '11 weeks']]));
+    expect(group?.entries[0]).toMatchObject({ verb: 'Used up after 11 weeks', label: 'Used up Serum C after 11 weeks, today' });
+  });
+
+  it('leaves out products no longer in the library', () => {
     const groups = diaryGroups([ev('1', 'gone', new Date(2026, 10, 12, 9, 0)), ev('2', 'b', new Date(2026, 9, 1, 9, 0))], names, now);
-    expect(groups.map((g) => g.key)).toEqual(['earlier']);
+    expect(groups.map((g) => g.key)).toEqual(['2026-10']);
     expect(diaryGroups([], names, now)).toEqual([]);
   });
 });
@@ -149,7 +155,7 @@ describe('diary rows', () => {
     expect(today?.rows.map((r) => r.kind)).toEqual(['one', 'many']);
     const many = today?.rows[1];
     expect(many?.kind === 'many' && many.entries.map((e) => e.short)).toEqual(['Purito Mighty Bamboo Panthenol Cream', 'Relief Sun', 'Lip Sleeping Mask']);
-    expect(many?.kind === 'many' && many.label).toBe('Added to Have, 3 products: Purito Mighty Bamboo Panthenol Cream, Relief Sun, Lip Sleeping Mask, 9:05');
+    expect(many?.kind === 'many' && many.label).toBe('Added to Have, 3 products: Purito Mighty Bamboo Panthenol Cream, Relief Sun, Lip Sleeping Mask, Today');
     expect(today?.entries[1]).toMatchObject({ verb: 'Added to Have', imageUrl: 'https://x/a.jpg', category: 'skincare' });
     expect(today?.entries[3]).toMatchObject({ imageUrl: null, category: 'other' });
   });

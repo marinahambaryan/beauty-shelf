@@ -19,11 +19,11 @@ import { Text, TEXT_GROWS_LITTLE } from '@/components/text';
 import { SHELF_CAPACITY, type ShelfPlacement } from '@/data/collections';
 import type { LibraryEntry } from '@/data/library';
 import { undoneMessage, useSaveShelf, useShelfSpots, useUndoLeftHave, useUpdateItem } from '@/data/mutations';
-import { useLibrary, useRecentEvents, useShelf } from '@/data/queries';
+import { useEmpties, useLibrary, useRecentEvents, useShelf } from '@/data/queries';
 import { answeredMessage, attentionCards, hiddenMessage, takeBackPatch, type AttentionCard } from '@/domain/attention';
 import type { ItemPatch } from '@/domain/library';
 import { splitHave } from '@/domain/my-shelf';
-import { isIn } from '@/domain/places';
+import { yourProducts } from '@/domain/products';
 import { moveId, sortProfile } from '@/domain/profile';
 import { useAndroidBack } from '@/lib/use-android-back';
 import { undismissCard, useDismissedCards } from '@/lib/dismissed-cards';
@@ -113,9 +113,10 @@ export default function HomeScreen() {
   }, [data, shelf.shelf, moved]);
 
   // The rest of what you have: open besides the routine, and spares in the drawer (D126).
-  const { alsoOpen, spares } = useMemo(() => splitHave(data, new Set(products.map((p) => p.key))), [data, products]);
-  const empties = useMemo(() => sortProfile(data.filter((e) => isIn(e, 'finished')), 'added', 'finished'), [data]);
-  const wants = useMemo(() => sortProfile(data.filter((e) => isIn(e, 'wishlist')), 'added', 'wishlist'), [data]);
+  const { alsoOpen, spares, times } = useMemo(() => splitHave(data, new Set(products.map((p) => p.key))), [data, products]);
+  const { empties } = useEmpties();
+  const emptied = useMemo(() => empties.map((e) => e.entry), [empties]);
+  const wants = useMemo(() => yourProducts(sortProfile(data, 'added', 'wishlist'), new Set()).filter((p) => p.wanted).map((p) => p.entry), [data]);
 
   // Drag a product on the routine to a new spot: the order saves at once, notes stay put.
   const routine = shelf.shelf;
@@ -373,7 +374,7 @@ export default function HomeScreen() {
             ) : null}
             <View accessibilityLabel="Your routine" style={styles.shelfStart}>
               <DraggableShelf
-                products={products}
+                products={products.map((p) => ({ ...p, times: times.get(p.key) }))}
                 onMove={moveOnRoutine}
                 onRemove={removeFromRoutine}
                 editing={editing}
@@ -388,11 +389,11 @@ export default function HomeScreen() {
         {/* Not while you edit: only the routine changes there, and what's open waits in the tray. */}
         {library.data && shelf.data && !editing && data.length ? (
           <>
-            <AlsoOpen items={alsoOpen} />
+            <AlsoOpen items={alsoOpen} times={times} />
             <SparesDrawer groups={spares} />
             <View style={styles.tiles}>
-              <StatusTile status="finished" title="Empties" items={empties} />
-              <StatusTile status="wishlist" title="Want" items={wants} />
+              <StatusTile status="finished" items={emptied} />
+              <StatusTile status="wishlist" items={wants} />
             </View>
           </>
         ) : null}

@@ -6,7 +6,7 @@ import { moveId } from '@/domain/profile';
 import { useReduceMotion } from '@/lib/reduce-motion';
 import { colors, space } from '@/theme/tokens';
 import { Icon } from './icons';
-import { Bottle, ledgesOf, ShelfLedge, ShelfTagView, type ShelfProduct } from './shelf';
+import { Bottle, ledgesOf, ShelfLedge, ShelfTagView, type ShelfProduct, Times } from './shelf';
 
 /** How long to hold a product before the shelf goes into edit mode and it lifts. */
 const LIFT_AFTER_MS = 400;
@@ -501,6 +501,7 @@ function DragCell({
       ) : (
         <Animated.View style={[styles.product, editing && { transform: [{ rotate: turn }] }]}>
           <Bottle uri={product.uri} own={product.own} category={product.category} name={product.name} sub={product.sub} photoHeight={photoHeight} />
+          {product.times && !editing ? <Times n={product.times} /> : null}
           {editing && onRemove ? (
             <Pressable
               onPress={onRemove}

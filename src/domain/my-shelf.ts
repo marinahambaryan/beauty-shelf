@@ -1,5 +1,5 @@
 import { normalize } from './duplicates';
-import { dateLabel, todayISO, type ItemPatch, type OwnershipStatus, type UsageStatus } from './library';
+import { dateLabel, todayISO, type ItemPatch, type OwnershipStatus, type RepurchaseIntent, type UsageStatus } from './library';
 
 /**
  * My shelf (D126) shows what you have in three places: your routine, what's open besides it, and
@@ -20,8 +20,27 @@ export type Had = {
   movedInAt?: string | null;
 };
 
-/** The same shade or size of the same product. Another shade isn't a spare: you'd use both. */
-const sameKey = (e: Had) => e.catalogueVariantId ?? [e.brand, e.name, e.variant ?? ''].map(normalize).join('|');
+type Named = Pick<Had, 'catalogueVariantId' | 'brand' | 'name' | 'variant'>;
+const nameKey = (e: Named) => [e.brand, e.name, e.variant ?? ''].map(normalize).join('|');
+
+/**
+ * Your products with every one of the same kept together: the same shade or size of the same
+ * product. Another shade isn't the same: you'd use both. One that couldn't join the catalogue yet
+ * still counts as the same when its name does.
+ */
+export function groupSame<T extends Named>(entries: readonly T[]): Map<string, T[]> {
+  const byName = new Map(entries.flatMap((e) => (e.catalogueVariantId ? [[nameKey(e), e.catalogueVariantId] as const] : [])));
+  const groups = new Map<string, T[]>();
+  for (const e of entries) {
+    const key = e.catalogueVariantId ?? byName.get(nameKey(e)) ?? nameKey(e);
+    groups.set(key, [...(groups.get(key) ?? []), e]);
+  }
+  return groups;
+}
+
+/** Every one of the same product as `entry`, itself included. */
+export const sameAs = <T extends Named & { id: string }>(entries: readonly T[], entry: T): T[] =>
+  [...groupSame(entries).values()].find((g) => g.some((e) => e.id === entry.id)) ?? [entry];
 
 export type SpareGroup<T> = { key: string; items: T[] };
 
@@ -34,10 +53,18 @@ const since = (e: Had) => e.openedOn ?? (e.movedInAt ?? e.createdAt).slice(0, 10
  * that you've had longer. A product with no opening date and no twin is taken as open: most
  * people never fill the date in.
  */
-export function splitHave<T extends Had>(entries: readonly T[], routine: ReadonlySet<string>): { alsoOpen: T[]; spares: SpareGroup<T>[] } {
-  const have = entries.filter((e) => e.ownershipStatus === 'owned' && !e.archivedAt);
-  const groups = new Map<string, T[]>();
-  for (const e of have) groups.set(sameKey(e), [...(groups.get(sameKey(e)) ?? []), e]);
+export function splitHave<T extends Had>(
+  entries: readonly T[],
+  routine: ReadonlySet<string>,
+): {
+  /** One for each product: two open at once stand as one, with ×2 (`times`). */
+  alsoOpen: T[];
+  spares: SpareGroup<T>[];
+  /** How many are open, for the ones that stand for more than themselves. */
+  times: Map<string, number>;
+} {
+  const groups = groupSame(entries.filter((e) => e.ownershipStatus === 'owned' && !e.archivedAt));
+  const times = new Map<string, number>();
 
   const alsoOpen: T[] = [];
   const spares: SpareGroup<T>[] = [];
@@ -47,13 +74,18 @@ export function splitHave<T extends Had>(entries: readonly T[], routine: Readonl
     // With none in use, the one you've had longest is the one you're using.
     const oldest = group.some(inUse) ? undefined : [...waiting].sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
     const spare = waiting.filter((e) => e.usageStatus === 'unopened' || e !== oldest);
-    alsoOpen.push(...group.filter((e) => !routine.has(e.id) && !spare.includes(e)));
+    const onShelf = group.filter((e) => routine.has(e.id));
+    const rest = group.filter((e) => !routine.has(e.id) && !spare.includes(e)).sort((a, b) => since(b).localeCompare(since(a)));
+    // The one in your routine stands for the others too; without one, the newest does.
+    const front = onShelf[0] ?? rest[0];
+    if (front && !onShelf.length) alsoOpen.push(front);
+    if (front && rest.length + Math.min(onShelf.length, 1) > 1) times.set(front.id, rest.length + Math.min(onShelf.length, 1));
     if (spare.length) spares.push({ key, items: spare.sort(firstToOpen) });
   }
   alsoOpen.sort((a, b) => since(b).localeCompare(since(a)));
   const newest = (g: SpareGroup<T>) => g.items.reduce((max, e) => (e.createdAt > max ? e.createdAt : max), '');
   spares.sort((a, b) => newest(b).localeCompare(newest(a)));
-  return { alsoOpen, spares };
+  return { alsoOpen, spares, times };
 }
 
 /** The one to open first: the earliest date on the pack, else the one you've had longest. */
@@ -76,3 +108,35 @@ export function spareLine(e: Had, now = new Date()): string {
   const got = todayISO(new Date(e.movedInAt ?? e.createdAt));
   return got === todayISO(now) ? 'Added today' : `Added ${dateLabel(got)}`;
 }
+
+/** What you have of one product now, for its page: each open one, the spares, and whether you want more. */
+export type Bottles<T> = {
+  /** All of them, also in Want and Empties. Archived ones aren't here. */
+  all: T[];
+  /** Open now, the one you've used longest first. */
+  open: T[];
+  /** Not opened yet, the one to open first in front. */
+  spares: T[];
+  wanted: boolean;
+  /** You said you won't buy it again, and it isn't in Want. */
+  never: boolean;
+};
+
+export function bottlesOf<T extends Had & { onList: boolean; repurchaseIntent: RepurchaseIntent | null }>(
+  entries: readonly T[],
+  entry: T,
+  routine: ReadonlySet<string>,
+): Bottles<T> {
+  const all = sameAs(entries.filter((e) => !e.archivedAt), entry).filter((e) => !e.archivedAt);
+  const spares = splitHave(all, routine).spares.flatMap((g) => g.items);
+  const open = all
+    .filter((e) => e.ownershipStatus === 'owned' && !spares.includes(e))
+    .sort((a, b) => since(a).localeCompare(since(b)));
+  const wanted = all.some((e) => e.ownershipStatus === 'wishlist' || e.onList);
+  return { all, open, spares, wanted, never: !wanted && all.some((e) => e.repurchaseIntent === 'no') };
+}
+
+/** Another one you just got: where it goes. */
+export type Placing = 'spare' | 'opened';
+export const placingPatch = (how: Placing, now = new Date()): ItemPatch =>
+  how === 'spare' ? { usage_status: 'unopened', opened_on: null } : { usage_status: 'using', opened_on: todayISO(now) };

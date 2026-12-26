@@ -54,10 +54,12 @@ describe('splitHave', () => {
     expect(ids(spares[0]!.items)).toEqual([second.id]);
   });
 
-  test('two that are both open are both on the shelf', () => {
+  test('two that are both open stand as one, ×2', () => {
     const a = entry({ catalogueVariantId: 'x', openedOn: '2026-11-01' });
     const b = entry({ catalogueVariantId: 'x', openedOn: '2026-12-01' });
-    expect(splitHave([a, b], none)).toEqual({ alsoOpen: [b, a], spares: [] });
+    expect(splitHave([a, b], none)).toEqual({ alsoOpen: [b], spares: [], times: new Map([[b.id, 2]]) });
+    // The one in your routine stands for both.
+    expect(splitHave([a, b], new Set([a.id]))).toEqual({ alsoOpen: [], spares: [], times: new Map([[a.id, 2]]) });
   });
 
   test('another shade isn’t a spare', () => {

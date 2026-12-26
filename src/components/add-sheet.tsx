@@ -1,6 +1,5 @@
 import { router, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useBrandsLike } from '@/data/queries';
 import type { OwnershipStatus } from '@/domain/library';
@@ -9,28 +8,6 @@ import { colors, radius, space, stone, text } from '@/theme/tokens';
 import { Icon, type IconName } from './icons';
 import { Sheet } from './sheet';
 import { Text } from './text';
-
-/** The tab bar's height (a 44 pt button in 6 pt padding) and gap from the bottom, as in app-tabs. */
-const TAB_BAR_HEIGHT = 56;
-
-/**
- * The round + in the bottom-right corner of Profile, just above the tab bar (D69, canvas
- * AddFabCorner). It opens the add sheet.
- */
-export function AddButton({ onPress }: { onPress: () => void }) {
-  const insets = useSafeAreaInsets();
-  const bottom = Math.max(insets.bottom, space.lg) + space.sm + TAB_BAR_HEIGHT + space.lg;
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel="Add a product"
-      style={({ pressed }) => [styles.fab, { bottom }, pressed && styles.pressed]}
-    >
-      <Icon name="plus" size={26} strokeWidth={2.2} color={colors.ground} />
-    </Pressable>
-  );
-}
 
 /**
  * Three ways to add a product: search by photo, a shop link, or by hand. From Search (D92) it
@@ -51,10 +28,8 @@ export function AddSheet({
   to?: OwnershipStatus;
 }) {
   const typed = name?.trim() ?? '';
-  const brands = useBrandsLike(typed, visible).data ?? [];
-  const start = splitBrand(typed, brands);
+  const manual = useManualHref({ typed, category, to, enabled: visible });
   const where = to && to !== 'owned' ? { to } : {};
-  const manual: Href = { pathname: '/add/manual', params: { ...(start.brand ? { brand: start.brand } : {}), ...(start.name ? { name: start.name.charAt(0).toUpperCase() + start.name.slice(1) } : {}), ...(category ? { category } : {}), ...where } };
   return (
     <Sheet visible={visible} onClose={onClose}>
       {(close) => {
@@ -74,13 +49,40 @@ export function AddSheet({
   );
 }
 
-function Row({ icon, title, sub, onPress, last = false }: { icon: IconName; title: string; sub: string; onPress: () => void; last?: boolean }) {
+/** Type it in, starting from what was typed in Search. */
+function useManualHref({ typed, category, to, enabled = true }: { typed: string; category?: string | null; to?: OwnershipStatus; enabled?: boolean }): Href {
+  const brands = useBrandsLike(typed, enabled).data ?? [];
+  const start = splitBrand(typed, brands);
+  return {
+    pathname: '/add/manual',
+    params: {
+      ...(start.brand ? { brand: start.brand } : {}),
+      ...(start.name ? { name: start.name.charAt(0).toUpperCase() + start.name.slice(1) } : {}),
+      ...(category ? { category } : {}),
+      ...(to && to !== 'owned' ? { to } : {}),
+    },
+  };
+}
+
+/** The same three ways as cards on the page, when Search found nothing (D127). */
+export function AddWays({ name, category }: { name: string; category?: string | null }) {
+  const manual = useManualHref({ typed: name.trim(), category });
+  return (
+    <View style={styles.cards}>
+      <Row card icon="camera" title="Take a photo" sub="We find it, or fill it in for you" onPress={() => router.push('/add/photo')} />
+      <Row card icon="link" title="Paste a link" sub="From any shop or brand site" onPress={() => router.push('/add/link')} />
+      <Row card icon="edit" title="Type it in" sub={name.trim() ? `Starts with “${name.trim()}”` : 'No photo? Add it by hand'} onPress={() => router.push(manual)} />
+    </View>
+  );
+}
+
+function Row({ icon, title, sub, onPress, last = false, card = false }: { icon: IconName; title: string; sub: string; onPress: () => void; last?: boolean; card?: boolean }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${sub}`}
-      style={({ pressed }) => [styles.row, !last && styles.rule, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.row, card ? styles.card : !last && styles.rule, pressed && styles.pressed]}
     >
       <View style={styles.icon}>
         <Icon name={icon} size={20} />
@@ -95,19 +97,10 @@ function Row({ icon, title, sub, onPress, last = false }: { icon: IconName; titl
 }
 
 const styles = StyleSheet.create({
-  fab: {
-    position: 'absolute',
-    right: space.xl,
-    width: 56,
-    height: 56,
-    borderRadius: radius.full,
-    backgroundColor: colors.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
-    boxShadow: '0 10px 28px rgba(0, 0, 0, 0.22)',
-  },
   heading: { ...text.subheading, color: colors.ink, paddingBottom: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 64, paddingVertical: space.sm },
+  cards: { gap: space.md },
+  card: { minHeight: 72, paddingHorizontal: space.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border },
   rule: { borderBottomWidth: 1, borderColor: colors.rule },
   icon: { width: 40, height: 40, borderRadius: radius.full, backgroundColor: colors.tile, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1 },

@@ -488,6 +488,9 @@ isOneToOne: false
 "add_to_catalogue":
 { Args: { "p_barcode"?: string,"p_links"?: Json,"p_page_image_urls"?: string[],"p_personal_product_id": string,"p_share_photo"?: boolean,"p_short_name"?: boolean }; Returns: string
                            },
+"take_out_of_have":
+{ Args: { "p_expected_version": number,"p_library_item_id": string }; Returns: number
+                           },
 "report_product":
 { Args: { "p_product_id": string,"p_reason": string }; Returns: undefined
                            },
