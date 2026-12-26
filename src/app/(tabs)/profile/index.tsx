@@ -65,7 +65,7 @@ const describeEntry = (e: LibraryEntry) => [e.brand, e.name, e.variant].filter(B
  * routine order is set on Home.
  */
 export default function ProfileScreen() {
-  const params = useLocalSearchParams<{ view?: string }>();
+  const params = useLocalSearchParams<{ view?: string; at?: string }>();
   const { session } = useAuth();
   const profile = useProfile();
   const library = useLibrary();
@@ -76,10 +76,11 @@ export default function ProfileScreen() {
   const [sortOpen, setSortOpen] = useState(false);
   useAndroidBack(sortOpen, () => setSortOpen(false));
 
-  // Home's counts link here with ?view=owned etc.; follow it whenever it changes.
-  const [seen, setSeen] = useState(params.view);
-  if (params.view !== seen) {
-    setSeen(params.view);
+  // My shelf's tiles link here with ?view=owned etc.; `at` makes the same tile count again.
+  const asked = `${params.view}:${params.at}`;
+  const [seen, setSeen] = useState(asked);
+  if (asked !== seen) {
+    setSeen(asked);
     if (isStatus(params.view)) setStatus(params.view);
   }
 

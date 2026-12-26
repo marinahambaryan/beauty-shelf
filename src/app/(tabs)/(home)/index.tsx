@@ -1,17 +1,19 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Alert, Animated, LayoutAnimation, Pressable, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { Alert, Animated, Pressable, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ActionToast } from '@/components/action-toast';
+import { AddSheet } from '@/components/add-sheet';
 import { DraggableShelf, type ShelfDropTarget, type ShelfPageScroll } from '@/components/draggable-shelf';
 import { HaveTray, TRAY_HEIGHT, TrayGhost, type TrayItem } from '@/components/have-tray';
-import { KindFilter } from '@/components/kind-filter';
+import { Icon } from '@/components/icons';
+import { AlsoOpen, SparesDrawer, StatusTile } from '@/components/my-shelf';
 import { NeedsCard } from '@/components/needs-you';
 import { NoteSheet } from '@/components/note-sheet';
 import { openItem } from '@/components/ProductRow';
 import { EmptyShelf, EmptyWords, HOME_SPOTS, PillButton } from '@/components/empty-shelf';
-import { Bottle, type ShelfProduct } from '@/components/shelf';
+import { type ShelfProduct } from '@/components/shelf';
 import { ErrorState, IconButton, LoadingState, Notice, Screen } from '@/components/ui';
 import { Text, TEXT_GROWS_LITTLE } from '@/components/text';
 import { SHELF_CAPACITY, type ShelfPlacement } from '@/data/collections';
@@ -19,26 +21,26 @@ import type { LibraryEntry } from '@/data/library';
 import { undoneMessage, useSaveShelf, useShelfSpots, useUndoLeftHave, useUpdateItem } from '@/data/mutations';
 import { useLibrary, useRecentEvents, useShelf } from '@/data/queries';
 import { answeredMessage, attentionCards, hiddenMessage, takeBackPatch, type AttentionCard } from '@/domain/attention';
-import { CATEGORIES, categoryLabel, type ItemPatch, type ProductCategory } from '@/domain/library';
-import { moveId } from '@/domain/profile';
+import type { ItemPatch } from '@/domain/library';
+import { splitHave } from '@/domain/my-shelf';
+import { isIn } from '@/domain/places';
+import { moveId, sortProfile } from '@/domain/profile';
 import { useAndroidBack } from '@/lib/use-android-back';
 import { undismissCard, useDismissedCards } from '@/lib/dismissed-cards';
 import { toAppError } from '@/lib/errors';
 import { useReduceMotion } from '@/lib/reduce-motion';
 import { useHideTabBar } from '@/lib/tab-bar';
 import { useToday } from '@/lib/use-today';
-import { colors, fonts, space, stone, text } from '@/theme/tokens';
+import { colors, space, text } from '@/theme/tokens';
 
-/** How many of your Have products the empty routine shows as a peek. */
-const PEEK_COUNT = 5;
 /** How long a shelf that didn't save says so. */
 const FAILURE_MS = 8000;
 
 const describeEntry = (e: LibraryEntry) => [e.brand, e.name, e.variant].filter(Boolean).join(', ');
 
 /**
- * Home is your routine: what needs you (expiring, buy again, opened?), then your shelf —
- * the products you use now, every category on one shelf. The Diary moved to Profile (D60).
+ * My shelf (D126): what needs you (expiring, buy again, opened?), your routine, what else is open,
+ * the drawer with spares, then Empties and Want. The Diary moved to Profile (D60).
  * Only your own data; a feed of other people waits until there are followers.
  */
 export default function HomeScreen() {
@@ -65,24 +67,10 @@ export default function HomeScreen() {
   const [editing, setEditing] = useState(false);
   const scroller = useRef<ScrollViewInstance>(null);
   const insets = useSafeAreaInsets();
+  const [addOpen, setAddOpen] = useState(false);
   // Leaving Home ends edit mode, as leaving the home screen does on a phone.
-  // Home always opens on your whole shelf: leaving it also forgets a picked kind (D78).
-  const [kind, setKind] = useState<ProductCategory | null>(null);
-  useFocusEffect(
-    useCallback(
-      () => () => {
-        setEditing(false);
-        setKind(null);
-      },
-      [],
-    ),
-  );
-  // Rearranging always happens on the whole shelf, so starting edit mode shows All.
-  const changeEditing = (on: boolean) => {
-    if (on) setKind(null);
-    setEditing(on);
-  };
-  useAndroidBack(editing, () => changeEditing(false));
+  useFocusEffect(useCallback(() => () => setEditing(false), []));
+  useAndroidBack(editing, () => setEditing(false));
   const reduceMotion = useReduceMotion();
   const saveRoutine = useSaveShelf();
   // Over the shelf, so it makes room again once read.
@@ -116,30 +104,18 @@ export default function HomeScreen() {
               note,
               label: describeEntry(e),
               onPress: () => openItem(e.id),
-              onNotePress: editing ? () => setNoteFor(e.id) : undefined,
+              onEditPress: () => setNoteFor(e.id),
             },
           ]
         : [];
     });
     return { arranged: list.length > 0, products: list };
-  }, [data, shelf.shelf, moved, editing]);
+  }, [data, shelf.shelf, moved]);
 
-  // The kinds on your shelf, in the app's usual order; picking one shows only those, in your order (D78).
-  const kinds = useMemo(() => CATEGORIES.filter((c) => products.some((p) => p.category === c)), [products]);
-  const shownKind = !editing && kind && kinds.includes(kind) ? kind : null;
-  const shown = useMemo(() => (shownKind ? products.filter((p) => p.category === shownKind) : products), [products, shownKind]);
-  const pickKind = (next: ProductCategory | null) => {
-    if (!reduceMotion) {
-      LayoutAnimation.configureNext({
-        duration: 320,
-        update: { type: 'easeInEaseOut' },
-        create: { type: 'easeInEaseOut', property: 'opacity' },
-        delete: { type: 'easeInEaseOut', property: 'opacity' },
-      });
-    }
-    setKind(next);
-  };
-
+  // The rest of what you have: open besides the routine, and spares in the drawer (D126).
+  const { alsoOpen, spares } = useMemo(() => splitHave(data, new Set(products.map((p) => p.key))), [data, products]);
+  const empties = useMemo(() => sortProfile(data.filter((e) => isIn(e, 'finished')), 'added', 'finished'), [data]);
+  const wants = useMemo(() => sortProfile(data.filter((e) => isIn(e, 'wishlist')), 'added', 'wishlist'), [data]);
 
   // Drag a product on the routine to a new spot: the order saves at once, notes stay put.
   const routine = shelf.shelf;
@@ -203,11 +179,8 @@ export default function HomeScreen() {
   };
   const moveOnRoutine = (from: number, to: number) => saveOrder(moveId(products.map((p) => p.key), from, to));
   // − removes a product from the routine; it stays in Have. Its note on the glass goes with it, so ask first.
-  // The Have tray: everything in Have that isn't on the routine yet (D41).
-  const onRoutine = new Set(products.map((p) => p.key));
-  const trayItems: TrayItem[] = owned
-    .filter((e) => !onRoutine.has(e.id))
-    .map((e) => ({ key: e.id, name: e.name, category: e.category, uri: e.imageUrl, own: e.ownPhoto, sub: e.variant, label: describeEntry(e) }));
+  // The tray: what's open and not in the routine yet (D41, D126). A spare is opened first.
+  const trayItems: TrayItem[] = alsoOpen.map((e) => ({ key: e.id, name: e.name, category: e.category, uri: e.imageUrl, own: e.ownPhoto, sub: e.variant, label: describeEntry(e) }));
   const trayOpen = editing;
   useHideTabBar(trayOpen);
   const dropTarget = useRef<ShelfDropTarget>(null);
@@ -290,10 +263,10 @@ export default function HomeScreen() {
         style={[styles.header, scrolled && styles.headerOver, { paddingTop: insets.top + space.sm }]}
       >
         <View style={styles.titleRow}>
-          <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={[styles.tabLabel, styles.tabLabelOn, styles.title]} accessibilityRole="header">
-            Routine
+          <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.title} accessibilityRole="header">
+            {editing ? 'Edit routine' : 'My shelf'}
           </Text>
-          {/* A fixed slot on the right, so the pencil, Done or nothing never changes the row's height. */}
+          {/* A fixed slot on the right, so + or Done never changes the row's height. */}
           <View style={styles.action}>
             {editing ? (
               <Pressable
@@ -303,9 +276,9 @@ export default function HomeScreen() {
               >
                 <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.doneLabel}>Done</Text>
               </Pressable>
-            ) : shelf.data && (arranged || owned.length) ? (
-              <IconButton icon="edit" iconSize={20} onPress={() => changeEditing(true)} accessibilityLabel="Edit routine" />
-            ) : null}
+            ) : (
+              <IconButton icon="plus" tone="ink" onPress={() => setAddOpen(true)} accessibilityLabel="Add a product" />
+            )}
           </View>
         </View>
         {/* A shelf that didn't save says so here, not on the page: that may be scrolled away from it. */}
@@ -338,12 +311,18 @@ export default function HomeScreen() {
         onLayout={(e) => (place.current.view = e.nativeEvent.layout.height)}
         contentStyle={[styles.content, trayOpen && { paddingBottom: TRAY_HEIGHT + insets.bottom + space.xl }]}
       >
-        {arranged ? (
-          <Text style={styles.subtitle}>
-            {shownKind
-              ? `${categoryLabel[shownKind]} · ${shown.length} of ${products.length}`
-              : `What you use now · ${products.length} of ${SHELF_CAPACITY}`}
-          </Text>
+        {/* Option E: what needs you, one at a time, above the shelf (DECISIONS.md D36). */}
+        {arranged && !editing ? <NeedsCard cards={cards} beforeAnswer={beforeAnswer} onHidden={onHidden} /> : null}
+        {arranged && !editing ? (
+          <View style={styles.sectionHead}>
+            <Icon name="pin" size={17} />
+            <Text style={styles.sectionTitle} accessibilityRole="header">
+              Routine
+            </Text>
+            <Text style={styles.sectionCount}>{products.length}</Text>
+            <View style={styles.flex} />
+            <IconButton icon="edit" tone="plain" iconSize={19} onPress={() => setEditing(true)} accessibilityLabel="Edit your routine" />
+          </View>
         ) : null}
 
         {library.isPending || shelf.isPending ? (
@@ -368,27 +347,6 @@ export default function HomeScreen() {
             />
             {owned.length ? (
               <>
-                <View style={styles.peek}>
-                  {/* They look like they go on the shelf, so a tap puts one there, with the tray open for more. */}
-                  {owned.slice(0, PEEK_COUNT).map((e) => (
-                    <Pressable
-                      key={e.id}
-                      onPress={() => {
-                        setEditing(true);
-                        addToRoutine(e.id);
-                      }}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Add ${describeEntry(e)} to your routine`}
-                      style={({ pressed }) => [styles.peekItem, pressed && styles.pressed]}
-                    >
-                      <Bottle uri={e.imageUrl} own={e.ownPhoto} category={e.category} name={e.name} sub={e.variant} photoHeight={54} />
-                      <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.peekName} numberOfLines={1}>
-                        {e.name}
-                      </Text>
-                    </Pressable>
-                  ))}
-                  {owned.length > PEEK_COUNT ? <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.peekMore}>{`+${owned.length - PEEK_COUNT}`}</Text> : null}
-                </View>
                 <EmptyWords
                   title="Pick what you use every day"
                   body={
@@ -411,26 +369,15 @@ export default function HomeScreen() {
         ) : (
           <>
             {editing ? (
-              <Text style={styles.editHint}>Drag to rearrange. Tap − to remove, or a note to write it.</Text>
-            ) : (
-              // Option E: what needs you, one at a time, above the shelf (DECISIONS.md D36).
-              <View style={styles.needs}>
-                <NeedsCard cards={cards} beforeAnswer={beforeAnswer} onHidden={onHidden} />
-              </View>
-            )}
-            {!editing && kinds.length > 1 ? (
-              <View style={styles.kinds}>
-                <KindFilter kinds={kinds} value={shownKind} onChange={pickKind} />
-              </View>
+              <Text style={styles.editHint}>Drag to rearrange. Tap a product to change its note.</Text>
             ) : null}
             <View accessibilityLabel="Your routine" style={styles.shelfStart}>
               <DraggableShelf
-                products={shown}
+                products={products}
                 onMove={moveOnRoutine}
                 onRemove={removeFromRoutine}
                 editing={editing}
-                onEditingChange={changeEditing}
-                holdToDrag={!shownKind}
+                onEditingChange={setEditing}
                 onDragChange={setDragging}
                 dropTarget={dropTarget}
                 scroll={pageScroll}
@@ -438,7 +385,19 @@ export default function HomeScreen() {
             </View>
           </>
         )}
+        {/* Not while you edit: only the routine changes there, and what's open waits in the tray. */}
+        {library.data && shelf.data && !editing && data.length ? (
+          <>
+            <AlsoOpen items={alsoOpen} />
+            <SparesDrawer groups={spares} />
+            <View style={styles.tiles}>
+              <StatusTile status="finished" title="Empties" items={empties} />
+              <StatusTile status="wishlist" title="Want" items={wants} />
+            </View>
+          </>
+        ) : null}
       </Screen>
+      <AddSheet visible={addOpen} onClose={() => setAddOpen(false)} />
       {trayOpen ? (
         <HaveTray
           items={trayItems}
@@ -492,24 +451,16 @@ const styles = StyleSheet.create({
   content: { paddingTop: 14 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md, height: 52 },
   action: { height: 52, justifyContent: 'center' },
-  title: { paddingBottom: space.sm },
-  tabLabel: { ...text.tab, color: stone[500] },
-  tabLabelOn: { color: colors.ink },
+  title: { ...text.tab, color: colors.ink, paddingBottom: space.sm },
   done: { height: 40, paddingHorizontal: space.lg, borderRadius: 20, backgroundColor: colors.ink, justifyContent: 'center' },
   doneLabel: { ...text.strong, color: colors.ground },
   editHint: { ...text.caption, color: colors.inkSoft, marginTop: -space.sm },
-  editRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: -space.md },
   flex: { flex: 1 },
   ghost: { position: 'absolute', left: 0, top: 0, zIndex: 20 },
-  subtitle: { ...text.bodySm, color: colors.inkSoft, marginTop: -space.md },
-  // The wireframe puts the shelf 4 pt under the "needs you" line; the page's gap is 20.
-  // As on the wireframe: the card 14 pt under the subtitle, the shelf close under the card.
-  needs: { marginTop: 14 - space.xl },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, marginTop: -space.sm, marginRight: -space.md },
+  sectionTitle: { ...text.section, color: colors.ink },
+  sectionCount: { ...text.bodySm, color: colors.inkSoft },
+  tiles: { flexDirection: 'row', gap: space.md },
   shelfStart: { marginTop: 10 - space.xl },
-  kinds: { marginTop: 8 - space.xl, marginBottom: -space.sm },
-  peek: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginTop: space.xs },
-  peekItem: { width: 58, alignItems: 'center', gap: 4 },
-  peekName: { fontFamily: fonts.regular, fontSize: 10, color: colors.inkSoft, maxWidth: 58 },
-  peekMore: { ...text.caption, color: colors.inkSoft, paddingBottom: 18 },
   pressed: { opacity: 0.5 },
 });

@@ -40,7 +40,7 @@ export default function AppTabs() {
       {/* TabList must stay a direct child of Tabs: that is where the router finds the tabs. */}
       <TabList style={[styles.bar, { bottom }, hidden && styles.hidden]}>
         <TabTrigger name="(home)" href="/(tabs)/(home)" asChild>
-          <TabButton icon="shelf" label="Home" />
+          <TabButton icon="shelf" label="My shelf" />
         </TabTrigger>
         <TabTrigger name="search" href="/(tabs)/search" asChild>
           <TabButton icon="search" label="Search" />

@@ -6,8 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import type { ProductCategory } from '@/domain/library';
 import { bottleWidth, packLedges } from '@/domain/shelf';
-import { colors, fonts, radius, space, stone, type } from '@/theme/tokens';
-import { Icon } from './icons';
+import { colors, fonts, space, type } from '@/theme/tokens';
 import { ProductPhoto } from './product-photo';
 import { Text, TEXT_GROWS_LITTLE } from './text';
 
@@ -153,8 +152,8 @@ export type ShelfProduct = {
   note?: string | null;
   /** While it's being dragged its note isn't drawn, but its space stays, so the shelf doesn't jump. */
   noteHidden?: boolean;
-  /** Edit mode on Home (D73): every product shows its note as a dashed pill to tap; empty ones read "+ Note". */
-  onNotePress?: () => void;
+  /** What a tap does while the shelf is being rearranged: on Home, writing its note (D126). */
+  onEditPress?: () => void;
   /** What a screen reader says for the product. */
   label: string;
   onPress?: () => void;
@@ -209,8 +208,7 @@ export function ShelfLedge({
 }) {
   const [width, setWidth] = useState(0);
   const n = Math.max(products.length, 1);
-  const noteMode = products.some((p) => p.onNotePress);
-  const hasNotes = noteMode || products.some((p) => p.note);
+  const hasNotes = products.some((p) => p.note);
   const column = width / n;
   // Photos stand as tall as their column allows (a photo is about 0.7 as wide as it is tall),
   // so six on a ledge shrink to fit; before layout, a guess by count.
@@ -245,48 +243,7 @@ export function ShelfLedge({
         )}
       </View>
       <Glass />
-      {/* Edit mode: one straight row of note pills, each centred over its product (D73). */}
-      {noteMode && width > 0
-        ? products.map((p, i) => {
-            if (p.noteHidden || !p.onNotePress) return null;
-            const pillWidth = Math.min(column - 6, 124);
-            // Five or six on a ledge leave too little room for "Add note": it shortens to "Note",
-            // then to just the +, and never wraps.
-            const emptyLabel = pillWidth >= 96 ? 'Add note' : pillWidth >= 52 ? 'Note' : null;
-            return (
-              <View key={`pill-${p.key}`} style={[styles.pillSpot, { left: column * i + (column - pillWidth) / 2, width: pillWidth }]}>
-                <Pressable
-                  onPress={p.onNotePress}
-                  accessibilityRole="button"
-                  accessibilityLabel={p.note ? `Note above ${p.name}: ${p.note}. Change it` : `Add a note above ${p.name}`}
-                  hitSlop={6}
-                  style={({ pressed }) => [styles.pill, p.note ? styles.pillWritten : styles.pillEmptyBox, pressed && styles.pressed]}
-                >
-                  {p.note ? (
-                    <>
-                      <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.pillNote} numberOfLines={1}>
-                        {p.note}
-                      </Text>
-                      {/* On a full ledge the words need the room more than the pencil does. */}
-                      {pillWidth >= 120 ? <Icon name="edit" size={13} strokeWidth={2} color={colors.ink} /> : null}
-                    </>
-                  ) : (
-                    <>
-                      <Icon name="plus" size={12} strokeWidth={2.4} color={colors.inkSoft} />
-                      {emptyLabel ? (
-                        <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.pillEmpty} numberOfLines={1}>
-                          {emptyLabel}
-                        </Text>
-                      ) : null}
-                    </>
-                  )}
-                </Pressable>
-                <View style={styles.pillStem} />
-              </View>
-            );
-          })
-        : null}
-      {width > 0 && !noteMode
+      {width > 0
         ? products.map((p, i) => {
             if (!p.note || p.noteHidden) return null;
             const center = column * i + column / 2;
@@ -399,23 +356,6 @@ const styles = StyleSheet.create({
   glass: { height: 5, backgroundColor: colors.glass, borderRadius: 1, marginTop: 1 },
   glassShadow: { height: 5, backgroundColor: colors.glassShadow },
   noteZone: { height: 78 },
-  pillSpot: { position: 'absolute', top: 22, alignItems: 'center' },
-  pill: {
-    height: 34,
-    maxWidth: '100%',
-    paddingHorizontal: 10,
-    borderRadius: radius.full,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  pillNote: { fontFamily: fonts.hand, fontSize: 20, lineHeight: 24, color: colors.inkHand, flexShrink: 1, paddingRight: 4 },
-  // Written: your handwriting, dark, in a solid outline. Empty: a small printed "Add note" in a dashed outline (30 Nov).
-  pillWritten: { borderWidth: 1.5, borderColor: colors.ink, backgroundColor: colors.ground },
-  pillEmptyBox: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: stone[500], backgroundColor: colors.wash },
-  pillEmpty: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 18, color: colors.inkSoft, flexShrink: 1 },
-  pillStem: { width: 1.5, height: 12, backgroundColor: stone[500] },
   noNotes: { height: space.lg },
   note: { position: 'absolute', alignItems: 'center' },
   // Tilted handwriting: let tall letters rise past the line box instead of being clipped.

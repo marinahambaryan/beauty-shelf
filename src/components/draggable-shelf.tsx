@@ -72,7 +72,6 @@ export function DraggableShelf({
   onDragChange,
   dropTarget,
   scroll,
-  holdToDrag = true,
 }: {
   products: readonly ShelfProduct[];
   onMove: (from: number, to: number) => void;
@@ -86,11 +85,6 @@ export function DraggableShelf({
   dropTarget?: RefObject<ShelfDropTarget | null>;
   /** The page the shelf is on, so a product can be carried to a ledge you can't see yet. */
   scroll?: RefObject<ShelfPageScroll | null>;
-  /**
-   * Outside edit mode, a long press picks the product up as edit mode starts. Off while the shelf
-   * shows only some of your products (a kind, D78): the press opens edit mode on the whole shelf.
-   */
-  holdToDrag?: boolean;
 }) {
   const container = useRef<Host>(null);
   const rects = useRef(new Map<string, Rect>());
@@ -162,11 +156,6 @@ export function DraggableShelf({
   const pickUp = (key: string, photoHeight: number) => {
     const from = keys.indexOf(key);
     if (from < 0) return;
-    if (!editing && !holdToDrag) {
-      thump();
-      onEditingChange?.(true);
-      return;
-    }
     if (!editing) {
       thump();
       onEditingChange?.(true);
@@ -418,9 +407,9 @@ function DragCell({
 }) {
   const self = useRef<Host>(null);
   // The responder lives for the cell's lifetime; it reads the latest props through a ref.
-  const props = useRef({ onLift, isHandedOver, onHover, onDrop, onPress: product.onPress, editing });
+  const props = useRef({ onLift, isHandedOver, onHover, onDrop, onPress: product.onPress, onEditPress: product.onEditPress, editing });
   useLayoutEffect(() => {
-    props.current = { onLift, isHandedOver, onHover, onDrop, onPress: product.onPress, editing };
+    props.current = { onLift, isHandedOver, onHover, onDrop, onPress: product.onPress, onEditPress: product.onEditPress, editing };
   });
   const state = useRef({ timer: null as ReturnType<typeof setTimeout> | null, lifted: false });
 
@@ -458,8 +447,8 @@ function DragCell({
         if (state.current.lifted) {
           state.current.lifted = false;
           props.current.onDrop(true);
-        } else if (!wasEditing && Math.abs(g.dx) <= SLOP && Math.abs(g.dy) <= SLOP) {
-          props.current.onPress?.();
+        } else if (Math.abs(g.dx) <= SLOP && Math.abs(g.dy) <= SLOP) {
+          (wasEditing ? props.current.onEditPress : props.current.onPress)?.();
         }
       },
       onPanResponderTerminate: () => {
@@ -474,7 +463,7 @@ function DragCell({
   );
 
   const actions = [
-    ...(product.onPress && !editing ? [{ name: 'activate' as const }] : []),
+    ...((editing ? product.onEditPress : product.onPress) ? [{ name: 'activate' as const }] : []),
     ...(index > 0 ? [{ name: 'moveEarlier', label: 'Move earlier' }] : []),
     ...(index < count - 1 ? [{ name: 'moveLater', label: 'Move later' }] : []),
     ...(onRemove ? [{ name: 'remove', label: 'Remove from routine' }] : []),
@@ -494,11 +483,11 @@ function DragCell({
       accessible
       accessibilityRole="button"
       accessibilityLabel={product.note ? `${product.label}. Note: ${product.note}` : product.label}
-      accessibilityHint={editing ? 'Drag to move it.' : 'Touch and hold to rearrange your routine.'}
+      accessibilityHint={editing ? (product.onEditPress ? 'Writes its note. Drag to move it.' : 'Drag to move it.') : 'Touch and hold to rearrange your routine.'}
       accessibilityActions={actions}
       onAccessibilityAction={(e) => {
         const name = e.nativeEvent.actionName;
-        if (name === 'activate') product.onPress?.();
+        if (name === 'activate') (editing ? product.onEditPress : product.onPress)?.();
         if (name === 'moveEarlier') onStep(-1);
         if (name === 'moveLater') onStep(1);
         if (name === 'remove') onRemove?.();

@@ -7,6 +7,7 @@ export type IconName =
   | 'search'
   | 'profile'
   | 'edit'
+  | 'pin'
   | 'back'
   | 'close'
   | 'plus'
@@ -88,6 +89,8 @@ export function Icon({
           <Path {...stroke} d="M4 20h4L19 9l-4-4L4 16z" />
           <Path {...stroke} d="m13.5 6.5 4 4" />
         </>
+      ) : name === 'pin' ? (
+        <Path {...stroke} d="M9 4h6l-.8 6 3.3 3.5v1.5h-11v-1.5L9.8 10zM12 15v5.5" />
       ) : name === 'back' ? (
         <Path {...stroke} d="m15 5-7 7 7 7" />
       ) : name === 'close' ? (

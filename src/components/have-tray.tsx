@@ -5,6 +5,7 @@ import { PanResponder, ScrollView, StyleSheet, View } from 'react-native';
 import { CATEGORIES, categoryLabel, type ProductCategory } from '@/domain/library';
 import { useMore } from '@/lib/use-more';
 import { colors, radius, space, text } from '@/theme/tokens';
+import { Icon } from './icons';
 import { Bottle } from './shelf';
 import { Chips, Notice } from './ui';
 import { Text, TEXT_GROWS_LITTLE } from './text';
@@ -35,7 +36,7 @@ const tick = () => {
 };
 
 /**
- * The Have tray (D41): your Have products in a strip along the bottom while you edit the
+ * The tray (D41, D126): what's open besides your routine, in a strip along the bottom while you edit the
  * routine. Tap one to put it in the next spot on the shelf; touch and hold to lift it and
  * drag it up onto the spot you want. Category chips narrow a long Have. Products already
  * on the routine aren't in the tray.
@@ -76,11 +77,11 @@ export function HaveTray({
       ref={tray}
       onLayout={() => tray.current?.measureInWindow((_x, y) => (top.current = y))}
       style={[styles.tray, { height: TRAY_HEIGHT + bottomInset, paddingBottom: bottomInset }]}
-      accessibilityLabel="From Have"
+      accessibilityLabel="Also open"
     >
       <View style={styles.head}>
-        <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.title} accessibilityRole="header">{`From Have · ${items.length}`}</Text>
-        {full || items.length === 0 ? null : <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.hint}>Tap to add, or drag up</Text>}
+        <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.title} accessibilityRole="header">{`Also open · ${items.length}`}</Text>
+        {full || items.length === 0 ? null : <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.hint}>Tap + to add, or drag up</Text>}
       </View>
       {categories.length > 1 && !full ? (
         <View style={styles.chips}>
@@ -99,7 +100,7 @@ export function HaveTray({
           <Notice tone="info">Your routine holds 18 products. Remove one to add another.</Notice>
         </View>
       ) : items.length === 0 ? (
-        <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.empty}>Everything in Have is in your routine.</Text>
+        <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.empty}>Everything open is in your routine.</Text>
       ) : (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip} onScroll={more.onScroll} onContentSizeChange={more.onContentSizeChange} scrollEventThrottle={16}>
           {shown.slice(0, more.count).map((item) => (
@@ -204,6 +205,10 @@ function TrayCard({
     >
       <View style={styles.cardArt}>
         <Bottle uri={item.uri} own={item.own} category={item.category} name={item.name} sub={item.sub} photoHeight={70} scale={0.62} />
+        {/* The whole card adds it; the + says so. */}
+        <View style={styles.plus}>
+          <Icon name="plus" size={12} strokeWidth={3} color={colors.ground} />
+        </View>
       </View>
       <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.cardName} numberOfLines={1}>
         {item.name}
@@ -250,6 +255,7 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
     overflow: 'hidden',
   },
+  plus: { position: 'absolute', top: 6, left: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
   cardName: { ...text.smallStrong, color: colors.ink, marginTop: 6 },
   empty: { ...text.bodySm, color: colors.inkSoft, paddingHorizontal: space.xl, paddingTop: space.lg },
   full: { paddingHorizontal: space.xl, paddingTop: space.md },

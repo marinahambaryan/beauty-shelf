@@ -868,3 +868,16 @@ Marina's choice. Three fixes to taking a product out again.
 - **Undo after Remove.** Removing deletes the product's notes, dates, used-up count, place in the routine and Diary lines, and nothing brought them back. It still asks first. Now "Removed …" comes with **Undo** for 8 seconds, on whatever screen is open, and the product is only hidden until then, so Undo brings everything back. It's deleted when the message goes: its time is up, another message takes its place, the app goes to the background, or a product is added or a routine saved. If the app is closed before that, the product is still there. Without a connection it's tried at once, and says it didn't work. Undo right after adding stays as it was. (`src/lib/removing.ts`)
 - **A public product stays in the catalogue.** When the person who added a product removed it, and nobody else had it, the catalogue product went too, also after an admin had published it, though the app says "It stays in Beauty Shelf". Now only a private one goes (migration `20261225120945_keep_public_products`).
 - **"I never had it" clears the opening and pack dates**, and so does Move to Want from "Not used up?". They came back with the one bought later, which could show as open or expired. How long it lasts after opening stays.
+
+## D126 · My shelf: the routine, what else is open, and a drawer of spares (26 Dec 2026)
+Marina's choice, from the mocks. The first step of the new design for having several of the same product. Home is now called **My shelf** and shows, from the top:
+- **What needs you**, as before (D36), then **Routine** with its count and a pencil. A **+** beside the title opens Add a product; the pencil used to be there.
+- **Also open:** everything in Have that isn't in your routine, newest first, two ledges at most; See all opens Have on Profile.
+- **Spares:** a drawer with what you haven't opened. Tap it for the list, with **Open it** on each (opened today, with Undo). Several spares of one product are one row with ×2, the one with the earliest pack date first.
+- **Empties** and **Want** as two tiles. They open those tabs on Profile until they get pages of their own.
+
+**What counts as a spare** is worked out from what's saved already, so there's no migration (`src/domain/my-shelf.ts`): one in Have, not in the routine and without an opening date, when you have another of the same shade or size that's in use or that you've had longer. A product with no opening date and no twin counts as open, since most people never fill the date in.
+
+**Edit mode is only for the routine.** Tap a product to write its note; the dashed note pills (D73) are gone and notes stay handwritten while you edit. The tray holds what's open; a spare is opened first.
+
+**The kinds above the routine (D78) are gone.** The design moves the filter to a list of all products, which is a later step; until then there's no filter by kind.
