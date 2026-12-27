@@ -904,3 +904,5 @@ The rest of the design begun in D126: the product page, Want, Empties, Search an
 
 **The black message stays off the buttons (27 Dec).** Its Undo was right over Used up on the product page, and over Cancel in Search. On the product page it now sits on the photo; in Search it takes the place of "can't find it?" and the list ends above it (`useToastPlace`). Added from Search names the product, and that message closes when you leave Search, so "It's a spare" can't be read as another product.
 
+
+**Text fields aren't reused on iPhone (27 Dec).** React Native keeps text fields that left the screen and gives them to the next page. iOS's yellow strong-password cover from Create account stayed on one, and the next field to get it ("Your name" on another page) hid what was typed. `modules/fresh-text-fields` tells React Native not to reuse text fields. It is native code, so it needs a new build. Remove it once React Native clears the cover itself.
