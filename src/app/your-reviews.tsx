@@ -84,7 +84,7 @@ export default function YourReviewsScreen() {
                       onPress={() =>
                         router.push({
                           pathname: '/review/[productId]',
-                          params: { productId: p.entry.productId!, name: p.entry.name, entry: p.entry.id, ...(p.entry.rating ? { rating: String(p.entry.rating) } : {}) },
+                          params: { productId: p.entry.productId!, name: p.entry.name, ...(p.entry.rating ? { rating: String(p.entry.rating) } : {}) },
                         })
                       }
                     />

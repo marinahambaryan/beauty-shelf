@@ -5,7 +5,7 @@ import { Alert, StyleSheet, View } from 'react-native';
 import { RatingInput } from '@/components/rating';
 import { AppText, Button, LoadingState, Notice, Screen, Section, TextField, TopBar, useAnnounce } from '@/components/ui';
 import { useDeleteReview, useSaveReview } from '@/data/mutations';
-import { useLibraryItem, useMyReview, useProfile } from '@/data/queries';
+import { useMyReview, useProfile } from '@/data/queries';
 import type { MyReview } from '@/data/reviews';
 import { displayNameSchema, reviewBodySchema } from '@/domain/validation';
 import { useAuth } from '@/lib/auth';
@@ -19,7 +19,7 @@ import { colors, radius, space } from '@/theme/tokens';
  * (stars, text, your name) and what doesn't (your library, status, notes, dates).
  */
 export default function ReviewScreen() {
-  const params = useLocalSearchParams<{ productId: string; name?: string; entry?: string; rating?: string }>();
+  const params = useLocalSearchParams<{ productId: string; name?: string; rating?: string }>();
   const mine = useMyReview(params.productId);
   const profile = useProfile();
 
@@ -45,7 +45,6 @@ export default function ReviewScreen() {
     <ReviewForm
       productId={params.productId}
       productName={params.name ?? 'this product'}
-      entryId={params.entry}
       existing={mine.data ?? null}
       privateRating={Number(params.rating) || null}
       hasName={Boolean(profile.data?.displayName?.trim())}
@@ -60,7 +59,6 @@ export default function ReviewScreen() {
 function ReviewForm({
   productId,
   productName,
-  entryId,
   existing,
   privateRating,
   hasName,
@@ -68,7 +66,6 @@ function ReviewForm({
 }: {
   productId: string;
   productName: string;
-  entryId?: string;
   existing: MyReview | null;
   /** The stars you gave privately: a first review starts from them. */
   privateRating: number | null;
@@ -98,7 +95,6 @@ function ReviewForm({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const save = useSaveReview();
   const remove = useDeleteReview();
-  const entry = useLibraryItem(entryId).entry;
   useAnnounce(errors.rating);
   /** What was wrong with a field goes as soon as it's changed. */
   const fixed = (field: keyof typeof errors) => setErrors((e) => (e[field] ? { ...e, [field]: undefined } : e));
@@ -152,7 +148,6 @@ function ReviewForm({
         body: text.data,
         existing: base,
         displayName: !needsName || !display.success ? undefined : (display.data ?? undefined),
-        mine: entry && entry.rating !== rating ? { id: entry.id, version: entry.version } : undefined,
       },
       { onSuccess: leave },
     );

@@ -643,7 +643,7 @@ function Editor({
             bare
             productId={entry.productId}
             productName={entry.name}
-            mine={<YourReview productId={entry.productId} productName={entry.name} entryId={entry.id} privateRating={entry.rating} unsaved={dirty} canRate={canRate(library.data ?? [entry], entry.productId)} />}
+            mine={<YourReview productId={entry.productId} productName={entry.name} privateRating={entry.rating} unsaved={dirty} canRate={canRate(library.data ?? [entry], entry.productId)} />}
           />
         ) : (
           <>

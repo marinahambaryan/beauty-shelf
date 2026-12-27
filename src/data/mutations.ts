@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { restorePatch, type ItemPatch, type OwnershipStatus } from '@/domain/library';
 import { placingPatch, type Placing } from '@/domain/my-shelf';
+import { ratingFollows } from '@/domain/rating';
 import { undoUsedUp } from '@/domain/swipe';
 import { splitVariant } from '@/domain/variant';
 import type { PersonalProductInput } from '@/domain/validation';
@@ -538,8 +539,8 @@ export function useReportProduct() {
  * Posts or edits your public review. Sets the name reviews show first when you didn't
  * have one, so posting is one step. It doesn't wait for the refetch, so the page can close at
  * once; after a failure your review isn't read again, so what you typed stays put.
- * `mine` is the product in your library whose own rating follows, so "My rating" order matches
- * what you shared. Done here, so it happens even if the page was closed while posting.
+ * The rating on your own products follows (`ratingFollows`). Done here, so it happens from every
+ * page a review is edited on, and even if that page was closed while posting.
  */
 export function useSaveReview() {
   const queryClient = useQueryClient();
@@ -552,7 +553,6 @@ export function useSaveReview() {
       body: string | null;
       existing: Pick<MyReview, 'id' | 'version'> | null;
       displayName?: string;
-      mine?: { id: string; version: number };
     }) => {
       const db = requireSupabase();
       if (input.displayName) await updateDisplayName(db, userId, input.displayName);
@@ -562,9 +562,11 @@ export function useSaveReview() {
       void queryClient.invalidateQueries({ queryKey: keys.reviews(input.productId) });
       void queryClient.invalidateQueries({ queryKey: keys.topRated });
       void queryClient.invalidateQueries({ queryKey: keys.myReviews });
-      if (input.mine) {
-        // The review is out either way, so this one failing isn't worth a message.
-        void updateLibraryItem(requireSupabase(), { ...input.mine, patch: { rating: input.rating } }).then(() => refresh(), () => undefined);
+      const mine = ratingFollows(queryClient.getQueryData<LibraryEntry[]>(keys.library) ?? [], input.productId, input.rating);
+      if (mine.length) {
+        // The review is out either way, so one of these failing isn't worth a message.
+        const saves = mine.map((e) => updateLibraryItem(requireSupabase(), { id: e.id, version: e.version, patch: { rating: input.rating } }));
+        void Promise.allSettled(saves).then(() => refresh());
       }
     },
     // The name may be saved even if the review wasn't.

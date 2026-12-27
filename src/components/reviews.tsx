@@ -51,9 +51,9 @@ export function RatingLine({ productId, separator = false }: { productId: string
   );
 }
 
-const reviewHref = (productId: string, name: string, entryId?: string, rating?: number | null) => ({
+const reviewHref = (productId: string, name: string, rating?: number | null) => ({
   pathname: '/review/[productId]' as const,
-  params: { productId, name, ...(entryId ? { entry: entryId } : {}), ...(rating ? { rating: String(rating) } : {}) },
+  params: { productId, name, ...(rating ? { rating: String(rating) } : {}) },
 });
 
 /**
@@ -63,14 +63,12 @@ const reviewHref = (productId: string, name: string, entryId?: string, rating?: 
 export function YourReview({
   productId,
   productName,
-  entryId,
   privateRating,
   canRate,
   unsaved = false,
 }: {
   productId: string;
   productName: string;
-  entryId?: string;
   privateRating: number | null;
   /** In Have or Empties (D100). Without it you can still edit or delete a review you posted. */
   canRate: boolean;
@@ -84,7 +82,7 @@ export function YourReview({
       if (process.env.EXPO_OS !== 'web') Alert.alert('Save or discard your changes first');
       return;
     }
-    router.push(reviewHref(productId, productName, entryId, review?.rating ?? privateRating));
+    router.push(reviewHref(productId, productName, review?.rating ?? privateRating));
   };
 
   return (
