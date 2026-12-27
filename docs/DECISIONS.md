@@ -771,6 +771,8 @@ With the phone's largest text sizes, words broke letter by letter, tabs overlapp
 
 Both are tested locally. The app works the same without them until they're deployed.
 
+**Brands typed as one word (27 Dec).** `20261227100848_search_joined_brands.sql` adds the brand as one word to what search looks through, so "roundlab" finds Round Lab in the catalogue; your own products already matched that way. Only the brand is joined, not product names, which would match by accident across two words. On the hosted database since 27 Dec 2026, as is `match_accents` above.
+
 ## D119 · A second round of using the app (25 Dec 2026)
 
 - **Sheets close when you pull them down**, from the handle or, when everything fits, from anywhere on them. A short pull springs back.
