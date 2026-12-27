@@ -65,6 +65,7 @@ export function YourReview({
   productName,
   privateRating,
   canRate,
+  onlyYou = false,
   unsaved = false,
 }: {
   productId: string;
@@ -72,6 +73,8 @@ export function YourReview({
   privateRating: number | null;
   /** In Have or Empties (D100). Without it you can still edit or delete a review you posted. */
   canRate: boolean;
+  /** The product isn't public yet (D88): your stars show to others once it is. */
+  onlyYou?: boolean;
   /** The page has unsaved changes. Posting updates your private rating, and the page starts fresh from that. */
   unsaved?: boolean;
 }) {
@@ -92,8 +95,8 @@ export function YourReview({
         // Not over a rating only you can see: the two would contradict each other.
         mine.isPending || (!review && privateRating && canRate) ? null : (
           <View style={styles.publicTag}>
-            <Icon name="globe" size={14} strokeWidth={2} />
-            <Text style={styles.publicLabel}>Public</Text>
+            <Icon name={onlyYou ? 'lock' : 'globe'} size={14} strokeWidth={2} />
+            <Text style={styles.publicLabel}>{onlyYou ? 'Not public yet' : 'Public'}</Text>
           </View>
         )
       }
@@ -107,7 +110,7 @@ export function YourReview({
             <TextAction label="Edit" onPress={open} />
           </View>
           {review.body ? <AppText variant="body">{review.body}</AppText> : null}
-          <AppText variant="small">{`Shared ${whenLabel(review.updatedAt)}`}</AppText>
+          <AppText variant="small">{onlyYou ? 'Others see it once this product is public.' : `Shared ${whenLabel(review.updatedAt)}`}</AppText>
         </View>
       ) : !canRate ? (
         <View style={styles.prompt}>
@@ -120,12 +123,12 @@ export function YourReview({
               <View style={styles.mineHead}>
                 <Stars value={privateRating} size={18} />
               </View>
-              <AppText variant="bodySoft">Only you can see this rating. Share it so others can see it too.</AppText>
+              <AppText variant="bodySoft">{onlyYou ? 'Only you can see this rating. Share it, and others see it once this product is public.' : 'Only you can see this rating. Share it so others can see it too.'}</AppText>
               <Button label="Share my rating" variant="secondary" onPress={open} />
             </>
           ) : (
             <>
-              <AppText variant="bodySoft">Rate it for everyone. A review you write shows with your name.</AppText>
+              <AppText variant="bodySoft">{onlyYou ? 'Others see your rating once this product is public. A review you write shows with your name.' : 'Rate it for everyone. A review you write shows with your name.'}</AppText>
               <Button label="Rate and review" variant="secondary" onPress={open} />
             </>
           )}

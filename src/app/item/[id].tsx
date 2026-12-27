@@ -17,8 +17,8 @@ import { PhotoSoon } from '@/components/photo-soon';
 import { useBottles, type Bottling } from '@/components/bottle-actions';
 import { BottleTimeline } from '@/components/bottle-timeline';
 import { Stickers } from '@/components/places';
-import { bottlesOf, menuActsOn } from '@/domain/my-shelf';
-import { removeBody, usedUpCount } from '@/domain/places';
+import { bottlesOf, menuActsOn, outOfHaveRemoves } from '@/domain/my-shelf';
+import { removeBody, removeOneBody, usedUpCount } from '@/domain/places';
 import { CatalogueStatus, SendToCatalogue } from '@/components/send-to-catalogue';
 import { MenuRow } from '@/components/menu-row';
 import { ReportRow, ReportSheet } from '@/components/report-problem';
@@ -44,6 +44,7 @@ import { undoneMessage, useDeleteItem, useRemoveWithUndo, useShelfSpots, useUndo
 import { keys, useLibrary, useLibraryItem, useRatingSummary } from '@/data/queries';
 import {
   archivePatch,
+  asksForDate,
   categoryLabel,
   dateLabel,
   daysUntil,
@@ -316,7 +317,7 @@ function Editor({
   const bestBefore = expiresOn(draft.openedOn, draft.lastsMonths, draft.packExpiresOn);
   const left = bestBefore ? daysUntil(bestBefore) : null;
   // Said only on the line that's still missing: a reminder needs both the date and how long it lasts.
-  const asksReminder = !bestBefore && form.ownershipStatus === 'owned' && !entry.archivedAt;
+  const asksReminder = asksForDate(entry.category) && !bestBefore && form.ownershipStatus === 'owned' && !entry.archivedAt;
 
   const save = () => {
     const nextErrors = {
@@ -335,14 +336,23 @@ function Editor({
     update.mutateAsync({ id: entry.id, version: entry.version, patch }).then(onSaved, () => onTyped(typedIn(form, entry)));
   };
 
+  const archived = Boolean(entry.archivedAt);
   // With several of them, whose dates these are, and which one ⋯ is about.
   const twins = bottlesOf(bottles.entries, entry, bottles.routine);
   const mine = menuActsOn(twins, entry);
   const emptiesStay = twins.all.some((e) => e.id !== mine.id && usedUpCount(e) > 0);
-  const deleteTitle = `Remove ${entry.name} from your products?`;
-  const deleteBody = [emptiesStay ? 'Only the one you have now. Empties stays as it is.' : null, removeBody(mine, spotsOf(mine.id).length > 0)].filter(Boolean).join(' ');
+  // With another of the same, out of Have and out of your products are one thing: one row for it.
+  const oneOfSeveral = !archived && outOfHaveRemoves(mine, twins.all);
+  const deleteTitle = oneOfSeveral ? `Remove this ${entry.name}?` : `Remove ${entry.name} from your products?`;
+  const deleteBody = oneOfSeveral ? removeOneBody(mine, spotsOf(mine.id).length > 0) : [emptiesStay ? 'Only the one you have now. Empties stays as it is.' : null, removeBody(mine, spotsOf(mine.id).length > 0)].filter(Boolean).join(' ');
   // Another one than the page is on: the page stays, and shows what's left.
-  const removeMine = () => (mine.id === entry.id ? onRemove() : (setConfirmInline(false), bottles.removeIt(mine)));
+  const removeMine = () => {
+    if (!oneOfSeveral) return removeAll();
+    setConfirmInline(false);
+    // The page goes to another one, and what was in Want stays there.
+    void bottles.takeOutOfHave(mine);
+  };
+  const removeAll = () => (mine.id === entry.id ? onRemove() : (setConfirmInline(false), bottles.removeIt(mine)));
   const askDelete = () => {
     if (process.env.EXPO_OS === 'web') return setConfirmInline(true);
     Alert.alert(deleteTitle, deleteBody, [
@@ -357,7 +367,6 @@ function Editor({
   const usedUp = form.ownershipStatus === 'finished';
   useEffect(() => onTyped(typedIn(form, entry)), [form, entry, onTyped]);
   // ⋯ → Archive in one tap; the reason is optional and added on the page (D37).
-  const archived = Boolean(entry.archivedAt);
   const bringBack = () => {
     if (dirty) return saveFirst();
     const was = stood();
@@ -527,27 +536,21 @@ function Editor({
           </View>
           {/* Added yourself: where it stands with the catalogue (D56); added straight in since D81. */}
           {entry.personalProductId && !entry.productId ? <CatalogueStatus personalProductId={entry.personalProductId} /> : null}
-          {/* Added yourself: only the people who have it see it until an admin publishes it (D88). */}
-          {entry.personalProductId && entry.productId ? (
-            entry.productIsPublic === false ? (
-              <Pressable
-                style={({ pressed }) => [styles.inCatalogue, pressed && styles.pressed]}
-                hitSlop={8}
-                onPress={() =>
-                  Alert.alert('Only you see it for now', 'Once we’ve checked it, others can find it in search. Your notes and dates stay private.', [{ text: 'OK' }])
-                }
-                accessibilityRole="button"
-                accessibilityLabel="Only you for now. What this means"
-              >
-                <Icon name="lock" size={13} strokeWidth={2.4} />
-                <Text style={styles.inCatalogueLabel}>Only you for now</Text>
-              </Pressable>
-            ) : (
-              <View style={styles.inCatalogue} accessible accessibilityLabel="Public. Anyone can find it.">
-                <Icon name="globe" size={13} strokeWidth={2.4} />
-                <Text style={styles.inCatalogueLabel}>Public</Text>
-              </View>
-            )
+          {/* Not public yet: only the people who have it see it until an admin publishes it (D88). Public is
+              the usual case and says nothing: the label showed on a second one but not on the first. */}
+          {entry.productId && entry.productIsPublic === false ? (
+            <Pressable
+              style={({ pressed }) => [styles.inCatalogue, pressed && styles.pressed]}
+              hitSlop={8}
+              onPress={() =>
+                Alert.alert('Only you see it for now', 'Once we’ve checked it, others can find it in search. Your notes and dates stay private.', [{ text: 'OK' }])
+              }
+              accessibilityRole="button"
+              accessibilityLabel="Only you for now. What this means"
+            >
+              <Icon name="lock" size={13} strokeWidth={2.4} />
+              <Text style={styles.inCatalogueLabel}>Only you for now</Text>
+            </Pressable>
           ) : null}
           {/* Only a Polaroid or a drawing so far: look for a cleaner photo online, for your shelf only (D81). */}
           {(entry.ownPhoto || entry.ownCutout || !entry.imageUrl) && !entry.archivedAt ? (
@@ -643,7 +646,7 @@ function Editor({
             bare
             productId={entry.productId}
             productName={entry.name}
-            mine={<YourReview productId={entry.productId} productName={entry.name} privateRating={entry.rating} unsaved={dirty} canRate={canRate(library.data ?? [entry], entry.productId)} />}
+            mine={<YourReview productId={entry.productId} productName={entry.name} privateRating={entry.rating} onlyYou={entry.productIsPublic === false} unsaved={dirty} canRate={canRate(library.data ?? [entry], entry.productId)} />}
           />
         ) : (
           <>
@@ -665,7 +668,7 @@ function Editor({
 
               {open === 'note' || errors.notes ? (
                 <TextField
-                  label="Note"
+                  label="Private note"
                   placeholder="What you think, how you use it"
                   value={form.notes}
                   onChangeText={(v) => set('notes', v)}
@@ -679,7 +682,7 @@ function Editor({
                 <Pressable
                   onPress={() => setOpen('note')}
                   accessibilityRole="button"
-                  accessibilityLabel={note ? `Your note: ${note}. Edit note` : 'Add a note'}
+                  accessibilityLabel={note ? `Your private note: ${note}. Edit note` : 'Add a private note'}
                   style={({ pressed }) => [styles.noteRow, pressed && styles.pressed]}
                 >
                   {note ? (
@@ -687,7 +690,7 @@ function Editor({
                       {note}
                     </Text>
                   ) : (
-                    <Text style={styles.noteEmpty}>Add a note</Text>
+                    <Text style={styles.noteEmpty}>Add a private note</Text>
                   )}
                   <Icon name="edit" size={16} color={stone[500]} />
                 </Pressable>
@@ -714,7 +717,7 @@ function Editor({
                   <>
                     <Detail
                       label="Opened"
-                      value={opensOn ? dateLabel(opensOn) : usedUp || entry.archivedAt ? 'Add' : 'Add the date'}
+                      value={opensOn ? dateLabel(opensOn) : usedUp || entry.archivedAt || !asksForDate(entry.category) ? 'Add' : 'Add the date'}
                       sub={!opensOn && form.lastsMonths && asksReminder ? REMINDER : undefined}
                       open={open === 'opened' || Boolean(errors.openedOn)}
                       onPress={() => toggle('opened')}
@@ -794,7 +797,7 @@ function Editor({
           <>
             {archived ? null : (
               <>
-                {mine.ownershipStatus === 'owned' ? (
+                {mine.ownershipStatus === 'owned' && !oneOfSeveral ? (
                   <MenuRow
                     icon="minus"
                     title="Take it out of Have"
@@ -813,7 +816,7 @@ function Editor({
             />
             {/* Not while only you see it: an admin looks at it anyway before it's published (D88). */}
             {entry.productId && entry.productIsPublic !== false ? <ReportRow onPress={() => close(() => setReporting(true))} /> : null}
-            <MenuRow icon="trash" title="Remove from my products" sub="With your note, dates and photo" danger last onPress={() => close(askDelete)} />
+            <MenuRow icon="trash" title={oneOfSeveral ? 'Remove this one' : 'Remove from my products'} sub={oneOfSeveral ? 'The others you have of it stay' : 'With your note, dates and photo'} danger last onPress={() => close(askDelete)} />
           </>
         )}
       </Sheet>

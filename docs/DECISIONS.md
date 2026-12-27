@@ -906,3 +906,17 @@ The rest of the design begun in D126: the product page, Want, Empties, Search an
 
 
 **Text fields aren't reused on iPhone (27 Dec).** React Native keeps text fields that left the screen and gives them to the next page. iOS's yellow strong-password cover from Create account stayed on one, and the next field to get it ("Your name" on another page) hid what was typed. `modules/fresh-text-fields` tells React Native not to reuse text fields. It is native code, so it needs a new build. Remove it once React Native clears the cover itself.
+
+## D128 · Confusing spots from the test report (27 Dec 2026)
+Marina asked to fix the confusing parts of the whole-app test. Where this differs from an earlier decision, this one holds.
+
+- **One way to remove one of several.** With another of the same in Have and no empties, "Take it out of Have" and "Remove" did the same thing. There is one row now, "Remove this one", and the page goes on to the other one (`outOfHaveRemoves`).
+- **Undo after Used up, then Opened today,** takes back both. The message also says when it was your last spare and offers Add to Want.
+- **A product only you can see** says so on every bottle of it, and by its rating and review ("Not public yet"). The Public label (D88) is gone: public is the normal case.
+- **Add to your routine is off by default** in New product (was on, D49).
+- **Found online keeps its height** from the moment brand and name are in, with or without photos (D86 showed it only with photos), so the form doesn't move under your finger.
+- **Notes over a ledge are written out whole.** Each keeps to its own column, gets smaller if it must, and the ledge makes room (`placeNotes`). If the phone's text size changes while the app is open, they may fit badly until it is reopened.
+- **Two notes, two names:** the routine note stands over the product, the private note is under its dates.
+- **To rate** leaves out what you only have unopened.
+- **Tools** are never asked for an opening or expiry date (`asksForDate`). You can still add one.
+- **One empty ledge,** not two (D33), when you have products but no routine, so they show on the first screen.

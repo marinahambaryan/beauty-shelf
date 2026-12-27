@@ -5,7 +5,7 @@ import { Alert, StyleSheet, View } from 'react-native';
 import { RatingInput } from '@/components/rating';
 import { AppText, Button, LoadingState, Notice, Screen, Section, TextField, TopBar, useAnnounce } from '@/components/ui';
 import { useDeleteReview, useSaveReview } from '@/data/mutations';
-import { useMyReview, useProfile } from '@/data/queries';
+import { useLibrary, useMyReview, useProfile } from '@/data/queries';
 import type { MyReview } from '@/data/reviews';
 import { displayNameSchema, reviewBodySchema } from '@/domain/validation';
 import { useAuth } from '@/lib/auth';
@@ -22,6 +22,7 @@ export default function ReviewScreen() {
   const params = useLocalSearchParams<{ productId: string; name?: string; rating?: string }>();
   const mine = useMyReview(params.productId);
   const profile = useProfile();
+  const library = useLibrary();
 
   // Without knowing whether you already have a review, an empty form could write over it.
   const read = mine.data !== undefined && profile.data !== undefined;
@@ -47,6 +48,7 @@ export default function ReviewScreen() {
       productName={params.name ?? 'this product'}
       existing={mine.data ?? null}
       privateRating={Number(params.rating) || null}
+      onlyYou={(library.data ?? []).some((e) => e.productId === params.productId && e.productIsPublic === false)}
       hasName={Boolean(profile.data?.displayName?.trim())}
       onReload={async () => {
         const latest = await mine.refetch();
@@ -61,6 +63,7 @@ function ReviewForm({
   productName,
   existing,
   privateRating,
+  onlyYou,
   hasName,
   onReload,
 }: {
@@ -69,6 +72,8 @@ function ReviewForm({
   existing: MyReview | null;
   /** The stars you gave privately: a first review starts from them. */
   privateRating: number | null;
+  /** The product isn't public yet (D88). */
+  onlyYou: boolean;
   hasName: boolean;
   /** Your review as stored now; undefined if it couldn't be read. */
   onReload: () => Promise<MyReview | null | undefined>;
@@ -170,7 +175,9 @@ function ReviewForm({
       <AppText variant="heading">{productName}</AppText>
 
       <View style={styles.notice}>
-        <AppText variant="body">Your stars are public. A review you write shows with your name.</AppText>
+        <AppText variant="body">{onlyYou
+            ? 'This product isn’t public yet. Once it is, others see your stars, and a review you write shows with your name.'
+            : 'Your stars are public. A review you write shows with your name.'}</AppText>
         <AppText variant="bodySoft">Your products, notes and dates stay private.</AppText>
       </View>
 

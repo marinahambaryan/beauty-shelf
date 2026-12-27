@@ -15,7 +15,7 @@ import { LoadingState, Screen } from '@/components/ui';
 import { WordFilter } from '@/components/word-filter';
 import type { LibraryEntry } from '@/data/library';
 import { useLibrary, useRoutineIds } from '@/data/queries';
-import { CATEGORIES, categoryLabel, dateLabel, daysUntil, type ProductCategory } from '@/domain/library';
+import { asksForDate, CATEGORIES, categoryLabel, dateLabel, daysUntil, type ProductCategory } from '@/domain/library';
 import {
   isShown,
   PRODUCT_SORTS,
@@ -179,7 +179,7 @@ function Expiry({ product: p }: { product: YourProduct<LibraryEntry> }) {
     );
   }
   const open = p.open[0];
-  if (!open) return null;
+  if (!open || !asksForDate(open.category)) return null;
   return (
     <Pressable
       onPress={() => openItem(open.id)}

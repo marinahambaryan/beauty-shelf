@@ -342,7 +342,8 @@ export default function HomeScreen() {
           // No routine yet: an empty shelf, then what to do. With products in Have, a peek at them.
           <>
             <EmptyShelf
-              ledges={HOME_SPOTS}
+              // One ledge when you have products: they stand right below, not a screen further down.
+              ledges={owned.length ? HOME_SPOTS.slice(0, 1) : HOME_SPOTS}
               note={owned.length ? 'pick from what you have' : 'your everyday products go here'}
               notesUnder={{ 1: 'your note here' }}
             />

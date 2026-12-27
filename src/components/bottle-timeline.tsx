@@ -58,8 +58,8 @@ export function BottleTimeline({ entry, bottles: b, ready, onShow }: { entry: Li
               hitSlop={8}
               style={({ pressed }) => [styles.note, pressed && styles.pressed]}
             >
-              <Text style={[styles.hand, !note && styles.handEmpty]} numberOfLines={1}>
-                {note ?? 'add a note'}
+              <Text style={[styles.hand, !note && styles.handEmpty]} numberOfLines={2}>
+                {note ?? 'add a routine note'}
               </Text>
               <Icon name="edit" size={14} color={colors.inkSoft} />
             </Pressable>
@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
   routine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, minHeight: 36 },
   note: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   // Handwriting draws a little past its measured width: room for the last letter.
-  hand: { flexShrink: 1, paddingRight: 6, fontFamily: fonts.hand, fontSize: 24, lineHeight: 28, color: colors.inkHand },
+  hand: { flexShrink: 1, paddingRight: 6, fontFamily: fonts.hand, fontSize: 24, lineHeight: 26, color: colors.inkHand },
   handEmpty: { color: colors.inkMuted },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 14, borderRadius: radius.full, borderWidth: 1.5, borderColor: colors.ink },
   chipOn: { backgroundColor: colors.ink },

@@ -264,6 +264,9 @@ export const LASTS_MONTHS = [3, 6, 12, 18, 24] as const;
 const isoOf = (y: number, m: number, d: number) =>
   `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 
+/** Tools (a brush, a lash curler) have no date to pass, so nothing asks for one. You can still add it. */
+export const asksForDate = (category: ProductCategory | undefined): boolean => category !== 'tools';
+
 /**
  * Best before: the opening date plus the months it lasts, as YYYY-MM-DD. A day that
  * doesn't exist in the target month falls back to that month's last day (31 Aug + 6 → 28 Feb).

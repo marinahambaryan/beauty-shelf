@@ -1,11 +1,11 @@
 import { Image } from 'expo-image';
 import { imageSource } from '@/lib/image-source';
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import type { ProductCategory } from '@/domain/library';
-import { bottleWidth, packLedges } from '@/domain/shelf';
+import { bottleWidth, NOTE_PAD, packLedges, placeNotes } from '@/domain/shelf';
 import { colors, fonts, space, type } from '@/theme/tokens';
 import { ProductPhoto } from './product-photo';
 import { Text, TEXT_GROWS_LITTLE } from './text';
@@ -218,6 +218,7 @@ export function ShelfLedge({
   renderItem?: RenderShelfItem;
 }) {
   const [width, setWidth] = useState(0);
+  const { fontScale } = useWindowDimensions();
   const n = Math.max(products.length, 1);
   const hasNotes = products.some((p) => p.note);
   const column = width / n;
@@ -225,12 +226,12 @@ export function ShelfLedge({
   // so six on a ledge shrink to fit; before layout, a guess by count.
   const byCount = n >= 6 ? 78 : n === 5 ? 92 : n === 4 ? 112 : n === 3 ? 132 : 146;
   const photoHeight = width > 0 ? Math.min(146, Math.floor((column - 6) / 0.7)) : byCount;
-  const noteWidth = Math.min(column + 28, 150);
+  const notes = placeNotes(products.map((p) => p.note), width, Math.min(fontScale, TEXT_GROWS_LITTLE));
   const hasTags = products.some((p) => p.tag);
 
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      {hasNotes ? <View style={styles.noteZone} /> : <View style={styles.noNotes} />}
+      {hasNotes ? <View style={{ height: NOTE_ZONE + (width > 0 ? notes.extra : 0) }} /> : <View style={styles.noNotes} />}
       <View style={[styles.row, { height: photoHeight + 6 + (hasTags ? TAG_SPACE : 0) }]}>
         {products.map((p) =>
           renderItem ? (
@@ -257,25 +258,24 @@ export function ShelfLedge({
       <Glass />
       {width > 0
         ? products.map((p, i) => {
-            if (!p.note || p.noteHidden) return null;
-            const center = column * i + column / 2;
-            const left = Math.min(Math.max(center - noteWidth / 2, -4), width - noteWidth + 4);
+            const at = notes.notes[i];
+            if (!at || p.noteHidden) return null;
             const odd = i % 2 === 1;
-            // A long note gets smaller handwriting, two lines at most and an ellipsis, so it never
-            // runs down over its product; it also stops staggering, to keep the room (30 Nov).
-            const long = p.note.length > 14;
+            // Written smaller, it also stops staggering, to keep the room (30 Nov).
+            const long = !at.full;
             return (
               <View
                 key={`note-${p.key}`}
                 pointerEvents="none"
                 accessible={false}
                 importantForAccessibility="no-hide-descendants"
-                style={[styles.note, { left, width: noteWidth, top: odd && !long ? 16 : 0 }]}
+                style={[styles.note, { left: at.left, width: at.width, top: odd && !long ? 16 : 0 }]}
               >
                 <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE}
-                  numberOfLines={2}
+                  // One to spare, should a phone measure the words a little wider.
+                  numberOfLines={at.lines + 1}
                   ellipsizeMode="tail"
-                  style={[styles.noteText, long && styles.noteTextLong, { transform: [{ rotate: odd ? '3deg' : '-4deg' }] }]}
+                  style={[styles.noteText, long && [styles.noteTextLong, { fontSize: at.fontSize, lineHeight: at.lineHeight }], { transform: [{ rotate: odd ? '3deg' : '-4deg' }] }]}
                 >
                   {p.note}
                 </Text>
@@ -301,6 +301,9 @@ export function ShelfLedge({
     </View>
   );
 }
+
+/** The room over a ledge for its notes and their arrows. */
+const NOTE_ZONE = 78;
 
 /** A few fixed tilts, picked by name, so a Polaroid always leans the same way. */
 const TILTS = ['-3deg', '2deg', '-1.5deg', '3deg', '-2deg'];
@@ -369,10 +372,9 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
   glass: { height: 5, backgroundColor: colors.glass, borderRadius: 1, marginTop: 1 },
   glassShadow: { height: 5, backgroundColor: colors.glassShadow },
-  noteZone: { height: 78 },
   noNotes: { height: space.lg },
   note: { position: 'absolute', alignItems: 'center' },
   // Tilted handwriting: let tall letters rise past the line box instead of being clipped.
-  noteText: { ...type.hand, textAlign: 'center', alignSelf: 'stretch', overflow: 'visible', paddingVertical: 4, paddingHorizontal: 5 },
-  noteTextLong: { fontSize: 19, lineHeight: 20, paddingVertical: 2 },
+  noteText: { ...type.hand, textAlign: 'center', alignSelf: 'stretch', overflow: 'visible', paddingVertical: 4, paddingHorizontal: NOTE_PAD },
+  noteTextLong: { paddingVertical: 2 },
 });

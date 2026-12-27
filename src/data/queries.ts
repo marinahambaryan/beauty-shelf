@@ -222,7 +222,9 @@ export function useToRate() {
   return useMemo(() => {
     if (!library.data || !reviews.data) return [];
     const done = new Set(reviews.data.map((r) => r.productId));
-    return yourProducts(library.data, routine).filter(({ entry: e }) => {
+    return yourProducts(library.data, routine).filter(({ entry: e, open, empties }) => {
+      // Only spares so far: you haven't tried it yet.
+      if (!open.length && !empties) return false;
       if (!e.productId || e.productIsPublic === false || done.has(e.productId) || !canRate(library.data, e.productId)) return false;
       done.add(e.productId);
       return true;

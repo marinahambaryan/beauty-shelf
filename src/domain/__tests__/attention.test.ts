@@ -78,6 +78,12 @@ describe('attentionCards', () => {
     expect(cards[0]?.action).toEqual({ label: 'Add to Want', patch: { on_list: true } });
   });
 
+  test('never asks when a tool was opened', () => {
+    const brush = entry({ name: 'The Original', usageStatus: 'using', category: 'tools' });
+    expect(attentionCards([brush], [], none, now)).toEqual([]);
+    expect(attentionCards([{ ...brush, category: 'skincare' }], [], none, now)).toHaveLength(1);
+  });
+
   test('asks for an opening date when you are using it or just bought it', () => {
     const bought: ProductEvent = {
       id: 'e', libraryItemId: 'b', type: 'status_changed', from: 'wishlist', to: 'owned', at: new Date(2026, 10, 9).toISOString(),

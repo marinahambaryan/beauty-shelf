@@ -81,7 +81,7 @@ export function HaveTray({
     >
       <View style={styles.head}>
         <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.title} accessibilityRole="header">{`Also open · ${items.length}`}</Text>
-        {full || items.length === 0 ? null : <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.hint}>Tap + to add, or drag up</Text>}
+        {full || items.length === 0 ? null : <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.hint}>Tap to add, or hold and drag up</Text>}
       </View>
       {categories.length > 1 && !full ? (
         <View style={styles.chips}>

@@ -1,4 +1,4 @@
-import { closeSparePatch, menuActsOn, openSparePatch, spareCount, spareLine, splitHave, type Had } from '@/domain/my-shelf';
+import { closeSparePatch, menuActsOn, openSparePatch, outOfHaveRemoves, spareCount, spareLine, splitHave, type Had } from '@/domain/my-shelf';
 
 let n = 0;
 const entry = (over: Partial<Had> = {}): Had => {
@@ -124,5 +124,19 @@ describe('menuActsOn', () => {
     expect(menuActsOn({ open: [open], spares: [spare] }, spare)).toBe(spare);
     expect(menuActsOn({ open: [], spares: [] }, empty)).toBe(empty);
     expect(menuActsOn({ open: [open], spares: [] }, archived)).toBe(archived);
+  });
+});
+
+describe('outOfHaveRemoves: one row in the menu for both', () => {
+  const placed = (over: Partial<Had> & { timesUsedUp?: number } = {}) => ({ ...entry({ catalogueVariantId: 'x', ...over }), onList: false, timesUsedUp: over.timesUsedUp ?? 0 });
+  test('only with another of the same, and nothing used up before', () => {
+    const mine = placed();
+    const other = placed();
+    expect(outOfHaveRemoves(mine, [mine, other])).toBe(true);
+    expect(outOfHaveRemoves(mine, [mine])).toBe(false);
+    const used = placed({ timesUsedUp: 1 });
+    expect(outOfHaveRemoves(used, [used, other])).toBe(false);
+    const want = placed({ ownershipStatus: 'wishlist' });
+    expect(outOfHaveRemoves(want, [want, other])).toBe(false);
   });
 });

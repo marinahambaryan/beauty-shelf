@@ -18,6 +18,8 @@ export default function YourReviewsScreen() {
   const reviews = useMyReviews();
   const library = useLibrary();
   const toRate = useToRate();
+  // Products only you see for now (D88): so are your stars.
+  const notPublic = new Set((library.data ?? []).flatMap((e) => (e.productId && e.productIsPublic === false ? [e.productId] : [])));
   const loaded = reviews.data !== undefined && library.data !== undefined;
   useLeaveEmptyPage({ reads: [reviews, library], found: loaded, what: 'Your reviews', again: '/your-reviews' });
 
@@ -61,7 +63,7 @@ export default function YourReviewsScreen() {
                       {r.body}
                     </Text>
                   ) : null}
-                  <Text style={styles.when}>{`Shared ${dateLabel(todayISO(new Date(r.updatedAt)))} · Public`}</Text>
+                  <Text style={styles.when}>{`Shared ${dateLabel(todayISO(new Date(r.updatedAt)))} · ${notPublic.has(r.productId) ? 'Not public yet' : 'Public'}`}</Text>
                 </Pressable>
               ))}
             </View>

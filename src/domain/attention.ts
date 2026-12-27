@@ -1,6 +1,6 @@
 import type { ProductEvent } from '@/domain/events';
 import { normalize } from '@/domain/duplicates';
-import { archivePatch, dateLabel, daysUntil, expiresInLabel, expiresOn, monthsIn, timeLeftLabel, restorePatch, todayISO, type ItemPatch, type OwnershipStatus, type ProductCategory, type RepurchaseIntent, type UsageStatus } from '@/domain/library';
+import { archivePatch, asksForDate, dateLabel, daysUntil, expiresInLabel, expiresOn, monthsIn, timeLeftLabel, restorePatch, todayISO, type ItemPatch, type OwnershipStatus, type ProductCategory, type RepurchaseIntent, type UsageStatus } from '@/domain/library';
 
 /** What a card needs to know about a library entry. */
 export type AttentionEntry = {
@@ -272,7 +272,7 @@ export function attentionCards(
             },
           });
         }
-      } else if (!e.openedOn && (justBought.has(e.id) || e.usageStatus === 'using')) {
+      } else if (!e.openedOn && asksForDate(e.category) && (justBought.has(e.id) || e.usageStatus === 'using')) {
         const bought = justBought.has(e.id);
         openIt.push({
           id: `openIt:${e.id}`,

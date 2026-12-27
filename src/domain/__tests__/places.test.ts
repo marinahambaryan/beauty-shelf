@@ -1,4 +1,4 @@
-import { isIn, placesSentence, removeBody, stickersOf, type Placed } from '../places';
+import { isIn, placesSentence, removeBody, removeOneBody, stickersOf, type Placed } from '../places';
 
 const p = (over: Partial<Placed>): Placed => ({ ownershipStatus: 'owned', onList: false, timesUsedUp: 0, ...over });
 
@@ -41,4 +41,9 @@ describe('what removing a product takes with it', () => {
     expect(removeBody(e({}), false)).toBe('It stays in Beauty Shelf, and a review you shared stays.');
     expect(removeBody(e({}), true)).toMatch(/^It leaves your routine too\./);
   });
+});
+
+test('removing one of several says the others stay', () => {
+  expect(removeOneBody({ notes: null, rating: null }, false)).toBe('The others you have of it stay. This one’s dates go.');
+  expect(removeOneBody({ notes: 'x', rating: null }, true)).toBe('The others you have of it stay. This one’s note and dates go. It leaves your routine too.');
 });

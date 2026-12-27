@@ -1,4 +1,5 @@
 import { normalize } from './duplicates';
+import { usedUpCount, type Placed } from './places';
 import { dateLabel, todayISO, type ItemPatch, type OwnershipStatus, type RepurchaseIntent, type UsageStatus } from './library';
 
 /**
@@ -142,6 +143,13 @@ export function bottlesOf<T extends Had & { onList: boolean; repurchaseIntent: R
  */
 export const menuActsOn = <T extends Had>({ open, spares }: Pick<Bottles<T>, 'open' | 'spares'>, entry: T): T =>
   entry.archivedAt || entry.ownershipStatus === 'owned' ? entry : (open[0] ?? spares[0] ?? entry);
+
+/**
+ * Whether taking it out of Have is the same as removing it: it was never used up, so it has nothing
+ * to stay for, and another of the same product is kept. The menu then has one row for both.
+ */
+export const outOfHaveRemoves = <T extends Had & Placed>(mine: T, all: readonly T[]): boolean =>
+  mine.ownershipStatus === 'owned' && usedUpCount(mine) === 0 && all.some((e) => e.id !== mine.id);
 
 /** Another one you just got: where it goes. */
 export type Placing = 'spare' | 'opened';

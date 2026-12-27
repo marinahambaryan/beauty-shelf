@@ -48,6 +48,11 @@ export function removeBody(
     .join(' ');
 }
 
+/** The same for one of several (D127): what you keep of the product is said first. */
+export function removeOneBody(e: { notes: string | null; rating: number | null }, onShelf: boolean): string {
+  return ['The others you have of it stay.', e.notes ? 'This one’s note and dates go.' : 'This one’s dates go.', onShelf ? 'It leaves your routine too.' : null].filter(Boolean).join(' ');
+}
+
 export type Sticker = { kind: 'have' | 'list' | 'usedUp' | 'archived'; label: string };
 
 /** The stickers on the product's photo, in that order: HAVE, WANT, USED UP ×2 (D59). */

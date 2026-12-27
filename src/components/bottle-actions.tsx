@@ -204,8 +204,23 @@ export function useBottles({ onShow, showing }: { onShow?: (id: string) => void;
                   await save(spare, openSparePatch());
                   if (spots.length) await onRoutine.mutateAsync({ do: 'putBack', id: spare.id, spots });
                   onShow?.(spare.id);
-                  if (before.spares.length === 1 && !decided) showToast('That was your last spare', { label: 'Add to Want', onPress: () => void addToWant(latest(spare)) });
-                  else showToast('Opened today. It’s on your shelf');
+                  // Undo takes back both: the spare waits again, and the used-up one is back where it stood.
+                  const undo = undoButton(() =>
+                    void run(async () => {
+                      if (spots.length) await onRoutine.mutateAsync({ do: 'takeOff', id: spare.id });
+                      await save(spare, closeSparePatch(spare));
+                      const back = await leftHave.mutateAsync({ before: e, version: latest(e).version, did: 'usedUp', spots });
+                      onShow?.(e.id);
+                      showToast(undoneMessage(back));
+                    }),
+                  );
+                  const lastOne = before.spares.length === 1 && !decided;
+                  showToast(
+                    lastOne ? 'Opened today. That was your last spare' : 'Opened today. It’s on your shelf',
+                    undo,
+                    undefined,
+                    lastOne ? { label: 'Add to Want', onPress: () => void addToWant(latest(spare)) } : undefined,
+                  );
                 }),
             },
           ],

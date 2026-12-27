@@ -31,6 +31,7 @@ import { extrasPatch, NO_EXTRAS, productLinkSchema, type AddExtras } from '@/dom
 import { daysAgoISO, whenLabel } from '@/domain/dates';
 import { splitVariant } from '@/domain/variant';
 import {
+  asksForDate,
   CATEGORIES,
   categoryLabel,
   dateLabel,
@@ -132,7 +133,8 @@ export default function AddManuallyScreen() {
   const { shelf: routine, data: shelvesRead } = useShelf();
   const onShelf = routine?.items.filter((i) => i.libraryItemId).length ?? 0;
   const shelfFull = onShelf >= SHELF_CAPACITY;
-  const [toShelf, setToShelf] = useState(!spare);
+  // Off unless you say so, as when you add from Search: the routine is what you use every day.
+  const [toShelf, setToShelf] = useState(false);
   const put = (patch: Partial<AddExtras>) => setExtras((x) => ({ ...x, ...patch }));
   const variants = parseList(params.variants);
   const missing = new Set((params.missing ?? '').split(',').filter(Boolean));
@@ -308,12 +310,13 @@ export default function AddManuallyScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- searched again only when the key changes, or on Look again
   }, [searchable, foundKey, foundAttempt]);
   const foundNow = found?.key === foundKey ? found : null;
-  // With a photo they took themselves, the section always shows, whatever the search found (D86):
-  // a snap of the pack is when a cleaner photo helps most. Otherwise only when there are photos.
+  // The section takes its room as soon as there's a brand and name to look up, and keeps it whatever
+  // the search finds: photos that came in seconds later pushed the buttons away under your finger.
+  // With a photo they took themselves it always shows (D86): a snap of the pack is when it helps most.
   const cutNow = formCut && formCut.photo === photo ? formCut : null;
   const tookPhoto = (Boolean(photo) && !fromShop) || Boolean(pickedOnline && mineBefore);
   const showFound = searchable && Boolean(foundNow?.photos.length);
-  const showFoundBox = showFound || (tookPhoto && !shopPhoto && !reading);
+  const showFoundBox = searchable || (tookPhoto && !shopPhoto && !reading);
   const lookAgain = () => {
     setFound(null);
     setFoundAttempt((a) => a + 1);
@@ -842,10 +845,22 @@ export default function AddManuallyScreen() {
           {!searchable ? (
             <Text style={styles.small}>Add the brand and name to look for a cleaner photo online.</Text>
           ) : !foundNow ? (
-            <View style={styles.readRow} accessibilityLiveRegion="polite">
-              <ActivityIndicator size="small" color={colors.ink} />
-              <Text style={styles.small}>Looking online…</Text>
-            </View>
+            <>
+              <View style={styles.foundRow} accessible={false}>
+                {[0, 1, 2, 3].map((i) => (
+                  <View key={i} style={styles.foundCell}>
+                    <View style={[styles.foundTile, styles.foundMore]} />
+                    <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.foundHost}>
+                      {' '}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+              <View style={[styles.readRow, styles.foundSays]} accessibilityLiveRegion="polite">
+                <ActivityIndicator size="small" color={colors.ink} />
+                <Text style={styles.small}>Looking online…</Text>
+              </View>
+            </>
           ) : !foundNow.photos.length ? (
             <View style={styles.foundEmpty}>
               <Text style={[styles.small, styles.flex]}>
@@ -893,21 +908,28 @@ export default function AddManuallyScreen() {
               </View>
             </Pressable>
           </View>
-          {pickedOnline && cutNow?.uri ? (
+          {pickedOnline && (cutNow?.uri || cutNow?.pending) ? (
             <View style={styles.standChoice}>
               <Text style={styles.shareTitle}>How should it stand?</Text>
-              <StandChoice
-                small
-                cutUri={cutNow.uri}
-                photoUri={photo ?? ''}
-                name={name || 'Product'}
-                category={category}
-                value={polaroid ? 'polaroid' : 'cut'}
-                onChange={(look) => setPolaroid(look === 'polaroid')}
-              />
+              {cutNow.uri ? (
+                <StandChoice
+                  small
+                  cutUri={cutNow.uri}
+                  photoUri={photo ?? ''}
+                  name={name || 'Product'}
+                  category={category}
+                  value={polaroid ? 'polaroid' : 'cut'}
+                  onChange={(look) => setPolaroid(look === 'polaroid')}
+                />
+              ) : (
+                // Its room, while the cut-out is being made.
+                <View style={styles.standWait}>
+                  <ActivityIndicator size="small" color={colors.ink} />
+                </View>
+              )}
             </View>
           ) : null}
-          <Text style={styles.small} accessibilityLiveRegion="polite">
+          <Text style={[styles.small, styles.foundSays]} accessibilityLiveRegion="polite">
             {pickedOnline && cutNow?.pending
               ? 'Taking it off its background…'
               : pickedOnline && cutNow?.reason
@@ -1098,7 +1120,7 @@ export default function AddManuallyScreen() {
               label="After opening"
               value={lasts ? monthsLabel(lasts) : 'Add'}
               // The opened date alone gives no reminder; this is what's missing.
-              sub={openedOn && !bestBefore ? 'Get a reminder before it expires' : undefined}
+              sub={openedOn && !bestBefore && asksForDate(category) ? 'Get a reminder before it expires' : undefined}
               jar={lasts}
               open={openRow === 'lasts'}
               onPress={() => toggle('lasts')}
@@ -1326,7 +1348,11 @@ const styles = StyleSheet.create({
   standingWait: { opacity: 0.55 },
   standingNote: { ...text.caption, color: colors.inkSoft, position: 'absolute', top: space.sm, left: 0, right: 0, textAlign: 'center' },
   standChoice: { gap: space.sm },
-  foundEmpty: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  // As tall as the two cards (StandChoice, small).
+  standWait: { height: 134, alignItems: 'center', justifyContent: 'center' },
+  // The tiles, their shop names and two lines of words: the same height looking, found or not found.
+  foundEmpty: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 92 + 4 + 18 + space.sm + 36 },
+  foundSays: { minHeight: 36 },
   // Four fit side by side; on the narrowest phones they get a little narrower instead of running off the card.
   foundCell: { width: 76, flexShrink: 1, gap: 4, alignItems: 'center' },
   foundTile: {
