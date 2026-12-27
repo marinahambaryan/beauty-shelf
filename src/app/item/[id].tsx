@@ -60,6 +60,7 @@ import { changedElsewhere, toAppError } from '@/lib/errors';
 import { anotherOne } from '@/lib/another-one';
 import { goBack } from '@/lib/navigation';
 import { showToast } from '@/lib/toast';
+import { useToastPlace } from '@/lib/toast-place';
 import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { useLeaveEmptyPage } from '@/lib/use-leave-empty-page';
 import { useToday } from '@/lib/use-today';
@@ -431,6 +432,8 @@ function Editor({
   // Once the photo has scrolled away, Back and ⋯ sit on a white bar, so the page doesn't run under the clock.
   const [pastPhoto, setPastPhoto] = useState(false);
   const scroller = useRef<ScrollViewInstance>(null);
+  // On the photo, under the shops: at the bottom its Undo was where Used up is. Scrolled past it, under the bar.
+  useToastPlace('top', insets.top + (pastPhoto ? HEADER + space.sm : PHOTO - 62));
   const offset = useRef(0);
   // A calendar or wheel opens at the bottom of its row: bring it above the Save bar, keeping its top in view.
   const revealOpened = (y: number, height: number) => {

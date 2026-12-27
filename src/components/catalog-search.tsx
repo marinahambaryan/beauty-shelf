@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
 import Svg, { Path } from 'react-native-svg';
 import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, TextInput, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,6 +16,8 @@ import { findYours, productLine, yourProducts, type YourProduct } from '@/domain
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
 import { useRecentSearches } from '@/lib/recent-searches';
+import { hideToast, useToast } from '@/lib/toast';
+import { useToastPlace } from '@/lib/toast-place';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { colors, fonts, radius, space, text } from '@/theme/tokens';
@@ -42,6 +44,8 @@ const BROWSE: readonly { category: ProductCategory; hint: string }[] = [
 const BAR_HEIGHT = 52;
 /** The fixed "can't find it?" place above the search bar (D92). */
 const ADD_HEIGHT = 60;
+/** The message with Undo and "It’s a spare", which stands in that place while it shows. */
+const TOAST_ROOM = 124;
 /** The floating tab bar: 48 pt buttons plus its padding (components/app-tabs.tsx). */
 const TAB_BAR_HEIGHT = 60;
 
@@ -108,17 +112,31 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
   // Several can be on their way at once: each shows its own progress, and one that fails is named.
   const [adding, setAdding] = useState<ReadonlySet<string>>(new Set());
   const [notAdded, setNotAdded] = useState<string | null>(null);
+  // "It's a spare" is about what you just added here: on another product's page it would read as that one.
+  const added = useRef<number | null>(null);
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        if (added.current !== null) hideToast(added.current);
+      },
+      [],
+    ),
+  );
   // + adds a single-shade product straight away, as open; with shades or sizes, pick one first.
   const add = (r: CatalogSearchResult) => {
     if (settled) remember(settled);
     const variantId = r.defaultVariantId;
     if (!variantId) return router.push({ pathname: '/add/[productId]', params: { productId: r.productId } });
+    // Room to see the rest of the list above the message.
+    Keyboard.dismiss();
     setNotAdded(null);
     setAdding((now) => new Set(now).add(variantId));
     setJustAdded((now) => new Set(now).add(r.productId));
     quickAdd
       .mutateAsync({ variantId, status: 'owned', notes: null })
-      .then(({ libraryItemId }) => bottles.sayAdded(libraryItemId))
+      .then(({ libraryItemId }) => {
+        added.current = bottles.sayAdded(libraryItemId, r.name);
+      })
       .catch((e: unknown) => setNotAdded(`${r.name}: ${toAppError(e).message}`))
       .finally(() => setAdding((now) => new Set([...now].filter((id) => id !== variantId))));
   };
@@ -162,6 +180,10 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
   const nothing = showResults && !typing && !search.isPending && !search.isError && !results.length && !mine.length;
   const showAdd = showResults && !nothing;
   const addBottom = barBottom + BAR_HEIGHT + space.sm;
+  // A message stands above the bar, in place of "can't find it?", and the list ends above it: on the
+  // bar its Undo was where Cancel is, and over the list it would be on the next product's +.
+  useToastPlace('bottom', addBottom);
+  const telling = useToast() !== null;
 
   return (
     <View style={styles.root}>
@@ -243,7 +265,7 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
       ) : (
         // Results load 20 at a time and only the rows on screen are drawn (D74), so a big catalogue stays quick.
         <FlatList
-          style={[styles.root, showAdd && { marginBottom: addBottom + ADD_HEIGHT }]}
+          style={[styles.root, showAdd && { marginBottom: addBottom + (telling ? TOAST_ROOM : ADD_HEIGHT) }]}
           data={results}
           keyExtractor={(r) => r.productId}
           renderItem={({ item: r }) => (
@@ -371,14 +393,14 @@ export function CatalogSearch({ modal = false }: { modal?: boolean }) {
       {bottles.sheet}
 
       {/* By the search bar, in sight however far down the list the + was. */}
-      {showAdd && notAdded ? (
+      {showAdd && notAdded && !telling ? (
         <View style={[styles.addError, { bottom: addBottom + ADD_HEIGHT }]}>
           <Notice>{notAdded}</Notice>
         </View>
       ) : null}
       {/* Before the strip, so it doesn't cut the + button's shadow. */}
       <View pointerEvents="none" style={[styles.barBackdrop, showAdd && styles.barBackdropPlain, { height: barBottom + BAR_HEIGHT + space.md }]} />
-      {showAdd ? (
+      {showAdd && !telling ? (
         <View style={[styles.addStrip, { bottom: addBottom }]}>
           <View style={styles.addNote} accessible={false} importantForAccessibility="no-hide-descendants">
             <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.addHand}>can’t find it?</Text>

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 
 import type { ToastButton } from '@/lib/toast';
+import type { ToastPlace } from '@/lib/toast-place';
 import { useKeyboardHeight } from '@/lib/use-keyboard-height';
 import { colors, fonts, space, text } from '@/theme/tokens';
 import { Text } from './text';
@@ -21,6 +22,7 @@ export function ActionToast({
   busy = false,
   onDismiss,
   seconds = 8,
+  place = null,
 }: {
   message: string;
   undo?: () => void;
@@ -28,6 +30,8 @@ export function ActionToast({
   busy?: boolean;
   onDismiss: () => void;
   seconds?: number;
+  /** Where the page wants it; it has counted the keyboard in already. */
+  place?: ToastPlace | null;
 }) {
   const keyboard = useKeyboardHeight();
   useEffect(() => {
@@ -40,7 +44,7 @@ export function ActionToast({
   }, [message, busy, seconds, onDismiss]);
 
   return (
-    <View style={[styles.wrap, keyboard ? { bottom: keyboard + BAR } : null]} pointerEvents="box-none">
+    <View style={[styles.wrap, place ? { bottom: undefined, ...place } : keyboard ? { bottom: keyboard + BAR } : null]} pointerEvents="box-none">
       <View style={styles.toast} accessibilityLiveRegion="polite">
         <View style={styles.top}>
           <Text style={[styles.message, !undo && styles.alone]} numberOfLines={4}>

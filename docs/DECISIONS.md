@@ -899,3 +899,5 @@ The rest of the design begun in D126: the product page, Want, Empties, Search an
 
 **⋯ acts on the one you have now (27 Dec).** Opened from Empties, the page is on the used-up one, and Remove took that and left the open one. Take it out of Have, Archive and Remove now go to the open one, else a spare (`menuActsOn`), and Empties stays as it is.
 
+**The black message stays off the buttons (27 Dec).** Its Undo was right over Used up on the product page, and over Cancel in Search. On the product page it now sits on the photo; in Search it takes the place of "can't find it?" and the list ends above it (`useToastPlace`). Added from Search names the product, and that message closes when you leave Search, so "It's a spare" can't be read as another product.
+

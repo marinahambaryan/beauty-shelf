@@ -358,18 +358,21 @@ export function useBottles({ onShow, showing }: { onShow?: (id: string) => void;
   };
   const setRoutineNote = (e: LibraryEntry, note: string | null) => run(() => onRoutine.mutateAsync({ do: 'note', id: e.id, note }));
 
-  /** Added with + in Search: open straight away, a spare with one more tap, or not at all. */
-  const sayAdded = (id: string) => {
+  /**
+   * Added with + in Search: open straight away, a spare with one more tap, or not at all. It says
+   * which one: several can be added in a row. Search closes it (by the key) when you leave.
+   */
+  const sayAdded = (id: string, name: string) => {
     const entry = () => queryClient.getQueryData<LibraryEntry[]>(keys.library)?.find((x) => x.id === id);
     const undo = undoButton(() => void run(() => takeBack.mutateAsync(id)));
-    showToast('Added to your shelf', undo, undefined, {
+    return showToast(`Added ${name} to your shelf`, undo, undefined, {
       label: 'It’s a spare',
       onPress: () =>
         void run(async () => {
           const e = entry();
           if (!e) return;
           await save(e, placingPatch('spare'));
-          showToast('Moved to your spares', undoButton(() => void run(() => save(e, { usage_status: e.usageStatus, opened_on: e.openedOn }))));
+          showToast(`Moved ${name} to your spares`, undoButton(() => void run(() => save(e, { usage_status: e.usageStatus, opened_on: e.openedOn }))));
         }),
     });
   };
