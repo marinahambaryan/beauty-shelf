@@ -215,5 +215,14 @@ describe('top rated', () => {
     const stricter = await as(raters[0], (q) => q('select * from top_rated_products(5, 4)'));
     assert.equal(stricter.some((r) => r.product_id === SERUM), false);
     await expectDenied(null, (q) => q('select * from top_rated_products()'), /permission denied/);
+
+    // Only from 4.0 up: many ratings don't make a disliked product a top one.
+    const rate = async (...stars) => {
+      for (const [i, n] of stars.entries()) await as(raters[i], (q) => q('update product_reviews set rating = $1 where product_id = $2 and user_id = auth.uid()', [n, SERUM]));
+      return (await as(raters[0], (q) => q('select * from top_rated_products(20, 3)'))).find((r) => r.product_id === SERUM);
+    };
+    assert.equal(Number((await rate(4, 4, 4))?.average), 4, '4.0 is enough');
+    assert.equal(await rate(4, 4, 3), undefined, '3.7 is not');
+    assert.equal(await rate(1, 1, 1), undefined, '1.0 is not');
   });
 });

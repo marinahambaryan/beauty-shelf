@@ -107,6 +107,7 @@ Ratings people gave while the app was private are not published. The library ite
 ## D26 · Search: bar at the bottom, browse, top rated
 The search bar sits at the bottom, above the tab bar, and rides up with the keyboard (`useKeyboardHeight`), so it's in reach of a thumb. Idle, Search shows recent searches (on the device), six categories to browse and **Top rated**. Searching lists matching brands, then products as rows: + adds a single-shade product to Have, one with shades or sizes opens the picker, and anything already in your library shows Want / Have / Used up instead. The camera in the bar adds a product yourself.
 The design showed "Most saved this week". Counting saves would describe private libraries: with few users it can reveal what one person keeps. Top rated uses only public ratings (D25): `top_rated_products` returns catalogue products at least three people rated, best average first, with no user data.
+Since 27 Dec 2026 the average also has to be 4.0 or more (`20261227101623_top_rated_from_four.sql`): with a small catalogue, a product with three 1-star ratings was listed. With none that good, the section isn't shown. On the hosted database since the same day.
 *Reversal:* restore the earlier `catalog-search.tsx` (photo board, bar at the top); drop `top_rated_products`.
 
 ## D27 · Profile: Want · Have · Used up as a shelf or a list, collections hidden
