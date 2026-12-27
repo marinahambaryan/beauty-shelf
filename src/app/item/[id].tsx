@@ -17,7 +17,7 @@ import { PhotoSoon } from '@/components/photo-soon';
 import { useBottles, type Bottling } from '@/components/bottle-actions';
 import { BottleTimeline } from '@/components/bottle-timeline';
 import { Stickers } from '@/components/places';
-import { bottlesOf } from '@/domain/my-shelf';
+import { bottlesOf, menuActsOn } from '@/domain/my-shelf';
 import { removeBody, usedUpCount } from '@/domain/places';
 import { CatalogueStatus, SendToCatalogue } from '@/components/send-to-catalogue';
 import { MenuRow } from '@/components/menu-row';
@@ -140,7 +140,7 @@ export default function ItemScreen() {
   // Another one of the same product took its place (a spare you opened, D127): the page follows.
   const show = useCallback((id: string) => router.setParams({ id, added: '', existing: '', partial: '' }), []);
   // Outside the Editor, which starts fresh after each save, so a question stays open.
-  const bottles = useBottles({ onShow: show });
+  const bottles = useBottles({ onShow: show, showing: entry?.id });
   // What's typed and not saved. The product can change while you write (on another phone, or its
   // photo being cut out in the background); the editor that starts fresh from it gets this back.
   const typed = useRef<{ id: string; changes: Partial<Form> } | null>(null);
@@ -334,13 +334,19 @@ function Editor({
     update.mutateAsync({ id: entry.id, version: entry.version, patch }).then(onSaved, () => onTyped(typedIn(form, entry)));
   };
 
+  // With several of them, whose dates these are, and which one ⋯ is about.
+  const twins = bottlesOf(bottles.entries, entry, bottles.routine);
+  const mine = menuActsOn(twins, entry);
+  const emptiesStay = twins.all.some((e) => e.id !== mine.id && usedUpCount(e) > 0);
   const deleteTitle = `Remove ${entry.name} from your products?`;
-  const deleteBody = removeBody(entry, spotsOf(entry.id).length > 0);
+  const deleteBody = [emptiesStay ? 'Only the one you have now. Empties stays as it is.' : null, removeBody(mine, spotsOf(mine.id).length > 0)].filter(Boolean).join(' ');
+  // Another one than the page is on: the page stays, and shows what's left.
+  const removeMine = () => (mine.id === entry.id ? onRemove() : (setConfirmInline(false), bottles.removeIt(mine)));
   const askDelete = () => {
     if (process.env.EXPO_OS === 'web') return setConfirmInline(true);
     Alert.alert(deleteTitle, deleteBody, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: onRemove },
+      { text: 'Remove', style: 'destructive', onPress: removeMine },
     ]);
   };
 
@@ -366,10 +372,14 @@ function Editor({
       sayChanged,
     );
   };
-  const archive = (reason?: 'expired') => {
+  const archive = (which: LibraryEntry, reason?: 'expired') => {
     if (dirty) return saveFirst();
-    const spots = spotsOf(entry.id);
-    archiver.mutateAsync({ id: entry.id, version: entry.version, patch: archivePatch(reason) }).then(() => onArchived({ before: entry, spots }), sayChanged);
+    const spots = spotsOf(which.id);
+    archiver.mutateAsync({ id: which.id, version: which.version, patch: archivePatch(reason) }).then(() => {
+      onArchived({ before: which, spots });
+      // The page goes to it, for Bring it back.
+      if (which.id !== entry.id) onShow(which.id);
+    }, sayChanged);
   };
   // Another shade or size: the product's shades when it's in the catalogue, else New product filled in.
   const addAnother = () => {
@@ -380,8 +390,6 @@ function Editor({
         : anotherOne({ brand: entry.brand, name: entry.name, category: entry.category, variant: entry.variant }),
     );
   };
-  // With several of them, whose dates these are.
-  const twins = bottlesOf(bottles.entries, entry, bottles.routine);
   const which = archived || twins.all.length < 2 ? null : usedUp ? 'The one you used up' : twins.spares.some((e) => e.id === entry.id) ? 'The spare' : twins.open.length > 1 ? `The one ${entry.openedOn ? `opened ${dateLabel(entry.openedOn)}` : 'without an opening date'}` : 'The one you’re using';
   const savedBest = expiresOn(entry.openedOn, entry.lastsMonths, entry.packExpiresOn);
   const savedLeft = savedBest ? daysUntil(savedBest) : null;
@@ -620,7 +628,7 @@ function Editor({
           <View style={styles.confirm} accessibilityRole="alert">
             <AppText variant="label">{deleteTitle}</AppText>
             <AppText variant="body">{deleteBody}</AppText>
-            <Button label="Remove" variant="danger" onPress={onRemove} loading={removing} />
+            <Button label="Remove" variant="danger" onPress={removeMine} loading={removing} />
             <Button label="Cancel" variant="plain" onPress={() => setConfirmInline(false)} disabled={removing} />
           </View>
         ) : null}
@@ -641,7 +649,7 @@ function Editor({
                 <ArchivedPanel onBringBack={bringBack} bringing={archiver.isPending || unarchive.isPending} entry={entry} ready={ready} />
               ) : (
                 <>
-                  {expired && savedBest && savedLeft !== null ? <ExpiredBand onToss={() => archive('expired')} busy={archiver.isPending} entry={entry} bestBefore={savedBest} daysLeft={savedLeft} /> : null}
+                  {expired && savedBest && savedLeft !== null ? <ExpiredBand onToss={() => archive(entry, 'expired')} busy={archiver.isPending} entry={entry} bestBefore={savedBest} daysLeft={savedLeft} /> : null}
                 </>
               )}
 
@@ -783,12 +791,12 @@ function Editor({
           <>
             {archived ? null : (
               <>
-                {entry.ownershipStatus === 'owned' ? (
+                {mine.ownershipStatus === 'owned' ? (
                   <MenuRow
                     icon="minus"
                     title="Take it out of Have"
-                    sub={usedUpCount(entry) > 0 ? 'Empties stays as it is' : 'You don’t have it any more, or never did'}
-                    onPress={() => close(() => ready() && void bottles.takeOutOfHave(entry))}
+                    sub={emptiesStay || usedUpCount(mine) > 0 ? 'Empties stays as it is' : 'You don’t have it any more, or never did'}
+                    onPress={() => close(() => ready() && void bottles.takeOutOfHave(mine))}
                   />
                 ) : null}
                 <MenuRow icon="plus" title="Add another shade or size" sub="It’s its own product on your shelf" onPress={() => close(addAnother)} />
@@ -798,7 +806,7 @@ function Editor({
               icon="archive"
               title={archived ? 'Bring it back' : 'Archive'}
               sub={archived ? `To ${ownershipLabel[entry.ownershipStatus]}` : 'Put it away without using it up'}
-              onPress={() => close(archived ? bringBack : () => archive())}
+              onPress={() => close(archived ? bringBack : () => archive(mine))}
             />
             {/* Not while only you see it: an admin looks at it anyway before it's published (D88). */}
             {entry.productId && entry.productIsPublic !== false ? <ReportRow onPress={() => close(() => setReporting(true))} /> : null}

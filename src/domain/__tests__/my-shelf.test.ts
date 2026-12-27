@@ -1,4 +1,4 @@
-import { closeSparePatch, openSparePatch, spareCount, spareLine, splitHave, type Had } from '@/domain/my-shelf';
+import { closeSparePatch, menuActsOn, openSparePatch, spareCount, spareLine, splitHave, type Had } from '@/domain/my-shelf';
 
 let n = 0;
 const entry = (over: Partial<Had> = {}): Had => {
@@ -103,4 +103,26 @@ test('spareLine: the pack date, else when you got it', () => {
   expect(spareLine(entry({ packExpiresOn: '2028-03-31' }), now)).toBe('Pack date Mar 2028');
   expect(spareLine(entry({ createdAt: now.toISOString() }), now)).toBe('Added today');
   expect(spareLine(entry({ createdAt: new Date(2026, 11, 1, 12).toISOString() }), now)).toBe('Added 1 Dec 2026');
+});
+
+describe('menuActsOn', () => {
+  test('from Empties or Want it’s the one you have now, open before spare', () => {
+    const empty = entry({ ownershipStatus: 'finished' });
+    const wish = entry({ ownershipStatus: 'wishlist' });
+    const open = entry();
+    const spare = entry({ usageStatus: 'unopened' });
+    expect(menuActsOn({ open: [open], spares: [spare] }, empty)).toBe(open);
+    expect(menuActsOn({ open: [], spares: [spare] }, empty)).toBe(spare);
+    expect(menuActsOn({ open: [open], spares: [] }, wish)).toBe(open);
+  });
+
+  test('else the one the page is on: one you have, the only one, or an archived one', () => {
+    const open = entry();
+    const spare = entry({ usageStatus: 'unopened' });
+    const empty = entry({ ownershipStatus: 'finished' });
+    const archived = entry({ ownershipStatus: 'finished', archivedAt: '2026-12-01T00:00:00Z' });
+    expect(menuActsOn({ open: [open], spares: [spare] }, spare)).toBe(spare);
+    expect(menuActsOn({ open: [], spares: [] }, empty)).toBe(empty);
+    expect(menuActsOn({ open: [open], spares: [] }, archived)).toBe(archived);
+  });
 });

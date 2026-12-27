@@ -37,8 +37,9 @@ const picture = (e: LibraryEntry) => <Bottle uri={e.imageUrl} own={e.ownPhoto} c
  * same Undo everywhere. Put `sheet` on the page.
  *
  * `onShow`: the page that shows one product follows it to the one that took its place.
+ * `showing`: the one that page is on, so it stays there when another of the same is removed.
  */
-export function useBottles({ onShow }: { onShow?: (id: string) => void } = {}) {
+export function useBottles({ onShow, showing }: { onShow?: (id: string) => void; showing?: string } = {}) {
   const queryClient = useQueryClient();
   const library = useLibrary();
   const routine = useRoutineIds();
@@ -132,7 +133,7 @@ export function useBottles({ onShow }: { onShow?: (id: string) => void } = {}) {
   /** Another one of the same takes its place on the page that showed it. */
   const removeIt = (e: LibraryEntry) => {
     const other = of(e).all.find((x) => x.id !== e.id);
-    if (other) onShow?.(other.id);
+    if (other && (!showing || showing === e.id)) onShow?.(other.id);
     remove(e);
   };
 
@@ -420,6 +421,7 @@ export function useBottles({ onShow }: { onShow?: (id: string) => void } = {}) {
     askBuyAgain,
     takeOutOfHave,
     askRemove,
+    removeIt,
     sayAdded,
     askWhere,
     addToRoutine,

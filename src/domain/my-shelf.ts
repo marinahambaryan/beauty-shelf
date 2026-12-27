@@ -136,6 +136,13 @@ export function bottlesOf<T extends Had & { onList: boolean; repurchaseIntent: R
   return { all, open, spares, wanted, never: !wanted && all.some((e) => e.repurchaseIntent === 'no') };
 }
 
+/**
+ * The one ⋯ on the product page acts on: the one you have now. Opened from Empties or Want, the
+ * page is on another of the same, and removing that would take the used-up one and leave the open one.
+ */
+export const menuActsOn = <T extends Had>({ open, spares }: Pick<Bottles<T>, 'open' | 'spares'>, entry: T): T =>
+  entry.archivedAt || entry.ownershipStatus === 'owned' ? entry : (open[0] ?? spares[0] ?? entry);
+
 /** Another one you just got: where it goes. */
 export type Placing = 'spare' | 'opened';
 export const placingPatch = (how: Placing, now = new Date()): ItemPatch =>

@@ -897,3 +897,5 @@ The rest of the design begun in D126: the product page, Want, Empties, Search an
 
 **Out of Have without touching Empties.** "I never had it" would also have to answer for the ones used up before. "Take it out of Have" only takes out the one you have now: with empties, the product goes back to used up with its old date, and its count stays. It needs `take_out_of_have` (`20261226173707`, on hosted), because the trigger counts every change to used up. Without the function the app archives the product instead, and the count stays right too.
 
+**⋯ acts on the one you have now (27 Dec).** Opened from Empties, the page is on the used-up one, and Remove took that and left the open one. Take it out of Have, Archive and Remove now go to the open one, else a spare (`menuActsOn`), and Empties stays as it is.
+
