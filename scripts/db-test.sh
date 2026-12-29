@@ -28,4 +28,5 @@ else
   fi
 fi
 
-node --test supabase/tests/*.test.mjs
+# One file at a time: they share the database, and one's temporary rows get in another's way.
+node --test --test-concurrency=1 supabase/tests/*.test.mjs
