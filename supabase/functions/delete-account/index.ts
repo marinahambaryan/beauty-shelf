@@ -1,10 +1,10 @@
 // Supabase Edge Function: permanently deletes the calling user's account.
-// 1) verifies the caller's JWT, 2) removes their files from the private photo bucket,
+// 1) verifies the caller's JWT, 2) removes their files from the private photo buckets,
 // 3) deletes the auth user — database rows cascade from auth.users (see migrations).
 // Runs with the service role, which exists only in the Edge runtime, never in the app.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const BUCKET = 'product-photos';
+const BUCKETS = ['product-photos', 'journal'];
 
 // The web build calls this from a browser, which asks first (OPTIONS) and needs these headers;
 // the phone app doesn't. Signed-in callers send a token, not cookies, so any origin is fine.
@@ -30,13 +30,15 @@ Deno.serve(async (req) => {
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
 
-  // Remove every object under "<uid>/", paging through the folder.
-  for (;;) {
-    const { data: files, error } = await admin.storage.from(BUCKET).list(userId, { limit: 100 });
-    if (error) return json({ error: 'storage_list_failed' }, 500);
-    if (!files || files.length === 0) break;
-    const { error: rmError } = await admin.storage.from(BUCKET).remove(files.map((f) => `${userId}/${f.name}`));
-    if (rmError) return json({ error: 'storage_remove_failed' }, 500);
+  // Remove every object under "<uid>/" in each bucket, paging through the folder.
+  for (const bucket of BUCKETS) {
+    for (;;) {
+      const { data: files, error } = await admin.storage.from(bucket).list(userId, { limit: 100 });
+      if (error) return json({ error: 'storage_list_failed' }, 500);
+      if (!files || files.length === 0) break;
+      const { error: rmError } = await admin.storage.from(bucket).remove(files.map((f) => `${userId}/${f.name}`));
+      if (rmError) return json({ error: 'storage_remove_failed' }, 500);
+    }
   }
 
   const { error: deleteError } = await admin.auth.admin.deleteUser(userId);

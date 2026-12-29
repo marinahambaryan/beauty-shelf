@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ArchivedPanel, ExpiredBand } from '@/components/archive-panel';
 import { Icon } from '@/components/icons';
+import { InYourJournal } from '@/components/in-your-journal';
 import { ProductPhoto } from '@/components/product-photo';
 import { ExpiryRow, LastsPicker, monthsLabel, PackPicker, packLabel, RowBody } from '@/components/expiry';
 import { RatingInput } from '@/components/rating';
@@ -784,6 +785,7 @@ function Editor({
                   </>
                 ) : null}
               </View>
+              <InYourJournal entry={entry} />
               <Text style={styles.onlyYou}>{tabs ? 'Only you see this tab.' : 'Only you see this.'}</Text>
             </View>
 

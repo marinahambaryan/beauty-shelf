@@ -10,8 +10,8 @@ import { Icon, type IconName } from './icons';
 import { Text, TEXT_GROWS_LITTLE } from './text';
 
 /**
- * The floating tab bar: a white pill of three icons — Home (your routine, drawn as a
- * shelf), Search, Profile — centered above the bottom edge with a soft shadow. The
+ * The floating tab bar: a white pill of four icons — Home (your routine, drawn as a
+ * shelf), Journal, Search, Profile — centered above the bottom edge with a soft shadow. The
  * current tab sits in a black circle, so it's clear at a glance.
  */
 export default function AppTabs() {
@@ -41,6 +41,9 @@ export default function AppTabs() {
       <TabList style={[styles.bar, { bottom }, hidden && styles.hidden]}>
         <TabTrigger name="(home)" href="/(tabs)/(home)" asChild>
           <TabButton icon="shelf" label="My shelf" />
+        </TabTrigger>
+        <TabTrigger name="journal" href="/(tabs)/journal" asChild>
+          <TabButton icon="book" label="Journal" />
         </TabTrigger>
         <TabTrigger name="search" href="/(tabs)/search" asChild>
           <TabButton icon="search" label="Search" />

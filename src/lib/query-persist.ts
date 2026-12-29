@@ -19,7 +19,7 @@ export function shouldKeep(query: Pick<Query, 'queryKey' | 'state'>): boolean {
   if (query.state.status !== 'success') return false;
   const [root, kind] = query.queryKey as readonly unknown[];
   if (root === 'catalog') return kind === 'product';
-  return root === 'library' || root === 'collections' || root === 'profile' || root === 'submission' || root === 'reviews';
+  return root === 'library' || root === 'collections' || root === 'profile' || root === 'submission' || root === 'reviews' || root === 'journal';
 }
 
 type Saved = { version: number; savedAt: number; state: ReturnType<typeof dehydrate> };

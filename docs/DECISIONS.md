@@ -939,3 +939,18 @@ Marina asked for both lists of the whole-app test.
 - **Names in Empties,** two lines at most, unless the page is about one product.
 
 Until the two migrations are on the hosted database, Search works as before, and sending a report says it didn't work.
+
+## D130 · The Journal, first part (29 Dec 2026)
+A fourth tab for your days: photos of you, what you used, and a note. Private; nobody else sees it.
+
+- **A day is its entries.** Each has a day, a time, up to ten photos, a note and any number of products, and needs a photo or a product. Several a day are fine. Past days can be added to, coming days can't. The time is when you save, also for a past day, and can't be edited yet.
+- **The calendar** is the week, Monday first, or the whole month under its name. Swiping back lands on the last day with something saved. The day you're on has the same pen line as the plus.
+- **Products are your own, not the catalogue's.** An entry points at your product. When you delete that product, the entry keeps its brand and name as they were. Archived and used-up products stay in old entries. Combining two of the same moves their entries over.
+- **What it offers** is what you could have used that day, one tick for each product. Skin, Cheeks, Eyes, Brows and Lips are worked out from the name, because the catalogue only knows skincare, makeup and so on. A product it can't place is under All.
+- **Same as last evening** (before 15:00, morning) is the last entry at that time of day with products. It opens as a list to untick, never saved straight away.
+- **Photos** are in their own private bucket, `journal`, opened with links that expire, each with a small copy for the calendar. Deleting an entry or a photo deletes the files; when that fails, a list in the database (`journal_files_to_delete`) has the app try again. `delete-account` and `admin-users` empty the bucket too.
+- **Taking a photo off asks first**: one taken with the app's camera is nowhere else.
+- **Diary is now History** everywhere people read it, so it isn't mistaken for the Journal. The code and the `/diary` address keep the old name.
+- **Ready for later, not shown:** videos (the table takes them, up to 15 seconds) and pins on photos (each photo and product line has its own id).
+
+Needs `20261229150000_journal`, then `delete-account` and `admin-users` redeployed, before a build with the tab goes out. The camera and photo permission texts mention the Journal, which needs a new build.

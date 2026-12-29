@@ -37,6 +37,7 @@ import {
 } from './collections';
 import { cutOutLater, saveCutout } from './cutout';
 import { removePhotos, uploadPhoto } from './photos';
+import { journalKeys } from './journal-queries';
 import { keys } from './queries';
 import { deleteReview, reportReview, saveReview, type MyReview, type ReviewReportReason } from './reviews';
 import { updateDisplayName } from './profile';
@@ -133,6 +134,7 @@ export function useAddCatalogueFromForm() {
 
 /** "Make it one" on the Two of the same card (D84). */
 export function useCombineEntries() {
+  const queryClient = useQueryClient();
   const refresh = useRefreshLibrary();
   const spotsOf = useShelfSpots();
   return useMutation({
@@ -144,7 +146,10 @@ export function useCombineEntries() {
       await combineEntries(db, keepId, dropId);
       await putBackOnShelves(db, keepId, spots).catch(() => false);
     },
-    onSettled: () => refresh(),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: journalKeys.all });
+      return refresh();
+    },
   });
 }
 
@@ -355,6 +360,8 @@ function useDeleteNow() {
     await removePhotos(db, [entry.photoPath, entry.source === 'personal' ? entry.imagePath : null]);
     markRemovedHere(entry.id);
     queryClient.setQueryData<LibraryEntry[]>(keys.library, (old) => old?.filter((e) => e.id !== entry.id));
+    // The days it was used on keep its name now (D130).
+    void queryClient.invalidateQueries({ queryKey: journalKeys.all });
     // Not waited for: it's gone from the list already, and the page it was on goes back at once.
     void refresh();
   };

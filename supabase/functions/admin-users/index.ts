@@ -4,7 +4,7 @@
 // exists only in the Edge runtime, never in the console (D21, D22).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const BUCKET = 'product-photos';
+const BUCKETS = ['product-photos', 'journal'];
 // Supabase has no "forever" ban; a hundred years will do.
 const SUSPEND_DURATION = '876000h';
 
@@ -49,12 +49,14 @@ Deno.serve(async (req) => {
 
   if (action === 'delete') {
     // Same order as delete-account: files first, then the user; rows cascade.
-    for (;;) {
-      const { data: files, error } = await admin.storage.from(BUCKET).list(userId, { limit: 100 });
-      if (error) return json({ error: 'storage_list_failed' }, 500);
-      if (!files || files.length === 0) break;
-      const { error: rmError } = await admin.storage.from(BUCKET).remove(files.map((f) => `${userId}/${f.name}`));
-      if (rmError) return json({ error: 'storage_remove_failed' }, 500);
+    for (const bucket of BUCKETS) {
+      for (;;) {
+        const { data: files, error } = await admin.storage.from(bucket).list(userId, { limit: 100 });
+        if (error) return json({ error: 'storage_list_failed' }, 500);
+        if (!files || files.length === 0) break;
+        const { error: rmError } = await admin.storage.from(bucket).remove(files.map((f) => `${userId}/${f.name}`));
+        if (rmError) return json({ error: 'storage_remove_failed' }, 500);
+      }
     }
     const { error } = await admin.auth.admin.deleteUser(userId);
     if (error) return json({ error: 'delete_failed' }, 500);

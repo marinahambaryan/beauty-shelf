@@ -12,7 +12,7 @@ import { colors, text } from '@/theme/tokens';
 /** As many as useRecentEvents asks for. */
 const LATEST = 100;
 
-/** The Diary (D60): everything you did, newest first, by month. Opened from Profile. */
+/** History (D60, called Diary until the Journal came, D130): everything you did, newest first, by month. Opened from Profile. */
 export default function DiaryScreen() {
   const { groups, library, events } = useDiary();
 
@@ -20,15 +20,15 @@ export default function DiaryScreen() {
   useLeaveEmptyPage({
     reads: [events, library],
     found: events.data !== undefined && library.data !== undefined,
-    what: 'Your diary',
+    what: 'Your history',
     again: '/diary',
   });
 
   return (
     <Screen bottomInset>
-      <PageHead title="Diary" back="/profile" />
+      <PageHead title="History" back="/profile" />
       {!events.data || !library.data ? (
-        <LoadingState label="Loading your diary" closes />
+        <LoadingState label="Loading your history" closes />
       ) : !events.data.length ? (
         <EmptyWords title="Nothing here yet" body="Add, open or finish a product and it shows up here." />
       ) : (

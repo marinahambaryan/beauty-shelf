@@ -106,6 +106,18 @@ export function toAppError(error: unknown): AppError {
   if (message === 'review_gone') {
     return { kind: 'not_found', message: 'That review isn’t here any more.' };
   }
+  if (message === 'journal_entry_gone') {
+    return { kind: 'not_found', message: 'That isn’t in your Journal any more.' };
+  }
+  if (message === 'journal_entry_empty') {
+    return { kind: 'validation', message: 'Keep a photo or a product. To take out everything, delete it instead.' };
+  }
+  if (message === 'journal_too_many_photos') {
+    return { kind: 'validation', message: 'Up to 10 photos fit together. Take one off first.' };
+  }
+  if (message === 'journal_future_day') {
+    return { kind: 'validation', message: 'That day is still to come. Choose today or an earlier day.' };
+  }
   // The routine names the product differently when it's gone (42501, as for one that isn't yours).
   if (code === 'P0002' || code === 'PGRST116' || message === 'library item not found') {
     return { kind: 'not_found', message: 'We couldn’t find that product. It may have been deleted.' };

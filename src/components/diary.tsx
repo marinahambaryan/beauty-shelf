@@ -28,7 +28,7 @@ const ICON: Record<ProductEventType, IconName> = {
 const TILE = { w: 44, h: 52 };
 
 /**
- * The diary: everything you did, newest first, month by month. Each row is the product's picture with what happened as a badge, a few grey words
+ * History, called Diary in the code (D130): everything you did, newest first, month by month. Each row is the product's picture with what happened as a badge, a few grey words
  * and the short name; the same thing done to several products on one day folds into one row
  * that opens to show them (D48).
  */
@@ -45,7 +45,7 @@ export function Diary({ groups }: { groups: DiaryGroup[] }) {
   if (!groups.length) {
     return (
       <View style={styles.empty}>
-        <EmptyWords title="Nothing in your diary yet" body="When you add, open or use up a product, it’s written down here." />
+        <EmptyWords title="Nothing in your history yet" body="When you add, open or use up a product, it’s written down here." />
       </View>
     );
   }

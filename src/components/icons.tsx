@@ -4,6 +4,7 @@ import { colors } from '@/theme/tokens';
 
 export type IconName =
   | 'home'
+  | 'book'
   | 'search'
   | 'profile'
   | 'edit'
@@ -16,6 +17,7 @@ export type IconName =
   | 'grip'
   | 'check'
   | 'camera'
+  | 'photos'
   | 'chevronRight'
   | 'chevronDown'
   | 'clock'
@@ -76,6 +78,11 @@ export function Icon({
     <Svg width={size} height={size} viewBox="0 0 24 24" pointerEvents="none">
       {name === 'home' ? (
         <Path {...stroke} d="M4 10.3 12 4l8 6.3V19a1.5 1.5 0 0 1-1.5 1.5h-4V15a2.5 2.5 0 0 0-5 0v5.5h-4A1.5 1.5 0 0 1 4 19z" />
+      ) : name === 'book' ? (
+        <>
+          <Path {...stroke} d="M12 6.6C10.2 5.3 7.6 4.8 4 5v13.2c3.6-.2 6.2.3 8 1.6 1.8-1.3 4.4-1.8 8-1.6V5c-3.6-.2-6.2.3-8 1.6z" />
+          <Path {...stroke} d="M12 6.6v13.2" />
+        </>
       ) : name === 'search' ? (
         <>
           <Circle {...stroke} cx={11} cy={11} r={6.5} />
@@ -109,6 +116,11 @@ export function Icon({
         </>
       ) : name === 'check' ? (
         <Path {...stroke} d="m5 12 5 5 9-10" />
+      ) : name === 'photos' ? (
+        <>
+          <Rect {...stroke} x={3} y={7} width={14} height={14} rx={2.5} />
+          <Path {...stroke} d="M8 3h10.5A2.5 2.5 0 0 1 21 5.5V16" />
+        </>
       ) : name === 'camera' ? (
         <>
           <Path

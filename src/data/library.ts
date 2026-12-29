@@ -438,6 +438,10 @@ export async function combineEntries(db: Supabase, keepId: string, dropId: strin
   if (moved) patch.photo_path = moved;
 
   if (Object.keys(patch).length) await updateLibraryItem(db, { id: keep.id, version: keep.version, patch });
+  // The days it was used on in the Journal go to the one that stays (D130). A database without the
+  // Journal yet has nothing to move.
+  const { error: notMoved } = await db.rpc('move_journal_product', { p_from: drop.id, p_to: keep.id });
+  if (notMoved && notMoved.code !== 'PGRST202') throw notMoved;
   await deleteLibraryItem(db, drop.id);
   await removePhotos(db, [drop.photo_path, drop.personal_products?.image_path].filter((x) => x && x !== moved));
 }

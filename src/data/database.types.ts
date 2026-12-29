@@ -131,6 +131,80 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"journal_entries": {
+                  Row: {
+                    "at_time": string,"created_at": string,"day": string,"id": string,"note": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at_time": string,"created_at"?: string,"day": string,"id"?: string,"note"?: string | null,"user_id"?: string
+                  }
+                  Update: {
+                    "at_time"?: string,"created_at"?: string,"day"?: string,"id"?: string,"note"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"journal_files_to_delete": {
+                  Row: {
+                    "created_at": string,"path": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"path": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"path"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"journal_media": {
+                  Row: {
+                    "duration_ms": number | null,"entry_id": string,"height": number | null,"id": string,"kind": string,"path": string,"sort_order": number,"user_id": string,"width": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "duration_ms"?: number | null,"entry_id": string,"height"?: number | null,"id"?: string,"kind"?: string,"path": string,"sort_order": number,"user_id": string,"width"?: number | null
+                  }
+                  Update: {
+                    "duration_ms"?: number | null,"entry_id"?: string,"height"?: number | null,"id"?: string,"kind"?: string,"path"?: string,"sort_order"?: number,"user_id"?: string,"width"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "journal_media_entry_id_user_id_fkey"
+      columns: ["entry_id","user_id"]
+isOneToOne: false
+      referencedRelation: "journal_entries"
+      referencedColumns: ["id","user_id"]
+    }
+                  ]
+                },"journal_products": {
+                  Row: {
+                    "entry_id": string,"id": string,"kept_brand": string | null,"kept_category": Database["public"]['Enums']["product_category"] | null,"kept_name": string | null,"library_item_id": string | null,"sort_order": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "entry_id": string,"id"?: string,"kept_brand"?: string | null,"kept_category"?: Database["public"]['Enums']["product_category"] | null,"kept_name"?: string | null,"library_item_id"?: string | null,"sort_order": number,"user_id": string
+                  }
+                  Update: {
+                    "entry_id"?: string,"id"?: string,"kept_brand"?: string | null,"kept_category"?: Database["public"]['Enums']["product_category"] | null,"kept_name"?: string | null,"library_item_id"?: string | null,"sort_order"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "journal_products_entry_id_user_id_fkey"
+      columns: ["entry_id","user_id"]
+isOneToOne: false
+      referencedRelation: "journal_entries"
+      referencedColumns: ["id","user_id"]
+    },{
+      foreignKeyName: "journal_products_library_item_id_fkey"
+      columns: ["library_item_id"]
+isOneToOne: false
+      referencedRelation: "library_items"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"library_items": {
                   Row: {
                     "archive_note": string | null,"archive_reason": string | null,"on_list": boolean,"times_used_up": number,"moved_in_at": string,"listed_at": string | null,"archived_at": string | null,"catalog_variant_id": string | null,"lent_to": string | null,"remind_on": string | null,"created_at": string,"finished_at": string | null,"id": string,"lasts_months": number | null,"pack_expires_on": string | null,"keep_own_photo": boolean,"show_polaroid": boolean,"notes": string | null,"opened_on": string | null,"ownership_status": Database["public"]['Enums']["ownership_status"],"personal_product_id": string | null,"photo_path": string | null,"position": number | null,"rating": number | null,"repurchase_intent": Database["public"]['Enums']["repurchase_intent"] | null,"updated_at": string,"usage_status": Database["public"]['Enums']["usage_status"] | null,"user_id": string,"version": number
@@ -297,6 +371,21 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
+            "add_journal_entry":
+{ Args: { "p_day": string,"p_library_item_ids": (string)[],"p_photos": Json,"p_time": string }; Returns: string
+                           },
+"add_journal_photos":
+{ Args: { "p_entry_id": string,"p_photos": Json }; Returns: undefined
+                           },
+"move_journal_product":
+{ Args: { "p_from": string,"p_to": string }; Returns: undefined
+                           },
+"remove_journal_photo":
+{ Args: { "p_entry_id": string,"p_media_id": string }; Returns: undefined
+                           },
+"set_journal_products":
+{ Args: { "p_entry_id": string,"p_library_item_ids": (string)[] }; Returns: undefined
+                           },
             "add_variant_to_library":
 { Args: { "p_notes"?: string,"p_status": Database["public"]['Enums']["ownership_status"],"p_usage"?: Database["public"]['Enums']["usage_status"],"p_variant_id": string,"p_finished_at"?: string }; Returns: {
               "created": boolean,"library_item_id": string

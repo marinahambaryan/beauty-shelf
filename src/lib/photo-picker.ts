@@ -45,6 +45,48 @@ export async function pickPhoto(source: 'library' | 'camera', { unasked = false 
   return preparePhoto(asset);
 }
 
+/** The long edge of the small copy the Journal shows in its calendar and thumbnails. */
+const THUMB_EDGE = 480;
+
+/**
+ * Several photos at once for the Journal, in the order they were tapped, each with a small copy.
+ * Empty when the person cancelled. `picked` is how many they chose: a browser can't be told the
+ * limit, so more may come than fit.
+ */
+export async function pickPhotos(
+  source: 'library' | 'camera',
+  limit: number,
+  onPicked?: () => void,
+): Promise<{ photos: (PickedPhoto & { thumbUri: string })[]; picked: number }> {
+  let assets: { uri: string; width: number; height: number }[];
+  if (source === 'camera') {
+    const one = await pickPhoto('camera');
+    assets = one ? [one] : [];
+  } else {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 1,
+      exif: false,
+      allowsMultipleSelection: limit > 1,
+      selectionLimit: limit,
+      orderedSelection: true,
+    });
+    assets = result.canceled ? [] : result.assets;
+  }
+  if (assets.length) onPicked?.();
+  const photos = [];
+  // One after another: ten full-size photos at once is more memory than some phones have.
+  for (const asset of assets.slice(0, limit)) {
+    const photo = source === 'camera' ? { ...asset } : await preparePhoto(asset);
+    const small = await ImageManipulator.manipulate(photo.uri)
+      .resize(photo.width >= photo.height ? { width: THUMB_EDGE } : { height: THUMB_EDGE })
+      .renderAsync();
+    const saved = await small.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });
+    photos.push({ ...photo, thumbUri: saved.uri });
+  }
+  return { photos, picked: assets.length };
+}
+
 async function preparePhoto(asset: { uri: string; width: number; height: number }): Promise<PickedPhoto> {
   const context = ImageManipulator.manipulate(asset.uri);
   const landscape = asset.width >= asset.height;

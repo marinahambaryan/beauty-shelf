@@ -22,7 +22,7 @@ const PEEK = 4;
 
 /**
  * Your profile (D127): what your shelf adds up to, then the way to everything you keep: all your
- * products in one list, the Diary, your reviews and what you put away. Have, Want and Empties are
+ * products in one list, your History, your reviews and what you put away. Have, Want and Empties are
  * on My shelf.
  */
 export default function ProfileScreen() {
@@ -100,10 +100,10 @@ export default function ProfileScreen() {
           <View>
             <View style={styles.diaryHead}>
               <Text style={styles.section} accessibilityRole="header">
-                Diary
+                History
               </Text>
               {latest.length ? (
-                <Pressable onPress={() => router.push('/diary')} accessibilityRole="button" accessibilityLabel="See all of your diary" hitSlop={12} style={({ pressed }) => pressed && styles.pressed}>
+                <Pressable onPress={() => router.push('/diary')} accessibilityRole="button" accessibilityLabel="See all of your history" hitSlop={12} style={({ pressed }) => pressed && styles.pressed}>
                   <Text style={styles.all}>See all</Text>
                 </Pressable>
               ) : null}
