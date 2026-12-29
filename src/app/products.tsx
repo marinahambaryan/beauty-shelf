@@ -15,7 +15,7 @@ import { LoadingState, Screen } from '@/components/ui';
 import { WordFilter } from '@/components/word-filter';
 import type { LibraryEntry } from '@/data/library';
 import { useLibrary, useRoutineIds } from '@/data/queries';
-import { asksForDate, CATEGORIES, categoryLabel, dateLabel, daysUntil, type ProductCategory } from '@/domain/library';
+import { asksForDate, CATEGORIES, categoryLabel, dateLabel, daysUntil, nameAndShade, type ProductCategory } from '@/domain/library';
 import {
   isShown,
   PRODUCT_SORTS,
@@ -184,7 +184,7 @@ function Expiry({ product: p }: { product: YourProduct<LibraryEntry> }) {
     <Pressable
       onPress={() => openItem(open.id)}
       accessibilityRole="button"
-      accessibilityLabel={`Add a date for ${open.name}`}
+      accessibilityLabel={`Add a date for ${nameAndShade(open)}`}
       hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }}
       style={({ pressed }) => pressed && styles.pressed}
     >

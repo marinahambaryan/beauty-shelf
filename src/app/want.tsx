@@ -11,7 +11,7 @@ import { Text } from '@/components/text';
 import { LoadingState, Screen } from '@/components/ui';
 import type { LibraryEntry } from '@/data/library';
 import { useLibrary, useRoutineIds } from '@/data/queries';
-import { dateLabel, todayISO } from '@/domain/library';
+import { dateLabel, nameAndShade, todayISO } from '@/domain/library';
 import { onYourList } from '@/domain/places';
 import { emptiesLabel, yourProducts, type YourProduct } from '@/domain/products';
 import { arrivedOn } from '@/domain/profile';
@@ -61,7 +61,7 @@ export default function WantScreen() {
               product={p.entry}
               sub={lineOf(p)}
               onPress={() => openItem(p.entry.id)}
-              right={<RowButton label="Got it" onPress={() => bottles.gotIt(p.entry)} busy={bottles.busy} accessibilityLabel={`Got ${p.entry.name}`} />}
+              right={<RowButton label="Got it" onPress={() => bottles.gotIt(p.entry)} busy={bottles.busy} accessibilityLabel={`Got ${nameAndShade(p.entry)}`} />}
             />
           ))}
         </View>

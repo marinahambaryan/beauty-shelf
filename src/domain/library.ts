@@ -301,6 +301,9 @@ export function expiresInLabel(days: number): string {
   return `Expires in ${timeLeftLabel(days).replace(' left', '')}`;
 }
 
+/** For a button on one of several rows: two shades of a product must not sound the same. */
+export const nameAndShade = (p: { name: string; variant: string | null }) => [p.name, p.variant].filter(Boolean).join(', ');
+
 /** A YYYY-MM-DD date as people read it: "2 Dec 2026". */
 export function dateLabel(date: string): string {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number];

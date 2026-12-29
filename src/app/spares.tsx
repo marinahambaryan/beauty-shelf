@@ -9,6 +9,7 @@ import { Bottle } from '@/components/shelf';
 import { Text, TEXT_GROWS_LITTLE } from '@/components/text';
 import { LoadingState, Screen } from '@/components/ui';
 import { useLibrary, useShelf } from '@/data/queries';
+import { nameAndShade } from '@/domain/library';
 import { spareCount, spareLine, splitHave } from '@/domain/my-shelf';
 import { useLeaveEmptyPage } from '@/lib/use-leave-empty-page';
 import { useToday } from '@/lib/use-today';
@@ -77,7 +78,7 @@ export default function SparesScreen() {
                     onPress={() => void bottles.openSpare(e)}
                     disabled={bottles.busy}
                     accessibilityRole="button"
-                    accessibilityLabel={`Open ${e.name}`}
+                    accessibilityLabel={`Open ${nameAndShade(e)}`}
                     accessibilityState={{ busy: bottles.busy }}
                     style={({ pressed }) => [styles.open, (pressed || bottles.busy) && styles.pressed]}
                   >
