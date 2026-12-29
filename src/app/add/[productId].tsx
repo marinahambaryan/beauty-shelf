@@ -24,6 +24,14 @@ import { colors, fonts, space, text } from '@/theme/tokens';
 
 const variantName = (v: CatalogVariant) => v.label ?? v.shadeName ?? v.sizeLabel ?? 'Standard';
 
+const ADD_LABEL: Record<OwnershipStatus, string> = { owned: 'I have it', wishlist: 'I want it', finished: 'I used it up' };
+/** The black button, the one beside it and the small one, by where you came from. */
+const WAYS: Record<OwnershipStatus, [OwnershipStatus, OwnershipStatus, OwnershipStatus]> = {
+  owned: ['owned', 'wishlist', 'finished'],
+  wishlist: ['wishlist', 'owned', 'finished'],
+  finished: ['finished', 'owned', 'wishlist'],
+};
+
 /** The photo at the top, below the status bar. */
 const PHOTO_HEIGHT = 270;
 /** The bar with Back, below the status bar. */
@@ -33,12 +41,14 @@ const HEADER = 52;
  * A catalogue product you don't have yet (D79; canvas "Adding a product you don't have", D2): the
  * same photo, shops and title as your own products' page, but no Yours | Reviews tabs, since
  * nothing is yours yet. Pick a shade or size, read the reviews, then I have it · I want it at the
- * bottom; Empties is the small "Used it up already?". Adding opens the product's own page.
+ * bottom; Empties is the small "Used it up already?". Come from the + in Want or Empties (`to`,
+ * D129) and that one is the black button. Adding opens the product's own page.
  */
 export default function AddProductScreen() {
   // `variantId`: the shade or size already known, from a link's barcode.
   // `another`: they have it and want another one, so one with nothing to choose goes straight to the form.
-  const { productId, variantId, another } = useLocalSearchParams<{ productId: string; variantId?: string; another?: string }>();
+  const { productId, variantId, another, to } = useLocalSearchParams<{ productId: string; variantId?: string; another?: string; to?: string }>();
+  const [main, second, small] = WAYS[to === 'wishlist' || to === 'finished' ? to : 'owned'];
   const product = useCatalogProduct(productId);
   const library = useLibrary();
   const add = useAddVariant();
@@ -83,7 +93,7 @@ export default function AddProductScreen() {
     found: Boolean(product.data),
     gone: 'This product isn’t in the catalogue any more.',
     what: 'This product',
-    again: { pathname: '/add/[productId]', params: { productId, ...(variantId ? { variantId } : {}), ...(another ? { another } : {}) } },
+    again: { pathname: '/add/[productId]', params: { productId, ...(variantId ? { variantId } : {}), ...(another ? { another } : {}), ...(to ? { to } : {}) } },
     // The search results, Top rated and your products it may have been opened from.
     refresh: [['catalog', 'search'], keys.topRated, keys.library],
   });
@@ -187,7 +197,7 @@ export default function AddProductScreen() {
 
         {existing ? null : (
           <View style={styles.center}>
-            <TextAction label="Used it up already?" onPress={() => addTo('finished')} disabled={add.isPending} />
+            <TextAction label={small === 'finished' ? 'Used it up already?' : ADD_LABEL[small]} onPress={() => addTo(small)} disabled={add.isPending} />
           </View>
         )}
       </Screen>
@@ -207,7 +217,7 @@ export default function AddProductScreen() {
             {existing ? (
               <Button label="Open it" onPress={() => openItem(existing.id, 'existing')} />
             ) : (
-              <Button label="I have it" onPress={() => addTo('owned')} loading={adding === 'owned'} disabled={add.isPending} />
+              <Button label={ADD_LABEL[main]} onPress={() => addTo(main)} loading={adding === main} disabled={add.isPending} />
             )}
           </View>
           <View style={styles.flex}>
@@ -218,7 +228,7 @@ export default function AddProductScreen() {
                 onPress={() => router.push(anotherOne({ ...known, variant: variant && !single ? variantName(variant) : null }))}
               />
             ) : (
-              <Button label="I want it" variant="secondary" onPress={() => addTo('wishlist')} loading={adding === 'wishlist'} disabled={add.isPending} />
+              <Button label={ADD_LABEL[second]} variant="secondary" onPress={() => addTo(second)} loading={adding === second} disabled={add.isPending} />
             )}
           </View>
         </View>

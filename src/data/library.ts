@@ -241,19 +241,6 @@ export function shownOwnPhotoPath(
   return own;
 }
 
-export type LibraryCounts = Record<OwnershipStatus | 'all', number>;
-
-export async function libraryCounts(db: Supabase): Promise<LibraryCounts> {
-  const { data, error } = await db.from('library_items').select('ownership_status');
-  if (error) throw error;
-  const counts: LibraryCounts = { all: 0, owned: 0, wishlist: 0, finished: 0 };
-  for (const r of data ?? []) {
-    counts.all += 1;
-    counts[r.ownership_status] += 1;
-  }
-  return counts;
-}
-
 /** Never duplicates: returns { created: false } with the existing entry's id (brief §6). */
 export async function addVariantToLibrary(
   db: Supabase,
@@ -412,15 +399,6 @@ export async function setPhoto(
   await removePhotos(db, [entry.photoPath ?? entry.imagePath]);
   if (options.fromShop && next && uri) cutOutLater(db, next, uri);
 }
-
-/** Saves your own order for one Profile tab, first to last (D27). Not an edit: versions stay. */
-export async function setLibraryOrder(db: Supabase, status: OwnershipStatus, ids: readonly string[]) {
-  const { error } = await db.rpc('set_library_order', { p_status: status, p_item_ids: [...ids] });
-  if (error) throw error;
-}
-
-/** Your library now: everything that isn't archived (Empties · Have · Want, the routine, reminders). */
-export const isActive = (e: Pick<LibraryEntry, 'archivedAt'>) => !e.archivedAt;
 
 /**
  * "Make it one" (D84): two entries that turned out to be the same product become one. The one

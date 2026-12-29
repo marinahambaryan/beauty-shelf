@@ -47,6 +47,8 @@ export interface CatalogProvider {
   getProduct(productId: string): Promise<CatalogProduct | null>;
   /** How many products match, for headings like "SKINCARE · 312" while results load in pages (D74). */
   count(params: { query: string; category?: ProductCategory }): Promise<number>;
+  /** The same search with its misspelled words put right, for one that found nothing; null when there's nothing to put right. */
+  corrected(query: string): Promise<string | null>;
   /** Brands whose name starts with this word, to tell the brand from the name in what was typed. */
   brandsStarting(word: string): Promise<string[]>;
 }
@@ -76,6 +78,12 @@ export function supabaseCatalog(db: Supabase): CatalogProvider {
       const { data, error } = await db.rpc('count_catalog', { p_query: searchWords(query), p_category: category });
       if (error) throw error;
       return data ?? 0;
+    },
+
+    async corrected(query) {
+      const { data, error } = await db.rpc('correct_search', { p_query: searchWords(query) });
+      if (error) throw error;
+      return data || null;
     },
 
     async brandsStarting(word) {

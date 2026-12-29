@@ -16,14 +16,13 @@ import { listCollections, type CollectionSummary } from './collections';
 import { listBottleEvents, listRecentEvents } from './events';
 import { getMyReview, getRatingSummary, listMyReviews, listReviews, listTopRated } from './reviews';
 import { collectionsWithout, withoutProducts } from './hidden';
-import { libraryCounts, listLibrary, type LibraryEntry } from './library';
+import { listLibrary, type LibraryEntry } from './library';
 import { getProfile } from './profile';
 import { getSubmission } from './submissions';
 
 /** Central query keys so mutations can invalidate precisely. */
 export const keys = {
   library: ['library'] as const,
-  libraryCounts: ['library', 'counts'] as const,
   /** Under 'library' so every library write refreshes it too. */
   recentEvents: ['library', 'events'] as const,
   bottleEvents: ['library', 'bottles'] as const,
@@ -50,8 +49,7 @@ export function useLibrary() {
     select: useCallback((all: LibraryEntry[]) => withoutProducts(all, (e) => e.id, hidden), [hidden]),
   });
 }
-export const useLibraryCounts = () =>
-  useQuery({ queryKey: keys.libraryCounts, queryFn: () => libraryCounts(requireSupabase()) });
+
 export function useRecentEvents() {
   const hidden = useHiddenProducts();
   return useQuery({
@@ -147,16 +145,6 @@ const sameCategoryOnly =
   <T,>(previous: T | undefined, previousQuery: { queryKey: readonly unknown[] } | undefined): T | undefined =>
     previousQuery && previousQuery.queryKey[3] === category ? previous : undefined;
 
-/** Catalogue search. Keeps the previous results on screen while the next query loads (same category). */
-export const useCatalogSearch = (query: string, category: ProductCategory | null, enabled = true) =>
-  useQuery({
-    queryKey: keys.catalogSearch(query, category),
-    enabled,
-    queryFn: () => supabaseCatalog(requireSupabase()).search({ query, category: category ?? undefined }),
-    placeholderData: sameCategoryOnly(category),
-    staleTime: 5 * 60_000,
-  });
-
 /** Results come 20 at a time (D74); the next page loads as you scroll to the end. */
 export const SEARCH_PAGE = 20;
 export const useCatalogSearchPages = (query: string, category: ProductCategory | null, enabled = true) =>
@@ -181,6 +169,16 @@ export const useBrandsLike = (typed: string, enabled = true) => {
     staleTime: 5 * 60_000,
   });
 };
+
+/** "niacinamide" for "niacinimide", once that found nothing (D129). Without an answer, Search just says there are no results. */
+export const useCorrectedSearch = (query: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['catalog', 'corrected', query] as const,
+    enabled: enabled && query !== '',
+    queryFn: () => supabaseCatalog(requireSupabase()).corrected(query),
+    retry: false,
+    staleTime: 5 * 60_000,
+  });
 
 export const useCatalogCount = (query: string, category: ProductCategory | null, enabled = true) =>
   useQuery({

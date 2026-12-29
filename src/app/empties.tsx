@@ -102,10 +102,16 @@ export default function EmptiesScreen() {
                   ))}
                 </View>
                 <Glass />
-                <View style={styles.row} accessible={false} importantForAccessibility="no-hide-descendants">
+                <View style={[styles.row, styles.captions]} accessible={false} importantForAccessibility="no-hide-descendants">
                   {ledge.map((e) => (
                     <View key={e.key} style={styles.words}>
-                      <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.nth}>{`Your ${ordinal(e.nth)}`}</Text>
+                      {/* With `of`, the name is at the top. */}
+                      {product ? null : (
+                        <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.name} numberOfLines={2}>
+                          {e.entry.name}
+                        </Text>
+                      )}
+                      <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={product ? styles.name : styles.under}>{`Your ${ordinal(e.nth)}`}</Text>
                       <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.under} numberOfLines={1}>
                         {under(e)}
                       </Text>
@@ -160,10 +166,11 @@ const styles = StyleSheet.create({
   count: { ...text.caption, color: colors.inkSoft },
   ledge: { marginTop: space.md },
   row: { flexDirection: 'row', alignItems: 'flex-end' },
+  captions: { alignItems: 'flex-start' },
   column: { width: `${100 / A_LEDGE}%`, alignItems: 'center' },
   faded: { opacity: 0.6 },
-  words: { width: `${100 / A_LEDGE}%`, alignItems: 'center', paddingHorizontal: 2, paddingTop: space.xs },
-  nth: { ...text.smallStrong, color: colors.ink },
+  words: { width: `${100 / A_LEDGE}%`, alignItems: 'center', paddingHorizontal: 4, paddingTop: space.xs },
+  name: { ...text.smallStrong, color: colors.ink, textAlign: 'center' },
   under: { ...text.small, color: colors.inkSoft },
   pressed: { opacity: 0.35 },
   sheetTitle: { ...text.subheading, color: colors.ink },

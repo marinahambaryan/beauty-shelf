@@ -1,6 +1,6 @@
 import type { ProductEvent } from '@/domain/events';
 import { normalize } from '@/domain/duplicates';
-import { archivePatch, asksForDate, dateLabel, daysUntil, expiresInLabel, expiresOn, monthsIn, timeLeftLabel, restorePatch, todayISO, type ItemPatch, type OwnershipStatus, type ProductCategory, type RepurchaseIntent, type UsageStatus } from '@/domain/library';
+import { archivePatch, asksForDate, dateLabel, daysUntil, expiresInLabel, expiresOn, monthsIn, timeLeftLabel, restorePatch, todayISO, type ItemPatch, type OwnershipStatus, type ProductCategory, type UsageStatus } from '@/domain/library';
 
 /** What a card needs to know about a library entry. */
 export type AttentionEntry = {
@@ -12,10 +12,6 @@ export type AttentionEntry = {
   version: number;
   ownershipStatus: OwnershipStatus;
   usageStatus: UsageStatus | null;
-  repurchaseIntent: RepurchaseIntent | null;
-  /** Already on your list to buy again (D42). */
-  onList?: boolean;
-  finishedAt: string | null;
   /** How many times it's been used up, to say what "Make it one" loses. */
   timesUsedUp?: number;
   openedOn: string | null;
@@ -53,8 +49,6 @@ export function answeredMessage(card: AttentionCard, patch: ItemPatch): string {
       return patch.archived_at ? 'Archived as expired' : 'Marked as used up';
     case 'lent':
       return 'Back in Have';
-    case 'buyAgain':
-      return 'Added to Want';
     default:
       return 'Opened today';
   }
@@ -96,7 +90,7 @@ export function takeBackPatch(
 export type AttentionCard = {
   /** Stable for one situation: a dismissed card returns only when its situation changes. */
   id: string;
-  kind: 'expires' | 'buyAgain' | 'openIt' | 'lent' | 'catalogued' | 'twice';
+  kind: 'expires' | 'openIt' | 'lent' | 'catalogued' | 'twice';
   itemId: string;
   itemVersion: number;
   /** The few words on the tag that hangs on the product: "3 wks", "opened?". */
@@ -121,8 +115,6 @@ export type AttentionCard = {
 
 /** Expiring products show from a month before their date until a month after. */
 export const EXPIRY_WINDOW_DAYS = 30;
-/** "Buy it again?" shows for a month after using something up. */
-export const BUY_AGAIN_DAYS = 30;
 /** "Just bought" means moved from Want to Have in the last week. */
 export const JUST_BOUGHT_DAYS = 7;
 export const MAX_CARDS = 3;
@@ -165,7 +157,7 @@ export function tagFor(days: number): string {
 
 /**
  * The needs-attention cards for Home, most urgent first, at most three:
- * something expiring, something used up you said you'd buy again, and something
+ * something expiring, something lent it's time to ask for, and something
  * you've started or just bought without an opening date. Pure: everything it needs
  * is passed in, so it is easy to test and costs no extra requests.
  */
@@ -177,7 +169,6 @@ export function attentionCards(
 ): AttentionCard[] {
   const today = todayISO(now);
   const expiring: { days: number; card: AttentionCard }[] = [];
-  const buyAgain: AttentionCard[] = [];
   const openIt: AttentionCard[] = [];
   const lent: AttentionCard[] = [];
   const catalogued: AttentionCard[] = [];
@@ -292,25 +283,6 @@ export function attentionCards(
           laterLabel: 'Skip',
         });
       }
-    } else if (e.ownershipStatus === 'finished' && e.repurchaseIntent === 'yes' && e.finishedAt && !e.onList) {
-      const since = -daysUntil(e.finishedAt, now);
-      if (since >= 0 && since <= BUY_AGAIN_DAYS) {
-        buyAgain.push({
-          id: `buyAgain:${e.id}:${e.finishedAt}`,
-          kind: 'buyAgain',
-          itemId: e.id,
-          itemVersion: e.version,
-          short: 'buy again?',
-          headline: 'Used up. Buy again?',
-          ...about(e),
-          kicker: 'BUY AGAIN?',
-          title: `Used up ${full(e)} — buy it again?`,
-          body: 'You said you would. It stays in Empties and shows in Want until you buy it.',
-          // On your list as well as Empties (D42), so its history and count stay where they are.
-          action: { label: 'Add to Want', patch: { on_list: true } },
-          laterLabel: 'Later',
-        });
-      }
     }
   }
 
@@ -363,5 +335,5 @@ export function attentionCards(
   }
 
   expiring.sort((a, b) => a.days - b.days);
-  return [...twice, ...expiring.map((x) => x.card), ...catalogued, ...lent, ...buyAgain, ...openIt].filter((c) => !dismissed.has(c.id)).slice(0, MAX_CARDS);
+  return [...twice, ...expiring.map((x) => x.card), ...catalogued, ...lent, ...openIt].filter((c) => !dismissed.has(c.id)).slice(0, MAX_CARDS);
 }

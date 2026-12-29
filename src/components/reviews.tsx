@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { useMyReview, useRatingSummary, useReviews } from '@/data/queries';
 import type { PublicReview } from '@/data/reviews';
@@ -9,6 +9,7 @@ import { initialOf } from '@/domain/initial';
 import { starFill } from '@/domain/rating';
 import { colors, fonts, space, text } from '@/theme/tokens';
 import { Icon } from './icons';
+import { ReportReviewSheet } from './report-problem';
 import { AppText, Button, LoadingState, TextAction } from './ui';
 import { Text, TEXT_GROWS_LITTLE } from './text';
 
@@ -153,8 +154,9 @@ function Block({ title, right, children }: { title: string; right?: ReactNode; c
   );
 }
 
-/** One written review, as anyone reads it. */
+/** One written review, as anyone reads it. Someone else's can be reported (D129). */
 export function ReviewRow({ review }: { review: PublicReview }) {
+  const [reporting, setReporting] = useState(false);
   return (
     <View style={styles.review}>
       <View style={styles.reviewHead}>
@@ -163,11 +165,28 @@ export function ReviewRow({ review }: { review: PublicReview }) {
         </View>
         <View style={styles.flex}>
           <Text style={styles.author}>{review.isMine ? `${review.authorName} (you)` : review.authorName}</Text>
-          <Text style={styles.meta}>{startCase(whenLabel(review.updatedAt))}</Text>
+          <View style={styles.metaRow}>
+            <Text style={styles.meta}>{startCase(whenLabel(review.updatedAt))}</Text>
+            {review.isMine ? null : (
+              <>
+                <Text style={styles.meta}>·</Text>
+                <Pressable
+                  onPress={() => setReporting(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Report ${review.authorName}’s review`}
+                  hitSlop={{ top: 14, bottom: 14, left: 8, right: 16 }}
+                  style={({ pressed }) => pressed && styles.pressed}
+                >
+                  <Text style={[styles.meta, styles.report]}>Report</Text>
+                </Pressable>
+              </>
+            )}
+          </View>
         </View>
         <Stars value={review.rating} size={12} />
       </View>
       <AppText variant="body">{review.body}</AppText>
+      {review.isMine ? null : <ReportReviewSheet visible={reporting} onClose={() => setReporting(false)} reviewId={review.id} />}
     </View>
   );
 }
@@ -271,4 +290,7 @@ const styles = StyleSheet.create({
   avatarLetter: { ...text.name, color: colors.ink },
   author: { ...text.strongSm, color: colors.ink },
   meta: { ...text.small, color: colors.inkSoft },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 5 },
+  report: { textDecorationLine: 'underline' },
+  pressed: { opacity: 0.55 },
 });

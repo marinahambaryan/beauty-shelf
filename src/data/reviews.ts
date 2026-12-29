@@ -15,6 +15,13 @@ export type PublicReview = {
   isMine: boolean;
 };
 
+/** Why someone reports another person's review; the admin console lists it with its reasons (D129). */
+export type ReviewReportReason = 'offensive' | 'spam' | 'not_about_it' | 'other';
+export async function reportReview(db: Supabase, reviewId: string, reason: ReviewReportReason): Promise<void> {
+  const { error } = await db.rpc('report_review', { p_review_id: reviewId, p_reason: reason });
+  if (error) throw error;
+}
+
 export type RatingSummary = {
   /** One decimal, or null when nobody has rated it. */
   average: number | null;

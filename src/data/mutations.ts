@@ -18,37 +18,27 @@ import {
   addVariantToLibrary,
   combineEntries,
   deleteLibraryItem,
-  setLibraryOrder,
   setPhoto,
   takeOutOfHave,
   updateLibraryItem,
   type LibraryEntry,
 } from './library';
 import {
-  addToCollection,
-  createCollection,
-  deleteCollection,
-  markPurchased,
   noteOnShelves,
   putBackOnShelves,
   putLastOnShelf,
-  removeFromCollection,
   saveShelfLayout,
-  setCollectionOrder,
   shelfSpots,
   takeOffShelves,
   updateCollection,
-  updateShoppingItem,
-  type CollectionLook,
   type CollectionSummary,
-  type NewItem,
   type ShelfPlacement,
   type ShelfSpot,
 } from './collections';
 import { cutOutLater, saveCutout } from './cutout';
 import { removePhotos, uploadPhoto } from './photos';
 import { keys } from './queries';
-import { deleteReview, saveReview, type MyReview } from './reviews';
+import { deleteReview, reportReview, saveReview, type MyReview, type ReviewReportReason } from './reviews';
 import { updateDisplayName } from './profile';
 import { addNewToCatalogue, reportProduct, sendToCatalogue, type ReportReason } from './submissions';
 
@@ -407,112 +397,6 @@ export function useSaveShelf() {
   });
 }
 
-/** Collection changes refresh the collections; adding or deleting can touch the library too. */
-function useRefreshCollections() {
-  const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: keys.collections });
-}
-
-export function useCreateCollection() {
-  const refresh = useRefreshCollections();
-  return useMutation({
-    mutationFn: (input: { name: string; look: CollectionLook }) => createCollection(requireSupabase(), input),
-    onSuccess: () => refresh(),
-  });
-}
-
-export function useUpdateCollection() {
-  const refresh = useRefreshCollections();
-  return useMutation({
-    mutationFn: (input: { id: string; version: number; patch: { name?: string; look?: CollectionLook } }) =>
-      updateCollection(requireSupabase(), input),
-    onSettled: () => refresh(),
-  });
-}
-
-export function useDeleteCollection() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => deleteCollection(requireSupabase(), id),
-    onSuccess: (_d, id) => {
-      markRemovedHere(id);
-      queryClient.setQueryData<CollectionSummary[]>(keys.collections, (old) => old?.filter((c) => c.id !== id));
-      return queryClient.invalidateQueries({ queryKey: keys.collections });
-    },
-  });
-}
-
-export function useAddToCollection() {
-  const refresh = useRefreshCollections();
-  return useMutation({
-    mutationFn: (input: { collectionId: string; items: NewItem[] }) =>
-      addToCollection(requireSupabase(), input.collectionId, input.items),
-    onSettled: () => refresh(),
-  });
-}
-
-export function useRemoveFromCollection() {
-  const refresh = useRefreshCollections();
-  return useMutation({
-    mutationFn: (itemIds: string[]) => removeFromCollection(requireSupabase(), itemIds),
-    onSettled: () => refresh(),
-  });
-}
-
-export function useSetCollectionOrder() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { id: string; version: number; itemIds: string[] }) => setCollectionOrder(requireSupabase(), input),
-    // Show the new order straight away; the refetch confirms it (or undoes it on error).
-    onMutate: (input) => {
-      const previous = queryClient.getQueryData<CollectionSummary[]>(keys.collections);
-      queryClient.setQueryData<CollectionSummary[]>(keys.collections, (old) =>
-        old?.map((c) => {
-          if (c.id !== input.id) return c;
-          const byId = new Map(c.items.map((i) => [i.id, i]));
-          return { ...c, items: input.itemIds.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : [])) };
-        }),
-      );
-      return { previous };
-    },
-    // Offline the refetch waits, so put the old order back now rather than show an unsaved one.
-    onError: (_e, _input, context) => queryClient.setQueryData(keys.collections, context?.previous),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.collections }),
-  });
-}
-
-export function useUpdateShoppingItem() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { id: string; checked?: boolean; quantity?: number }) =>
-      updateShoppingItem(requireSupabase(), input.id, input),
-    onMutate: (input) => {
-      const previous = queryClient.getQueryData<CollectionSummary[]>(keys.collections);
-      queryClient.setQueryData<CollectionSummary[]>(keys.collections, (old) =>
-        old?.map((c) => ({
-          ...c,
-          items: c.items.map((i) =>
-            i.id === input.id
-              ? { ...i, checked: input.checked ?? i.checked, quantity: input.quantity ?? i.quantity }
-              : i,
-          ),
-        })),
-      );
-      return { previous };
-    },
-    onError: (_e, _input, context) => queryClient.setQueryData(keys.collections, context?.previous),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.collections }),
-  });
-}
-
-export function useMarkPurchased() {
-  const refresh = useRefreshLibrary();
-  return useMutation({
-    mutationFn: (input: { itemId: string; remove: boolean }) => markPurchased(requireSupabase(), input),
-    onSettled: () => refresh(),
-  });
-}
-
 export function useSendToCatalogue(personalProductId: string) {
   const queryClient = useQueryClient();
   const refresh = useRefreshLibrary();
@@ -531,6 +415,14 @@ export function useReportProduct() {
   return useMutation({
     // `name` is for the message if it fails after the sheet was closed.
     mutationFn: ({ productId, reason }: { productId: string; name: string; reason: ReportReason }) => reportProduct(requireSupabase(), productId, reason),
+    onSuccess: () => showToast('Thanks. We’ll check it.'),
+  });
+}
+
+export function useReportReview() {
+  return useMutation({
+    // `name` starts the message if it fails after the sheet was closed.
+    mutationFn: ({ reviewId, reason }: { reviewId: string; name: string; reason: ReviewReportReason }) => reportReview(requireSupabase(), reviewId, reason),
     onSuccess: () => showToast('Thanks. We’ll check it.'),
   });
 }
@@ -583,27 +475,5 @@ export function useDeleteReview() {
       void queryClient.invalidateQueries({ queryKey: keys.topRated });
       void queryClient.invalidateQueries({ queryKey: keys.myReviews });
     },
-  });
-}
-
-/**
- * Saves a tab's custom order. The list updates on screen at once (optimistic) and is
- * refreshed from the server afterwards, so a failed save puts the old order back.
- */
-export function useSetLibraryOrder() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ status, ids }: { status: OwnershipStatus; ids: string[] }) => setLibraryOrder(requireSupabase(), status, ids),
-    onMutate: async ({ ids }) => {
-      await queryClient.cancelQueries({ queryKey: keys.library });
-      const previous = queryClient.getQueryData<LibraryEntry[]>(keys.library);
-      const position = new Map(ids.map((id, i) => [id, i]));
-      queryClient.setQueryData<LibraryEntry[]>(keys.library, (old) =>
-        old?.map((e) => (position.has(e.id) ? { ...e, position: position.get(e.id) ?? null } : e)),
-      );
-      return { previous };
-    },
-    onError: (_e, _input, context) => queryClient.setQueryData(keys.library, context?.previous),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.library, exact: true }),
   });
 }

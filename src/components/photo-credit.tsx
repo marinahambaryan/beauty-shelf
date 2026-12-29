@@ -6,31 +6,6 @@ import { Icon } from './icons';
 import { Text } from './text';
 
 /**
- * Who took a catalogue photo and where the product's details came from (D43). The photo's
- * licence (CC BY-SA) asks for this credit wherever the photo is shown large.
- */
-export function PhotoCredit({ credit, sourceUrl }: { credit: string | null; sourceUrl: string | null }) {
-  if (!credit && !sourceUrl) return null;
-  return (
-    <View style={styles.row}>
-      {credit ? <Text style={styles.text}>{credit}</Text> : null}
-      {sourceUrl ? (
-        <Pressable
-          onPress={() => Linking.openURL(sourceUrl).catch(() => undefined)}
-          accessibilityRole="link"
-          accessibilityLabel="Product details on Open Beauty Facts"
-          hitSlop={8}
-          style={({ pressed }) => [styles.link, pressed && styles.pressed]}
-        >
-          <Text style={[styles.text, styles.underline]}>Source</Text>
-          <Icon name="external" size={11} color={colors.inkSoft} />
-        </Pressable>
-      ) : null}
-    </View>
-  );
-}
-
-/**
  * The same credit as a small ⓘ on the photo itself (product page tidy-up): tap it for who
  * took the photo and the Source link, so the credit stays with the photo without a line
  * of small print under the title.
@@ -96,8 +71,6 @@ const styles = StyleSheet.create({
     boxShadow: '0 8px 20px rgba(0, 0, 0, 0.2)',
   },
   popText: { ...text.small, color: colors.ground },
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 2 },
-  text: { ...text.small, color: colors.inkSoft },
   underline: { textDecorationLine: 'underline' },
   link: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   pressed: { opacity: 0.55 },

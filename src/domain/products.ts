@@ -113,17 +113,25 @@ export function sortProducts<T extends Kept>(products: readonly YourProduct<T>[]
   return sorted.map((p, i) => ({ p, i })).sort((a, b) => rank(a.p) - rank(b.p) || (a.p.expires?.on ?? '').localeCompare(b.p.expires?.on ?? '') || a.i - b.i).map(({ p }) => p);
 }
 
+const SUN = /\bsun ?(cream|screen|block)s?\b/g;
+const isSunscreen = (text: string, category: ProductCategory) =>
+  /\bsun ?(screen|block)|\bsuncream|\bsun\b.*\bcream/.test(text) || ((category === 'skincare' || category === 'body') && /\bspf ?([3-9]0|45|100)/.test(text));
+
 /** Your products that fit what's typed in Search: every word in the brand, name or shade. */
 export function findYours<T extends { entry: { brand: string; name: string; variant: string | null; category: ProductCategory } }>(
   products: readonly T[],
   typed: string,
   category: ProductCategory | null,
 ): T[] {
-  const words = normalize(typed).split(' ').filter(Boolean);
-  if (!words.length) return [];
+  // "Sun cream", "suncream" and "sunblock" are sunscreen, as in the catalogue (is_sunscreen, D129).
+  const plain = normalize(typed);
+  const words = plain.replace(SUN, ' ').split(' ').filter(Boolean);
+  const sun = plain.search(SUN) >= 0;
+  if (!words.length && !sun) return [];
   return products.filter(({ entry: e }) => {
     if (category && e.category !== category) return false;
     const text = normalize([e.brand, e.name, e.variant].filter(Boolean).join(' '));
+    if (sun && !isSunscreen(text, e.category)) return false;
     // "roundlab" finds Round Lab too.
     const tight = text.replace(/ /g, '');
     return words.every((w) => text.includes(w) || tight.includes(w));

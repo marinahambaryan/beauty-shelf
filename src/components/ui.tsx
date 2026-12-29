@@ -278,18 +278,6 @@ export function PillAction({ label, onPress, accessibilityLabel }: { label: stri
   );
 }
 
-/** The oversized page title, with an optional action on the right. */
-export function PageTitle({ children, action, variant = 'display' }: { children: string; action?: ReactNode; variant?: 'display' | 'title' }) {
-  return (
-    <View style={styles.pageTitle}>
-      <AppText variant={variant} style={styles.flex}>
-        {children}
-      </AppText>
-      {action}
-    </View>
-  );
-}
-
 /** A titled block. */
 export function Section({ label, right, footer, children }: { label?: string; right?: ReactNode; footer?: string; children: ReactNode }) {
   return (
@@ -553,56 +541,6 @@ const LABEL_ON_BORDER = -9;
 /** Room taken by a leading icon (16pt icon + the row gap). */
 const LEADING = 16 + space.md;
 
-/** The search bar: magnifier, input, a clear button while there is text, and an optional action. */
-export function SearchField({
-  value,
-  onChangeText,
-  label,
-  placeholder,
-  trailing,
-  autoFocus,
-  onSubmitEditing,
-}: {
-  value: string;
-  onChangeText: (v: string) => void;
-  label: string;
-  placeholder: string;
-  trailing?: ReactNode;
-  autoFocus?: boolean;
-  onSubmitEditing?: () => void;
-}) {
-  return (
-    <TextField
-      label={label}
-      hideLabel
-      placeholder={placeholder}
-      value={value}
-      onChangeText={onChangeText}
-      autoFocus={autoFocus}
-      autoCorrect={false}
-      autoCapitalize="none"
-      returnKeyType="search"
-      onSubmitEditing={onSubmitEditing}
-      leading={<Icon name="search" size={21} strokeWidth={1.9} />}
-      trailing={
-        value ? (
-          <Pressable
-            onPress={() => onChangeText('')}
-            accessibilityRole="button"
-            accessibilityLabel="Clear search"
-            hitSlop={10}
-            style={({ pressed }) => [styles.clear, pressed && styles.pressed]}
-          >
-            <Icon name="close" size={12} color={colors.ground} strokeWidth={3} />
-          </Pressable>
-        ) : (
-          trailing
-        )
-      }
-    />
-  );
-}
-
 /** Password field with a Show / Hide switch. */
 export function PasswordField(
   props: Omit<TextInputProps, 'secureTextEntry'> & { ref?: Ref<TextInputInstance>; label: string; error?: string; hint?: string },
@@ -705,71 +643,6 @@ export function Chips<T extends string>({
   );
 }
 
-/** One choice of a few, as a single pill with the current one filled black: "Want | Have | Empties". */
-export function Segmented<T extends string>({
-  options,
-  value,
-  onChange,
-  accessibilityLabel,
-}: {
-  options: readonly { value: T; label: string }[];
-  value: T;
-  onChange: (v: T) => void;
-  accessibilityLabel?: string;
-}) {
-  return (
-    <View style={styles.segmented} accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel}>
-      {options.map((o) => {
-        const selected = o.value === value;
-        return (
-          <Pressable
-            key={o.value}
-            onPress={() => onChange(o.value)}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: selected }}
-            accessibilityLabel={o.label}
-            style={({ pressed }) => [styles.segment, selected && styles.chipSelected, pressed && styles.pressed]}
-          >
-            <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={[styles.segmentLabel, selected && styles.segmentLabelSelected]} numberOfLines={1}>
-              {o.label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
-/** Centered word tabs with an underline under the current one: "Products   Collections". */
-export function UnderlineTabs<T extends string>({
-  options,
-  value,
-  onChange,
-}: {
-  options: readonly { value: T; label: string }[];
-  value: T;
-  onChange: (v: T) => void;
-}) {
-  return (
-    <View style={styles.underlineTabs} accessibilityRole="tablist">
-      {options.map((o) => {
-        const selected = o.value === value;
-        return (
-          <Pressable
-            key={o.value}
-            onPress={() => onChange(o.value)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected }}
-            style={[styles.underlineTab, selected && styles.underlineTabSelected]}
-          >
-            <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.underlineTabLabel}>{o.label}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
 // ---------------------------------------------------------------------------
 // Loading / error / empty states
 // ---------------------------------------------------------------------------
@@ -826,7 +699,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.ground },
   topStrip: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.ground },
   screenContent: { paddingHorizontal: space.xl, gap: space.xl },
-  pageTitle: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md },
   section: { gap: space.md },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
   row: {
@@ -877,7 +749,6 @@ const styles = StyleSheet.create({
   inputBoxError: { borderColor: colors.danger },
   input: { fontFamily: fonts.regular, fontSize: 16, color: colors.ink, flex: 1, minHeight: 48, paddingVertical: space.sm },
   inputMultiline: { minHeight: 96, textAlignVertical: 'top' },
-  clear: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginHorizontal: -space.md, marginBottom: -space.sm },
   topBarTitle: { flex: 1, textAlign: 'center' },
   topBarTitleLeft: { textAlign: 'left' },
@@ -905,13 +776,5 @@ const styles = StyleSheet.create({
   chipWithIcon: { flexDirection: 'row', gap: 6, minHeight: 40, paddingLeft: 10, paddingRight: 14 },
   chipLabel: { ...text.strongSm, color: colors.ink },
   chipLabelSelected: { color: colors.ground },
-  segmented: { flexDirection: 'row', padding: 4, borderRadius: 26, borderWidth: 1, borderColor: colors.border },
-  segmentLabel: { ...text.body, color: colors.ink },
-  segmentLabelSelected: { fontFamily: fonts.semibold, color: colors.ground },
-  segment: { flex: 1, minHeight: touchTarget, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  underlineTabs: { flexDirection: 'row', justifyContent: 'center', gap: space.xxl },
-  underlineTab: { minHeight: touchTarget, justifyContent: 'center', borderBottomWidth: 3, borderColor: 'transparent' },
-  underlineTabSelected: { borderColor: colors.ink },
-  underlineTabLabel: { fontFamily: fonts.medium, fontSize: 17, color: colors.ink },
   state: { gap: space.sm, paddingVertical: space.xxl },
 });

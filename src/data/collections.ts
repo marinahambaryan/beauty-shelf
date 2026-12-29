@@ -98,19 +98,6 @@ export async function listCollections(db: Supabase): Promise<CollectionSummary[]
     .sort((a, b) => typeOrder[a.type] - typeOrder[b.type]);
 }
 
-// ---------------------------------------------------------------------------
-// Custom collections
-// ---------------------------------------------------------------------------
-export async function createCollection(db: Supabase, input: { name: string; look: CollectionLook }): Promise<string> {
-  const { data, error } = await db
-    .from('collections')
-    .insert({ type: 'custom', name: input.name, look: input.look })
-    .select('id')
-    .single();
-  if (error) throw error;
-  return data.id;
-}
-
 /** Rename or restyle, checked against the version on screen. No row back: changed elsewhere (or gone). */
 export async function updateCollection(
   db: Supabase,
@@ -129,60 +116,6 @@ export async function updateCollection(
 async function missingOrStale(db: Supabase, id: string) {
   const { data } = await db.from('collections').select('id').eq('id', id).maybeSingle();
   return data ? { message: 'version_conflict' } : { message: 'not found', code: 'P0002' };
-}
-
-export async function deleteCollection(db: Supabase, id: string) {
-  const { error } = await db.from('collections').delete().eq('id', id);
-  if (error) throw error;
-}
-
-/** What goes into a collection: a library entry, or (shopping list) the product behind it. */
-export type NewItem = { libraryItemId: string } | { variantId: string } | { personalProductId: string };
-
-export async function addToCollection(db: Supabase, collectionId: string, items: readonly NewItem[]) {
-  if (!items.length) return;
-  const rows = items.map((i) => ({
-    collection_id: collectionId,
-    library_item_id: 'libraryItemId' in i ? i.libraryItemId : null,
-    catalog_variant_id: 'variantId' in i ? i.variantId : null,
-    personal_product_id: 'personalProductId' in i ? i.personalProductId : null,
-  }));
-  const { error } = await db.from('collection_items').insert(rows);
-  if (error) throw error;
-}
-
-export async function removeFromCollection(db: Supabase, itemIds: readonly string[]) {
-  if (!itemIds.length) return;
-  const { error } = await db.from('collection_items').delete().in('id', [...itemIds]);
-  if (error) throw error;
-}
-
-/** The full new order of a collection's items, checked against the collection's version. */
-export async function setCollectionOrder(db: Supabase, input: { id: string; version: number; itemIds: string[] }) {
-  const { error } = await db.rpc('set_collection_order', {
-    p_collection_id: input.id,
-    p_item_ids: input.itemIds,
-    p_expected_version: input.version,
-  });
-  if (error) throw error;
-}
-
-// ---------------------------------------------------------------------------
-// Shopping list
-// ---------------------------------------------------------------------------
-export async function updateShoppingItem(db: Supabase, id: string, patch: { checked?: boolean; quantity?: number }) {
-  const { error } = await db
-    .from('collection_items')
-    .update({ checked: patch.checked, desired_quantity: patch.quantity })
-    .eq('id', id);
-  if (error) throw error;
-}
-
-/** Puts the product in the library as Owned, then ticks it off or takes it off the list. */
-export async function markPurchased(db: Supabase, input: { itemId: string; remove: boolean }): Promise<string> {
-  const { data, error } = await db.rpc('mark_shopping_item_purchased', { p_item_id: input.itemId, p_remove: input.remove });
-  if (error) throw error;
-  return data;
 }
 
 // ---------------------------------------------------------------------------

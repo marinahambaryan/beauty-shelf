@@ -15,7 +15,7 @@ import {
   useUpdateItem,
 } from '@/data/mutations';
 import { keys, useLibrary, useRoutineIds, useShelf } from '@/data/queries';
-import { todayISO, toWantPatch, type ItemPatch } from '@/domain/library';
+import { ownershipLabel, todayISO, toWantPatch, type ItemPatch, type OwnershipStatus } from '@/domain/library';
 import { bottlesOf, closeSparePatch, openSparePatch, placingPatch, type Placing } from '@/domain/my-shelf';
 import { removeBody, usedUpCount } from '@/domain/places';
 import { toAppError } from '@/lib/errors';
@@ -377,9 +377,10 @@ export function useBottles({ onShow, showing }: { onShow?: (id: string) => void;
    * Added with + in Search: open straight away, a spare with one more tap, or not at all. It says
    * which one: several can be added in a row. Search closes it (by the key) when you leave.
    */
-  const sayAdded = (id: string, name: string) => {
+  const sayAdded = (id: string, name: string, to: OwnershipStatus = 'owned') => {
     const entry = () => queryClient.getQueryData<LibraryEntry[]>(keys.library)?.find((x) => x.id === id);
     const undo = undoButton(() => void run(() => takeBack.mutateAsync(id)));
+    if (to !== 'owned') return showToast(`Added ${name} to ${ownershipLabel[to]}`, undo);
     return showToast(`Added ${name} to your shelf`, undo, undefined, {
       label: 'It’s a spare',
       onPress: () =>

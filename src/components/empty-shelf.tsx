@@ -18,11 +18,6 @@ const STICK: Spot = [18, 60, 9];
 const COMPACT: Spot = [46, 18, 9];
 const PENCIL: Spot = [9, 74, 4];
 const MINITUBE: Spot = [20, 52, 6];
-
-/** The little shelf on the sign-in screens. */
-export const AUTH_SPOTS: readonly (readonly Spot[])[] = [[JAR, DROPPER, PUMP, STICK, COMPACT, TUBE]];
-export const SIGN_UP_SPOTS: readonly (readonly Spot[])[] = [[DROPPER, JAR, STICK, TUBE, COMPACT]];
-
 /** Home's empty shelf: two ledges, skincare on top, makeup below. */
 export const HOME_SPOTS: readonly (readonly Spot[])[] = [
   [JAR, DROPPER, PUMP, TUBE, BOTTLE],

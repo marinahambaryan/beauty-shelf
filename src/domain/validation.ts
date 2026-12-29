@@ -52,8 +52,6 @@ const optionalText = (max: number, message: string) =>
     .transform((v) => (v.length ? v : null));
 
 export const noteSchema = optionalText(5000, 'Keep notes under 5,000 characters.');
-export const submissionNoteSchema = optionalText(500, 'Keep this under 500 characters.');
-
 // Invisible characters come along with a name copied from a web page; one of only those would be blank.
 const oneSpace = (v: string) => v.replace(/[\u200B\u2060\uFEFF\u00AD]/g, '').replace(/\s+/g, ' ');
 
@@ -97,9 +95,3 @@ export const reviewBodySchema = z
   .trim()
   .max(2000, 'Keep your review under 2,000 characters.')
   .transform((v) => (v.length ? v : null));
-
-export const collectionNameSchema = z
-  .string()
-  .trim()
-  .min(1, 'Give your collection a name.')
-  .max(80, 'Keep the name under 80 characters.');

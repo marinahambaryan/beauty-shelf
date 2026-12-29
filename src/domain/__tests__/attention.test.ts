@@ -8,8 +8,6 @@ const entry = (over: Partial<AttentionEntry>): AttentionEntry => ({
   version: 1,
   ownershipStatus: 'owned',
   usageStatus: null,
-  repurchaseIntent: null,
-  finishedAt: null,
   openedOn: null,
   lastsMonths: null,
   ...over,
@@ -61,21 +59,8 @@ describe('attentionCards', () => {
     expect(card?.title).toBe('Cloud Cream is past its date');
   });
 
-  test('buy it again: used up in the last month, and you said yes', () => {
-    const cards = attentionCards(
-      [
-        entry({ id: 'a', name: 'Night Oil', ownershipStatus: 'finished', repurchaseIntent: 'yes', finishedAt: '2026-11-10' }),
-        entry({ id: 'b', ownershipStatus: 'finished', repurchaseIntent: 'no', finishedAt: '2026-11-10' }),
-        entry({ id: 'c', ownershipStatus: 'finished', repurchaseIntent: 'yes', finishedAt: '2026-08-01' }),
-        // Already on your list (D42): nothing to ask.
-        entry({ id: 'd', ownershipStatus: 'finished', repurchaseIntent: 'yes', finishedAt: '2026-11-10', onList: true }),
-      ],
-      [],
-      none,
-      now,
-    );
-    expect(cards.map((c) => c.itemId)).toEqual(['a']);
-    expect(cards[0]?.action).toEqual({ label: 'Add to Want', patch: { on_list: true } });
+  test('never asks to buy again: the product page and Want have that', () => {
+    expect(attentionCards([entry({ ownershipStatus: 'finished' })], [], none, now)).toEqual([]);
   });
 
   test('never asks when a tool was opened', () => {
@@ -176,13 +161,12 @@ describe('the short card (picture, headline, short name)', () => {
       [
         entry({ id: 'a', name: 'Cloud Cream', openedOn: '2025-12-02', lastsMonths: 12, imageUrl: 'https://x.test/a.jpg', category: 'skincare' }),
         entry({ id: 'b', name: 'Serum C', usageStatus: 'using' }),
-        entry({ id: 'c', name: 'Night Oil', ownershipStatus: 'finished', repurchaseIntent: 'yes', finishedAt: '2026-11-05' }),
       ],
       [],
       none,
       now,
     );
-    expect(cards.map((c) => c.headline)).toEqual(['Expires in 3 weeks', 'Used up. Buy again?', 'Opened yet?']);
+    expect(cards.map((c) => c.headline)).toEqual(['Expires in 3 weeks', 'Opened yet?']);
     expect(cards[0]).toMatchObject({ name: 'Cloud Cream', imageUrl: 'https://x.test/a.jpg', category: 'skincare' });
     expect(cards[1]).toMatchObject({ imageUrl: null, category: 'other' });
   });
@@ -209,7 +193,7 @@ describe('shortName', () => {
 });
 
 describe('two of the same (D84)', () => {
-  const base = { version: 1, usageStatus: null, repurchaseIntent: null, finishedAt: null, openedOn: null, lastsMonths: null };
+  const base = { version: 1, usageStatus: null, openedOn: null, lastsMonths: null };
   test('the same shade twice: keep the one in Have', () => {
     const cards = attentionCards(
       [

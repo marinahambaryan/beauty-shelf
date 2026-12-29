@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { useReportProduct } from '@/data/mutations';
+import { useReportProduct, useReportReview } from '@/data/mutations';
+import type { ReviewReportReason } from '@/data/reviews';
 import type { ReportReason } from '@/data/submissions';
 import { toAppError } from '@/lib/errors';
 import { colors, space, text } from '@/theme/tokens';
@@ -10,7 +11,8 @@ import { Sheet } from './sheet';
 import { Button, Notice } from './ui';
 import { Text } from './text';
 
-const REASONS: readonly { value: ReportReason; title: string; sub: string }[] = [
+type Reason<R> = { value: R; title: string; sub: string };
+const REASONS: readonly Reason<ReportReason>[] = [
   { value: 'wrong_photo', title: 'Wrong photo', sub: 'It shows a different product or shade' },
   { value: 'wrong_details', title: 'Wrong details', sub: 'The brand, name or category is off' },
   { value: 'duplicate', title: 'Listed twice', sub: 'The same product is here more than once' },
@@ -26,35 +28,92 @@ export function ReportRow({ onPress, last = false }: { onPress: () => void; last
 export function ReportSheet({ visible, onClose, productId, productName }: { visible: boolean; onClose: () => void; productId: string; productName: string }) {
   return (
     <Sheet visible={visible} onClose={onClose}>
-      {(close) => <ReportForm productId={productId} productName={productName} onSent={() => close()} />}
+      {(close) => <ProductForm productId={productId} productName={productName} onSent={() => close()} />}
     </Sheet>
   );
 }
 
-/** Its own component, so each opening starts with nothing picked, and a report that fails after it's closed is still said. */
-function ReportForm({ productId, productName, onSent }: { productId: string; productName: string; onSent: () => void }) {
-  const [reason, setReason] = useState<ReportReason | null>(null);
+/** Its own component, so each opening starts fresh, and a report that fails after it's closed is still said. */
+function ProductForm({ productId, productName, onSent }: { productId: string; productName: string; onSent: () => void }) {
   const report = useReportProduct();
+  return (
+    <ReportForm
+      title="What’s wrong?"
+      sub="We’ll check it and fix it for everyone."
+      reasons={REASONS}
+      onSend={(reason) => report.mutate({ productId, name: productName, reason }, { onSuccess: onSent })}
+      sending={report.isPending}
+      error={report.error}
+    />
+  );
+}
+
+const REVIEW_REASONS: readonly Reason<ReviewReportReason>[] = [
+  { value: 'offensive', title: 'Rude or hurtful', sub: 'Insults, threats or hate' },
+  { value: 'spam', title: 'Spam or an ad', sub: 'It sells something, or repeats itself' },
+  { value: 'not_about_it', title: 'Not about this product', sub: 'It’s about something else' },
+  { value: 'other', title: 'Something else', sub: 'We’ll read the whole review' },
+];
+
+/** The same for someone else's review (D129). Whoever wrote it isn't told. */
+export function ReportReviewSheet({ visible, onClose, reviewId }: { visible: boolean; onClose: () => void; reviewId: string }) {
+  return (
+    <Sheet visible={visible} onClose={onClose}>
+      {(close) => <ReviewForm reviewId={reviewId} onSent={() => close()} />}
+    </Sheet>
+  );
+}
+
+function ReviewForm({ reviewId, onSent }: { reviewId: string; onSent: () => void }) {
+  const report = useReportReview();
+  return (
+    <ReportForm
+      title="Report this review"
+      sub="We’ll read it and decide. They won’t know it was you."
+      reasons={REVIEW_REASONS}
+      onSend={(reason) => report.mutate({ reviewId, name: 'Your report', reason }, { onSuccess: onSent })}
+      sending={report.isPending}
+      error={report.error}
+    />
+  );
+}
+
+function ReportForm<R extends string>({
+  title,
+  sub,
+  reasons,
+  onSend,
+  sending,
+  error,
+}: {
+  title: string;
+  sub: string;
+  reasons: readonly Reason<R>[];
+  onSend: (reason: R) => void;
+  sending: boolean;
+  error: unknown;
+}) {
+  const [reason, setReason] = useState<R | null>(null);
   return (
     <View style={styles.body}>
       <View>
         <Text style={styles.title} accessibilityRole="header">
-          What’s wrong?
+          {title}
         </Text>
-        <Text style={styles.sub}>We’ll check it and fix it for everyone.</Text>
+        <Text style={styles.sub}>{sub}</Text>
       </View>
-      <View accessibilityRole="radiogroup" accessibilityLabel="What’s wrong?">
-        {REASONS.map((r, i) => {
+      <View accessibilityRole="radiogroup" accessibilityLabel={title}>
+        {reasons.map((r, i) => {
           const selected = r.value === reason;
           return (
             <Pressable
               key={r.value}
               onPress={() => setReason(r.value)}
-              disabled={report.isPending}
+              disabled={sending}
               accessibilityRole="radio"
-              accessibilityState={{ checked: selected, disabled: report.isPending }}
+              accessibilityState={{ checked: selected, disabled: sending }}
               accessibilityLabel={`${r.title}, ${r.sub}`}
-              style={({ pressed }) => [styles.row, i < REASONS.length - 1 && styles.rule, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.row, i < reasons.length - 1 && styles.rule, pressed && styles.pressed]}
             >
               <View style={styles.flex}>
                 <Text style={styles.reason}>{r.title}</Text>
@@ -65,13 +124,8 @@ function ReportForm({ productId, productName, onSent }: { productId: string; pro
           );
         })}
       </View>
-      {report.isError ? <Notice>{toAppError(report.error).message}</Notice> : null}
-      <Button
-        label="Send report"
-        onPress={() => reason && report.mutate({ productId, name: productName, reason }, { onSuccess: onSent })}
-        disabled={!reason}
-        loading={report.isPending}
-      />
+      {error ? <Notice>{toAppError(error).message}</Notice> : null}
+      <Button label="Send report" onPress={() => reason && onSend(reason)} disabled={!reason} loading={sending} />
     </View>
   );
 }

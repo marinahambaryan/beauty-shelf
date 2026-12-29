@@ -920,3 +920,22 @@ Marina asked to fix the confusing parts of the whole-app test. Where this differ
 - **To rate** leaves out what you only have unopened.
 - **Tools** are never asked for an opening or expiry date (`asksForDate`). You can still add one.
 - **One empty ledge,** not two (D33), when you have products but no routine, so they show on the first screen.
+
+## D129 · What the test report said to remove and to add (27 Dec 2026)
+Marina asked for both lists of the whole-app test.
+
+**Removed.** Nobody had a collection of their own on the hosted database, so nothing was lost. The tables stay, since the routine is one.
+- **Collections and the shelf editor:** five screens nothing opened, with their looks, the drag list and the status picker.
+- **"Used up. Buy again?" in Needs you.** Used up already asks (D127), and Empties and the product page have Buy again. "Don't buy again" stays.
+- Components and functions nothing used.
+
+**Added.**
+- **Search** (`20261227120000_search_shades_and_typos`):
+  - It looks in `find_text`, which is `search_text` plus the shades; a match in the brand or name comes first. `search_text` stays without them, because the duplicate checks compare it whole.
+  - Sun cream, suncream, sunblock and sunscreen are one thing: named so, or SPF 30 and up on something for skin or body. Makeup with an SPF is left out.
+  - **Typos:** only when nothing is found, words that aren't in the catalogue are swapped for the closest one that is (`correct_search`: one letter off, two from seven letters on; never short words or numbers). The page says "Results for “niacinamide”" and what didn't match. It only learns from products you can see.
+- **Report someone else's review** (`20261227120100_report_reviews`): Report beside the date, four reasons, one open report per person and review, 20 a day. The admin console shows reported reviews first, with Remove and Keep it. It doesn't say who reported, and the author isn't told. A reported review stays up until an admin decides.
+- **Search the catalogue** is the first row under +. From Want or Empties, what you add there goes to Want or Empties. On the page of a product with shades, that choice is the black button.
+- **Names in Empties,** two lines at most, unless the page is about one product.
+
+Until the two migrations are on the hosted database, Search works as before, and sending a report says it didn't work.

@@ -26,7 +26,7 @@ const native = process.env.EXPO_OS !== 'web';
 /** The product's tile on the card. */
 const PICTURE = { w: 56, h: 72 };
 
-const ICON: Record<AttentionCard['kind'], IconName> = { expires: 'clock', openIt: 'jar', buyAgain: 'repeat', lent: 'arrowRight', catalogued: 'star', twice: 'repeat' };
+const ICON: Record<AttentionCard['kind'], IconName> = { expires: 'clock', openIt: 'jar', lent: 'arrowRight', catalogued: 'star', twice: 'repeat' };
 
 /**
  * "Needs you", one at a time (option E): a black card above the shelf with the most

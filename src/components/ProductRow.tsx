@@ -7,12 +7,6 @@ import { ownershipLabel, usageLabel } from '@/domain/library';
 import { colors, radius } from '@/theme/tokens';
 import { Bottle } from './shelf';
 
-/** What a product's status reads as: its usage when owned ("Using"), else Wishlist / Finished. */
-export function statusText(entry: LibraryEntry) {
-  if (entry.ownershipStatus === 'owned') return entry.usageStatus ? usageLabel[entry.usageStatus] : ownershipLabel.owned;
-  return ownershipLabel[entry.ownershipStatus];
-}
-
 export const openItem = (id: string) => router.push({ pathname: '/item/[id]', params: { id } });
 
 export function describe(entry: LibraryEntry) {

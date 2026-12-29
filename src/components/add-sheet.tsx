@@ -10,7 +10,8 @@ import { Sheet } from './sheet';
 import { Text } from './text';
 
 /**
- * Three ways to add a product: search by photo, a shop link, or by hand. From Search (D92) it
+ * Four ways to add a product: the catalogue, a photo, a shop link, or by hand. From Search (D92),
+ * where the catalogue has just been looked through, it's the last three, and it
  * starts from what was typed and the category chosen: "Add “toner”", and Type it in opens with them.
  */
 export function AddSheet({
@@ -28,6 +29,8 @@ export function AddSheet({
   to?: OwnershipStatus;
 }) {
   const typed = name?.trim() ?? '';
+  // Search passes what was typed, even when that's nothing.
+  const fromSearch = name !== undefined;
   const manual = useManualHref({ typed, category, to, enabled: visible });
   const where = to && to !== 'owned' ? { to } : {};
   return (
@@ -39,6 +42,7 @@ export function AddSheet({
             <Text style={styles.heading} accessibilityRole="header">
               {typed ? `Add “${typed}”` : 'Add a product'}
             </Text>
+            {fromSearch ? null : <Row icon="search" title="Search the catalogue" sub="By brand, product or shade" onPress={() => go({ pathname: '/add', params: where })} />}
             <Row icon="camera" title="Take a photo" sub="We find it, or fill it in for you" onPress={() => go({ pathname: '/add/photo', params: where })} />
             <Row icon="link" title="Paste a link" sub="From any shop or brand site" onPress={() => go({ pathname: '/add/link', params: where })} />
             <Row icon="edit" title="Type it in" sub="No photo? Add it by hand" onPress={() => go(manual)} last />
@@ -64,13 +68,14 @@ function useManualHref({ typed, category, to, enabled = true }: { typed: string;
   };
 }
 
-/** The same three ways as cards on the page, when Search found nothing (D127). */
-export function AddWays({ name, category }: { name: string; category?: string | null }) {
-  const manual = useManualHref({ typed: name.trim(), category });
+/** Those three as cards on the page, when Search found nothing (D127). */
+export function AddWays({ name, category, to }: { name: string; category?: string | null; to?: OwnershipStatus }) {
+  const manual = useManualHref({ typed: name.trim(), category, to });
+  const where = to && to !== 'owned' ? { to } : {};
   return (
     <View style={styles.cards}>
-      <Row card icon="camera" title="Take a photo" sub="We find it, or fill it in for you" onPress={() => router.push('/add/photo')} />
-      <Row card icon="link" title="Paste a link" sub="From any shop or brand site" onPress={() => router.push('/add/link')} />
+      <Row card icon="camera" title="Take a photo" sub="We find it, or fill it in for you" onPress={() => router.push({ pathname: '/add/photo', params: where })} />
+      <Row card icon="link" title="Paste a link" sub="From any shop or brand site" onPress={() => router.push({ pathname: '/add/link', params: where })} />
       <Row card icon="edit" title="Type it in" sub={name.trim() ? `Starts with “${name.trim()}”` : 'No photo? Add it by hand'} onPress={() => router.push(manual)} />
     </View>
   );

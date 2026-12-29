@@ -5,10 +5,6 @@ export type OwnershipStatus = Enums['ownership_status'];
 export type UsageStatus = Enums['usage_status'];
 export type RepurchaseIntent = Enums['repurchase_intent'];
 export type ProductCategory = Enums['product_category'];
-
-/** As the app shows them everywhere, like Profile's tabs: Empties · Have · Want (D57). */
-export const OWNERSHIP_STATUSES: readonly OwnershipStatus[] = ['finished', 'owned', 'wishlist'];
-export const USAGE_STATUSES: readonly UsageStatus[] = ['unopened', 'using', 'paused'];
 /** In the same order everywhere, Search's Browse included. */
 export const CATEGORIES: readonly ProductCategory[] = [
   'skincare', 'makeup', 'fragrance', 'haircare', 'body', 'tools', 'other',
@@ -51,12 +47,6 @@ export const categoryLabel: Record<ProductCategory, string> = {
   tools: 'Tools',
   other: 'Other',
 };
-
-/** Library system views. "all" is not a status — it is the union. */
-export type LibraryView = 'all' | OwnershipStatus;
-export const LIBRARY_VIEWS: readonly LibraryView[] = ['all', 'wishlist', 'owned', 'finished'];
-export const libraryViewLabel: Record<LibraryView, string> = { all: 'All', ...ownershipLabel };
-
 export type StatusPatch = {
   ownership_status: OwnershipStatus;
   usage_status: UsageStatus | null;
@@ -95,13 +85,6 @@ export function productTitle(p: { brand: string; name: string; variant?: string 
 }
 
 export type LibrarySort = 'recent' | 'name' | 'brand' | 'rating';
-export const librarySortLabel: Record<LibrarySort, string> = {
-  recent: 'Recently updated',
-  name: 'Product name',
-  brand: 'Brand',
-  rating: 'Rating',
-};
-
 type Sortable = { name: string; brand: string; rating: number | null; updatedAt: string };
 
 const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
@@ -257,9 +240,6 @@ export function todayISO(now = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
-
-/** The periods printed in the open-jar symbol on packaging, in months. */
-export const LASTS_MONTHS = [3, 6, 12, 18, 24] as const;
 
 const isoOf = (y: number, m: number, d: number) =>
   `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;

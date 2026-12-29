@@ -5,7 +5,8 @@ import type { CollectionSummary } from '@/data/collections';
 
 const KEY = 'beauty-shelf/current-shelf';
 
-// Which shelf Home shows, remembered on this device. One small store shared by every screen.
+// Which shelf Home shows, remembered on this device from when there could be several. Nothing sets it
+// any more (D129), but whoever chose one keeps it.
 let current: string | null = null;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
@@ -18,12 +19,6 @@ AsyncStorage.getItem(KEY)
     }
   })
   .catch(() => {});
-
-export function setCurrentShelf(id: string | null) {
-  current = id;
-  emit();
-  (id ? AsyncStorage.setItem(KEY, id) : AsyncStorage.removeItem(KEY)).catch(() => {});
-}
 
 const subscribe = (l: () => void) => {
   listeners.add(l);

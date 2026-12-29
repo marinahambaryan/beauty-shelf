@@ -85,3 +85,16 @@ test('finds yours by brand, name or shade, in any alphabet', () => {
   expect(ids('')).toEqual([]);
   expect(ids('💋')).toEqual([]);
 });
+
+test('every way to say sunscreen finds yours', () => {
+  const list = yourProducts([
+    entry({ id: 's', brand: 'Purito', name: 'Daily Soft Touch Sunscreen', catalogueVariantId: 's' }),
+    entry({ id: 'f', brand: 'La Roche-Posay', name: 'Anthelios Fluid SPF50+', catalogueVariantId: 'f' }),
+    entry({ id: 'c', brand: 'Weleda', name: 'Sunflower Cream', catalogueVariantId: 'c' }),
+    entry({ id: 'm', brand: 'Maybelline', name: 'Foundation SPF 30', category: 'makeup', catalogueVariantId: 'm' }),
+  ], new Set());
+  const ids = (typed: string) => findYours(list, typed, null).map((p) => p.entry.id).sort();
+  for (const typed of ['sun cream', 'Suncream', 'sunscreen', 'sun screen', 'sunblock']) expect(ids(typed)).toEqual(['f', 's']);
+  expect(ids('purito sun cream')).toEqual(['s']);
+  expect(ids('sun')).toEqual(['c', 's']);
+});

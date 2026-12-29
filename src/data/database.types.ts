@@ -465,6 +465,9 @@ isOneToOne: false
 "save_shelf_layout":
 { Args: { "p_collection_id": string,"p_expected_version": number,"p_library_item_ids": (string)[],"p_notes": (string)[] }; Returns: number
                            },
+"correct_search":
+{ Args: { "p_query": string }; Returns: string
+                           },
 "count_catalog":
 { Args: { "p_category"?: Database["public"]['Enums']["product_category"],"p_query": string }; Returns: number
                            },
@@ -493,6 +496,9 @@ isOneToOne: false
                            },
 "report_product":
 { Args: { "p_product_id": string,"p_reason": string }; Returns: undefined
+                           },
+"report_review":
+{ Args: { "p_reason": string,"p_review_id": string }; Returns: undefined
                            },
 "submit_personal_product":
 { Args: { "p_barcode"?: string,"p_note"?: string,"p_page_image_urls"?: string[],"p_personal_product_id": string,"p_share_photo"?: boolean }; Returns: string

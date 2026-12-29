@@ -103,6 +103,9 @@ export function toAppError(error: unknown): AppError {
   if (code === '23503' && /_user_id_fkey/.test(message)) {
     return { kind: 'auth', message: 'Your sign-in is out of date. Sign out and sign in again.' };
   }
+  if (message === 'review_gone') {
+    return { kind: 'not_found', message: 'That review isn’t here any more.' };
+  }
   // The routine names the product differently when it's gone (42501, as for one that isn't yours).
   if (code === 'P0002' || code === 'PGRST116' || message === 'library item not found') {
     return { kind: 'not_found', message: 'We couldn’t find that product. It may have been deleted.' };
