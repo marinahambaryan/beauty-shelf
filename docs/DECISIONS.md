@@ -949,7 +949,7 @@ A fourth tab for your days: photos of you, what you used, and a note. Private; n
 - **What it offers** is what you could have used that day, one tick for each product. Skin, Cheeks, Eyes, Brows and Lips are worked out from the name, because the catalogue only knows skincare, makeup and so on. A product it can't place is under All.
 - **Same as last evening** (before 15:00, morning) is the last entry at that time of day with products. It opens as a list to untick, never saved straight away.
 - **Photos** are in their own private bucket, `journal`, opened with links that expire, each with a small copy for the calendar. Deleting an entry or a photo deletes the files; when that fails, a list in the database (`journal_files_to_delete`) has the app try again. `delete-account` and `admin-users` empty the bucket too.
-- **Leaving "What did you use?" asks first** (30 Dec) when photos you picked or ticks you changed would be lost: "Leave without saving?", Leave or Stay, and no more words than that. Just looking doesn't ask.
+- **Leaving "What did you use?" asks first** (30 Dec) when photos you picked or ticks you changed would be lost: "Leave without saving?", in the phone's own popup, with Leave and Stay and no more words than that (`askToLeave`, shared with the add-product form). Just looking doesn't ask.
 - **Taking a photo off asks first**: one taken with the app's camera is nowhere else.
 - **Diary is now History** everywhere people read it, so it isn't mistaken for the Journal. The code and the `/diary` address keep the old name.
 

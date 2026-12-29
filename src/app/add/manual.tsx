@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router, useFocusEffect, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Switch, View, type ScrollViewInstance, type TextInputInstance } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Switch, View, type ScrollViewInstance, type TextInputInstance } from 'react-native';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 
 import { CATEGORY_ICON, Icon } from '@/components/icons';
@@ -43,6 +43,7 @@ import {
   type ProductCategory,
 } from '@/domain/library';
 import { personalProductSchema, type PersonalProductForm, type PersonalProductInput } from '@/domain/validation';
+import { askToLeave } from '@/lib/ask-to-leave';
 import { toAppError } from '@/lib/errors';
 import { goBack } from '@/lib/navigation';
 import { chosenFirst, findNames, findOnline, nameForPhoto, onlineMessage, shopName, takeOnlineChoice, type OnlineFailure, type OnlinePhoto, type PhotoSource } from '@/data/find-online';
@@ -682,17 +683,14 @@ export default function AddManuallyScreen() {
   const busy = add.isPending || addFromForm.isPending;
   const filledIn = formState.isDirty || Boolean(photo && !fromShop && photo !== params.photo);
   const allowLeave = usePreventRemove(process.env.EXPO_OS !== 'web' && filledIn && !busy && !leaving, ({ repeat }) =>
-    Alert.alert('Leave without adding it?', 'What you filled in won’t be kept.', [
-      { text: 'Stay', style: 'cancel' },
-      {
-        text: 'Leave',
-        style: 'destructive',
-        onPress: () => {
-          setLeaving(true);
-          repeat();
-        },
+    askToLeave({
+      title: 'Leave without adding it?',
+      body: 'What you filled in won’t be kept.',
+      leave: () => {
+        setLeaving(true);
+        repeat();
       },
-    ]),
+    }),
   );
   const leave = (go: () => void) => {
     setLeaving(true);

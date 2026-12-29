@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AskSheet, type Ask } from '@/components/ask-sheet';
 import { EmptyWords, PillButton } from '@/components/empty-shelf';
 import { Icon } from '@/components/icons';
 import { inPlace, PlaceChips, SlidingShelves, StandingShelves, TickRow, usedOf } from '@/components/journal-pick';
@@ -15,6 +14,8 @@ import { UsedPicture } from '@/components/used-ledge';
 import { useAddJournalEntry, useJournalEntry, useLastLike, useSetJournalProducts } from '@/data/journal-queries';
 import { useCollections, useLibrary, useRoutineIds } from '@/data/queries';
 import { choicesFor, choicesOf, idsToSave, MAX_PHOTOS, productsLabel, sameLabel, sameTicks, saveLabel, sessionOf, stillOf, timeNow, type Place } from '@/domain/journal';
+import { askToLeave } from '@/lib/ask-to-leave';
+import { useAuth } from '@/lib/auth';
 import { toAppError } from '@/lib/errors';
 import { imageSource } from '@/lib/image-source';
 import { setDraftPhotos, useDraftPhotos } from '@/lib/journal-draft';
@@ -79,26 +80,19 @@ export default function UsedProductsScreen() {
   const ids = idsToSave(choices, ticked, linked);
   const label = saveLabel(ids.length, photos.length);
   // Leaving would lose the photos you picked and what you ticked, so it asks first. Just looking doesn't.
-  const [ask, setAsk] = useState<Ask | null>(null);
+  const { session } = useAuth();
   const [leaving, setLeaving] = useState(false);
   const unsaved = draft.length > 0 || !sameTicks(ticked, start);
-  const allowLeaving = usePreventRemove(unsaved && !leaving && !saving, ({ repeat }) =>
-    setAsk({
+  // Not while saving. Signing out closes this page too, and mustn't be held up by it.
+  const allowLeaving = usePreventRemove(unsaved && !leaving && !saving && Boolean(session), ({ repeat }) =>
+    askToLeave({
       title: 'Leave without saving?',
-      choices: [
-        {
-          label: 'Leave',
-          tone: 'danger',
-          onPress: () => {
-            setLeaving(true);
-            repeat();
-          },
-        },
-      ],
-      cancel: 'Stay',
+      leave: () => {
+        setLeaving(true);
+        repeat();
+      },
     }),
   );
-  const asking = <AskSheet ask={ask} onClose={() => setAsk(null)} />;
   const save = async () => {
     if (saving) return;
     try {
@@ -235,7 +229,6 @@ export default function UsedProductsScreen() {
           )}
         </View>
         {over}
-        {asking}
       </View>
     );
   }
@@ -321,7 +314,6 @@ export default function UsedProductsScreen() {
           />
         </View>
       ) : null}
-      {asking}
     </View>
   );
 }
