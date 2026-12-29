@@ -1,9 +1,10 @@
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AskSheet, type Ask } from '@/components/ask-sheet';
 import { EmptyWords, PillButton } from '@/components/empty-shelf';
 import { Icon } from '@/components/icons';
 import { inPlace, PlaceChips, SlidingShelves, StandingShelves, TickRow, usedOf } from '@/components/journal-pick';
@@ -13,7 +14,7 @@ import { Button, IconButton, LoadingState, Screen } from '@/components/ui';
 import { UsedPicture } from '@/components/used-ledge';
 import { useAddJournalEntry, useJournalEntry, useLastLike, useSetJournalProducts } from '@/data/journal-queries';
 import { useCollections, useLibrary, useRoutineIds } from '@/data/queries';
-import { choicesFor, choicesOf, idsToSave, MAX_PHOTOS, productsLabel, sameLabel, saveLabel, sessionOf, stillOf, timeNow, type Place } from '@/domain/journal';
+import { choicesFor, choicesOf, idsToSave, MAX_PHOTOS, productsLabel, sameLabel, sameTicks, saveLabel, sessionOf, stillOf, timeNow, type Place } from '@/domain/journal';
 import { toAppError } from '@/lib/errors';
 import { imageSource } from '@/lib/image-source';
 import { setDraftPhotos, useDraftPhotos } from '@/lib/journal-draft';
@@ -77,15 +78,40 @@ export default function UsedProductsScreen() {
   const saving = add.isPending || change.isPending;
   const ids = idsToSave(choices, ticked, linked);
   const label = saveLabel(ids.length, photos.length);
+  // Leaving would lose the photos you picked and what you ticked, so it asks first. Just looking doesn't.
+  const [ask, setAsk] = useState<Ask | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const unsaved = draft.length > 0 || !sameTicks(ticked, start);
+  const allowLeaving = usePreventRemove(unsaved && !leaving && !saving, ({ repeat }) =>
+    setAsk({
+      title: 'Leave without saving?',
+      choices: [
+        {
+          label: 'Leave',
+          tone: 'danger',
+          onPress: () => {
+            setLeaving(true);
+            repeat();
+          },
+        },
+      ],
+      cancel: 'Stay',
+    }),
+  );
+  const asking = <AskSheet ask={ask} onClose={() => setAsk(null)} />;
   const save = async () => {
     if (saving) return;
     try {
       if (editing) {
         await change.mutateAsync(ids);
+        setLeaving(true);
+        allowLeaving();
         goBack('/journal');
         showToast('Products changed');
       } else {
         const id = await add.mutateAsync({ day, time: timeNow(), photos: draft, libraryItemIds: ids });
+        setLeaving(true);
+        allowLeaving();
         router.replace({ pathname: '/entry/[id]', params: { id } });
         showToast('Saved in your Journal');
       }
@@ -209,6 +235,7 @@ export default function UsedProductsScreen() {
           )}
         </View>
         {over}
+        {asking}
       </View>
     );
   }
@@ -294,6 +321,7 @@ export default function UsedProductsScreen() {
           />
         </View>
       ) : null}
+      {asking}
     </View>
   );
 }

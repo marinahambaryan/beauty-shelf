@@ -51,6 +51,8 @@ export const NOTE_MAX = 280;
 
 /** What the note's field shows after the entry is read again: the newer note, unless this one was changed here. */
 export const noteAfterRead = (field: string, before: string, now: string) => (field.trim() === before.trim() ? now : field);
+/** Nothing ticked or unticked, or it's back as it was. */
+export const sameTicks = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((key) => b.has(key));
 export const MAX_VIDEO_MS = 15_000;
 /** Cameras stop a moment late: "15 seconds" is often 15.1. */
 const VIDEO_GRACE_MS = 500;

@@ -21,6 +21,7 @@ import {
   monthsShown,
   monthTitle,
   noteAfterRead,
+  sameTicks,
   movePin,
   partOf,
   photoBox,
@@ -303,4 +304,11 @@ describe('a note changed on another device', () => {
     // Your own, once it's saved.
     expect(noteAfterRead('mine ', '', 'mine')).toBe('mine ');
   });
+});
+
+it('knows when what you ticked is as it was', () => {
+  expect(sameTicks(new Set(), new Set())).toBe(true);
+  expect(sameTicks(new Set(['a', 'b']), new Set(['b', 'a']))).toBe(true);
+  expect(sameTicks(new Set(['a']), new Set(['b']))).toBe(false);
+  expect(sameTicks(new Set(), new Set(['a']))).toBe(false);
 });
