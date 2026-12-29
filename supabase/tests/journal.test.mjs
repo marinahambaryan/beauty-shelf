@@ -63,6 +63,90 @@ describe('an entry', () => {
   });
 });
 
+describe('videos', () => {
+  const video = (uid, name, ms = 12_000) => ({ ...photo(uid, name), path: `${uid}/${name}.mp4`, kind: 'video', duration_ms: ms });
+  test('stand between the photos and count with them', async () => {
+    const id = await add(ani, { photos: [photo(ani, 'v1'), video(ani, 'v2'), photo(ani, 'v3')] });
+    const media = await as(ani, (q) => q('select kind, duration_ms from journal_media where entry_id = $1 order by sort_order', [id]));
+    assert.deepEqual(media, [{ kind: 'photo', duration_ms: null }, { kind: 'video', duration_ms: 12_000 }, { kind: 'photo', duration_ms: null }]);
+    const more = Array.from({ length: 8 }, (_, i) => video(ani, `w${i}`));
+    await expectDenied(ani, (q) => q('select add_journal_photos($1, $2)', [id, JSON.stringify(more)]), /journal_too_many_photos/);
+  });
+  test('are 15 seconds at most, and say how long they are', async () => {
+    const save = (v) => expectDenied(ani, (q) => q("select add_journal_entry('2026-12-20', '10:00', $1, '{}')", [JSON.stringify([v])]), /journal_media_duration/);
+    await save(video(ani, 'long', 15_001));
+    await save(video(ani, 'none', null));
+    await save({ ...photo(ani, 'p'), duration_ms: 10 });
+    await add(ani, { photos: [video(ani, 'exactly', 15_000)] });
+  });
+});
+
+describe('pins', () => {
+  const pin = (uid, product, media, x = 0.25, y = 0.5) => as(uid, (q) => q('select set_journal_pin($1, $2, $3, $4)', [product, media, x, y]));
+  const pinsOf = (id) => as(ani, (q) => q('select product_id, media_id, x, y from journal_pins where entry_id = $1', [id]));
+  const mediaOf = async (id) => (await as(ani, (q) => q('select id from journal_media where entry_id = $1 order by sort_order', [id]))).map((m) => m.id);
+  let n = 0;
+  const entry = async (products = [lip, base]) => {
+    n += 1;
+    const id = await add(ani, { photos: [photo(ani, `pin${n}a`), photo(ani, `pin${n}b`), { ...photo(ani, `pin${n}v`), kind: 'video', duration_ms: 5000 }], products });
+    return { id, media: await mediaOf(id), products: (await productsOf(ani, id)).map((p) => p.id) };
+  };
+  test('one for each product: putting it again moves it, also to another photo', async () => {
+    const e = await entry();
+    await pin(ani, e.products[0], e.media[0]);
+    await pin(ani, e.products[0], e.media[1], 0.75, 1);
+    assert.deepEqual(await pinsOf(e.id), [{ product_id: e.products[0], media_id: e.media[1], x: 0.75, y: 1 }]);
+    await as(ani, (q) => q('delete from journal_pins where product_id = $1', [e.products[0]]));
+    assert.deepEqual(await pinsOf(e.id), []);
+    assert.equal((await productsOf(ani, e.id)).length, 2);
+  });
+  test('go with their photo, or with their product, and nothing else does', async () => {
+    const e = await entry();
+    await pin(ani, e.products[0], e.media[0]);
+    await pin(ani, e.products[1], e.media[1]);
+    await as(ani, (q) => q('select remove_journal_photo($1, $2)', [e.id, e.media[0]]));
+    assert.deepEqual((await pinsOf(e.id)).map((p) => p.product_id), [e.products[1]]);
+    await as(ani, (q) => q('select set_journal_products($1, $2)', [e.id, [lip, red]]));
+    assert.deepEqual(await pinsOf(e.id), []);
+    assert.equal((await productsOf(ani, e.id)).length, 2);
+  });
+  test('stay when other products change', async () => {
+    const e = await entry();
+    await pin(ani, e.products[0], e.media[0]);
+    await as(ani, (q) => q('select set_journal_products($1, $2)', [e.id, [red, lip]]));
+    assert.equal((await pinsOf(e.id)).length, 1);
+  });
+  test('not on a video, outside the photo or in another entry', async () => {
+    const e = await entry();
+    const other = await entry();
+    const denied = (media, x, y, why) => expectDenied(ani, (q) => q('select set_journal_pin($1, $2, $3, $4)', [e.products[0], media, x, y]), why);
+    await denied(e.media[2], 0.5, 0.5, /journal_pin_gone/);
+    await denied(other.media[0], 0.5, 0.5, /journal_pin_gone/);
+    await denied(e.media[0], 1.2, 0.5, /check/);
+    await denied(e.media[0], 0.5, -0.1, /check/);
+  });
+  test('are private', async () => {
+    const e = await entry();
+    await pin(ani, e.products[0], e.media[0]);
+    assert.deepEqual(await as(bella, (q) => q('select * from journal_pins')), []);
+    await as(bella, (q) => q('delete from journal_pins where product_id = $1', [e.products[0]]));
+    await expectDenied(bella, (q) => q('select set_journal_pin($1, $2, 0.5, 0.5)', [e.products[0], e.media[0]]), /journal_pin_gone/);
+    await expectDenied(null, (q) => q('select set_journal_pin($1, $2, 0.5, 0.5)', [e.products[0], e.media[0]]), /permission denied/);
+    await expectDenied(ani, (q) => q('update journal_pins set x = 0'), /permission denied/);
+    assert.equal((await pinsOf(e.id)).length, 1);
+  });
+  test('making two products one keeps the pin', async () => {
+    const e = await entry([lip, red]);
+    await pin(ani, e.products[1], e.media[0], 0.1, 0.2);
+    await as(ani, async (q) => {
+      await q('select move_journal_product($1, $2)', [red, lip]);
+      const [kept] = await q('select product_id, x from journal_pins where entry_id = $1', [e.id]);
+      assert.equal(kept.product_id, e.products[0]);
+      assert.ok(Math.abs(kept.x - 0.1) < 0.001);
+    });
+  });
+});
+
 describe('private', () => {
   test('nobody else can see, change, delete or add to an entry', async () => {
     const id = await add(ani, { photos: [photo(ani, 'p1')], products: [lip] });
@@ -93,7 +177,7 @@ describe('private', () => {
   });
   test('photo files: only in your own folder', async () => {
     const [b] = (await admin.query("select public, file_size_limit::int as size from storage.buckets where id = 'journal'")).rows;
-    assert.deepEqual(b, { public: false, size: 5242880 });
+    assert.deepEqual(b, { public: false, size: 52428800 });
     await as(ani, (q) => q("insert into storage.objects (bucket_id, name) values ('journal', $1)", [`${ani}/f.jpg`]));
     assert.deepEqual(await as(bella, (q) => q("select name from storage.objects where bucket_id = 'journal'")), []);
     await expectDenied(bella, (q) => q("insert into storage.objects (bucket_id, name) values ('journal', $1)", [`${ani}/g.jpg`]), /row-level security/);
@@ -149,7 +233,7 @@ describe('products and entries go their own ways', () => {
     const item = await own(uid, LIP_ROSEWOOD);
     await add(uid, { photos: [photo(uid, 'z')], products: [item] });
     await admin.query('delete from auth.users where id = $1', [uid]);
-    for (const t of ['journal_entries', 'journal_media', 'journal_products', 'journal_files_to_delete']) {
+    for (const t of ['journal_entries', 'journal_media', 'journal_products', 'journal_pins', 'journal_files_to_delete']) {
       assert.equal((await admin.query(`select 1 from ${t} where user_id = $1`, [uid])).rowCount, 0, t);
     }
   });

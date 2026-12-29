@@ -4,16 +4,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BusyOver } from '@/components/busy-over';
 import { EmptyWords, PillButton } from '@/components/empty-shelf';
 import { Icon } from '@/components/icons';
 import { inPlace, PlaceChips, SlidingShelves, StandingShelves, TickRow, usedOf } from '@/components/journal-pick';
+import { PlayBadge, PlayMark } from '@/components/journal-media';
 import { Text, TEXT_GROWS_LITTLE } from '@/components/text';
 import { Button, IconButton, LoadingState, Screen } from '@/components/ui';
 import { UsedPicture } from '@/components/used-ledge';
 import { useAddJournalEntry, useJournalEntry, useLastLike, useSetJournalProducts } from '@/data/journal-queries';
 import { useCollections, useLibrary, useRoutineIds } from '@/data/queries';
-import { choicesFor, choicesOf, idsToSave, MAX_PHOTOS, productsLabel, sameLabel, saveLabel, sessionOf, timeNow, type Place } from '@/domain/journal';
+import { choicesFor, choicesOf, idsToSave, MAX_PHOTOS, productsLabel, sameLabel, saveLabel, sessionOf, stillOf, timeNow, type Place } from '@/domain/journal';
 import { toAppError } from '@/lib/errors';
 import { imageSource } from '@/lib/image-source';
 import { setDraftPhotos, useDraftPhotos } from '@/lib/journal-draft';
@@ -65,9 +65,11 @@ export default function UsedProductsScreen() {
   const draft = useDraftPhotos();
   // The picked photos are gone with the page.
   useEffect(() => () => setDraftPhotos([]), []);
-  const { pick, preparing } = usePickPhotos(draft.length);
+  const { pick, over } = usePickPhotos(draft.length);
   const [shownPhoto, setShownPhoto] = useState(0);
-  const photos = editing ? (saved.data?.photos ?? []).map((p) => ({ uri: p.url, thumb: p.thumbUrl })) : draft.map((p) => ({ uri: p.uri, thumb: p.thumbUri }));
+  const photos = editing
+    ? (saved.data?.photos ?? []).map((p) => ({ uri: stillOf(p), thumb: p.thumbUrl, ms: p.kind === 'video' ? (p.durationMs ?? 0) : null }))
+    : draft.map((p) => ({ uri: p.video ? p.thumbUri : p.uri, thumb: p.thumbUri, ms: p.video?.durationMs ?? null }));
   const photo = photos[Math.min(shownPhoto, photos.length - 1)];
 
   const add = useAddJournalEntry();
@@ -125,7 +127,7 @@ export default function UsedProductsScreen() {
   const nothing = (
     <EmptyWords
       title="Nothing in Have yet"
-      body={photos.length ? 'You can save the photo now and add products later.' : 'Add what you use, then choose it here.'}
+      body={photos.length ? 'You can save it now and add products later.' : 'Add what you use, then choose it here.'}
       action={<PillButton label="Find products" onPress={() => router.push('/search')} />}
     />
   );
@@ -134,7 +136,12 @@ export default function UsedProductsScreen() {
     return (
       <View style={styles.page}>
         <View style={styles.photo}>
-          {photo.uri ? <Image source={imageSource(photo.uri)} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top center" accessibilityLabel="Your photo" /> : null}
+          {photo.uri ? <Image source={imageSource(photo.uri)} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top center" accessibilityLabel={photo.ms === null ? 'Your photo' : 'Your video'} /> : null}
+          {photo.ms === null ? null : (
+            <View style={styles.length}>
+              <PlayBadge ms={photo.ms} />
+            </View>
+          )}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.thumbs} contentContainerStyle={styles.thumbsInside}>
             {photos.length > 1 || !editing
               ? photos.map((p, i) => (
@@ -142,11 +149,12 @@ export default function UsedProductsScreen() {
                     key={p.uri ?? i}
                     onPress={() => setShownPhoto(i)}
                     accessibilityRole="button"
-                    accessibilityLabel={`Photo ${i + 1} of ${photos.length}`}
+                    accessibilityLabel={`${p.ms === null ? 'Photo' : 'Video'} ${i + 1} of ${photos.length}`}
                     accessibilityState={{ selected: p === photo }}
                     style={[styles.thumb, p === photo && styles.thumbOn]}
                   >
                     {p.thumb ? <Image source={imageSource(p.thumb)} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top center" /> : null}
+                    {p.ms === null ? null : <PlayMark />}
                   </Pressable>
                 ))
               : null}
@@ -155,7 +163,7 @@ export default function UsedProductsScreen() {
                 onPress={() => pick((more) => setDraftPhotos([...draft, ...more]))}
                 disabled={saving}
                 accessibilityRole="button"
-                accessibilityLabel="Add more photos"
+                accessibilityLabel="Add more photos or a video"
                 style={({ pressed }) => [styles.thumb, styles.more, pressed && styles.pressed]}
               >
                 <Icon name="plus" size={20} />
@@ -200,7 +208,7 @@ export default function UsedProductsScreen() {
             <View style={styles.nothing}>{nothing}</View>
           )}
         </View>
-        {preparing ? <BusyOver label="Getting your photos ready" /> : null}
+        {over}
       </View>
     );
   }
@@ -217,7 +225,7 @@ export default function UsedProductsScreen() {
         {step === 'same' && lastOnes.length ? (
           <>
             <View style={styles.sameHead}>
-              {photo?.thumb ? <Image source={imageSource(photo.thumb)} style={styles.samePhoto} contentFit="cover" contentPosition="top center" accessibilityLabel="Your photo" /> : null}
+              {photo?.thumb ? <Image source={imageSource(photo.thumb)} style={styles.samePhoto} contentFit="cover" contentPosition="top center" accessibilityLabel={photo.ms === null ? 'Your photo' : 'Your video'} /> : null}
               <View style={styles.flex}>
                 <Text style={styles.sameTitle} accessibilityRole="header">{`${same}?`}</Text>
                 <Text style={styles.soft}>Untick what you didn’t use.</Text>
@@ -295,6 +303,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   // The panel's round corners lie over it.
   photo: { flex: 1, marginBottom: -24, backgroundColor: colors.tile, justifyContent: 'flex-end' },
+  length: { alignItems: 'center', marginBottom: 10 },
   thumbs: { flexGrow: 0, marginBottom: 24 + 14 },
   thumbsInside: { flexGrow: 1, justifyContent: 'center', gap: space.sm, paddingHorizontal: space.xl },
   thumb: { width: 44, height: 56, borderRadius: 10, borderWidth: 2, borderColor: colors.ground, overflow: 'hidden', backgroundColor: colors.ground },

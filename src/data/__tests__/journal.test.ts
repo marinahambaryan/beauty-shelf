@@ -1,6 +1,6 @@
 import type { Supabase } from '@/lib/supabase';
 import { toAppError } from '@/lib/errors';
-import { addJournalEntry, clearDeletedPhotos, deleteJournalEntry, listJournalMonth, listJournalUntil, setJournalNote, thumbPathOf } from '../journal';
+import { addJournalEntry, clearDeletedPhotos, deleteJournalEntry, listJournalMonth, listJournalUntil, MAX_VIDEO_BYTES, removeJournalPin, setJournalNote, setJournalPin, thumbPathOf } from '../journal';
 import { forgetSignedPhotos } from '../photos';
 
 type Answer = { data: unknown; error: unknown };
@@ -34,7 +34,7 @@ function fakeDb({ tables = {}, rpc = { data: 'new-id', error: null }, failUpload
       from: (bucket: string) => ({
         upload: async (path: string) => {
           uploads += 1;
-          calls.push(`upload ${bucket} ${path.replace(/\/.*?(\.s)?\.jpg$/, '/*$1.jpg')}`);
+          calls.push(`upload ${bucket} ${path.replace(/\/.*?((\.s)?\.\w+)$/, '/*$1')}`);
           return { error: uploads === failUploadAt ? new Error('failed to fetch') : null };
         },
         remove: async (paths: string[]) => {
@@ -78,6 +78,21 @@ describe('saving an entry', () => {
     expect(calls.at(-1)).toBe('remove journal 2');
     expect(calls.some((c) => c.startsWith('rpc'))).toBe(false);
   });
+  it('a video: the file as it is, its still beside it, and its length', async () => {
+    const { db, calls } = fakeDb();
+    const video = { ...photo, uri: 'file:///v.mov', video: { durationMs: 15_200.4, type: 'video/quicktime' as const } };
+    await addJournalEntry(db, 'u', { ...input, photos: [photo, video] });
+    expect(calls.slice(2, 4)).toEqual(['upload journal u/*.mov', 'upload journal u/*.s.jpg']);
+    expect(calls[4]).toMatch(/"path":"u\/[^"]+\.mov","width":1200,"height":1600,"kind":"video","duration_ms":15000\}/);
+  });
+  it('a video over 50 MB is not sent, and what was sent goes', async () => {
+    const { db, calls } = fakeDb();
+    global.fetch = jest.fn(async (uri: string) => ({ arrayBuffer: async () => (uri.endsWith('.mp4') ? { byteLength: MAX_VIDEO_BYTES + 1 } : new ArrayBuffer(8)) })) as never;
+    const video = { ...photo, uri: 'file:///v.mp4', video: { durationMs: 9000, type: 'video/mp4' as const } };
+    const e = await addJournalEntry(db, 'u', { ...input, photos: [photo, video] }).catch((x: unknown) => toAppError(x));
+    expect(e).toMatchObject({ message: 'That video is over 50 MB. Choose a shorter one.' });
+    expect(calls.at(-1)).toBe('remove journal 2');
+  });
   it('without photos nothing is uploaded', async () => {
     const { db, calls } = fakeDb();
     await addJournalEntry(db, 'u', { ...input, photos: [] });
@@ -92,9 +107,10 @@ describe('reading', () => {
     at_time: '19:40:00',
     note: null,
     journal_media: [
-      { id: 'm2', kind: 'photo', path: 'u/nothumb.jpg', width: 1, height: 1, sort_order: 1 },
-      { id: 'v', kind: 'video', path: 'u/v.mp4', width: 1, height: 1, sort_order: 2 },
-      { id: 'm1', kind: 'photo', path: 'u/one.jpg', width: 1, height: 1, sort_order: 0 },
+      { id: 'm2', kind: 'photo', path: 'u/nothumb.jpg', width: 1, height: 1, duration_ms: null, sort_order: 1, journal_pins: [] },
+      { id: 'v', kind: 'video', path: 'u/v.mp4', width: 1, height: 1, duration_ms: 12000, sort_order: 2, journal_pins: [] },
+      { id: 'w', kind: 'video', path: 'u/nothumb.mov', width: 1, height: 1, duration_ms: 900, sort_order: 3, journal_pins: [] },
+      { id: 'm1', kind: 'photo', path: 'u/one.jpg', width: 1, height: 1, duration_ms: null, sort_order: 0, journal_pins: [{ product_id: 'p1', x: 0.5, y: 0.25 }] },
     ],
     journal_products: [
       { id: 'p2', library_item_id: null, kept_brand: 'Old', kept_name: 'Balm', kept_category: 'skincare', sort_order: 1 },
@@ -109,7 +125,11 @@ describe('reading', () => {
     expect(entry!.photos.map((p) => [p.id, p.url, p.thumbUrl])).toEqual([
       ['m1', 'https://journal/u/one.jpg', 'https://journal/u/one.s.jpg'],
       ['m2', 'https://journal/u/nothumb.jpg', 'https://journal/u/nothumb.jpg'],
+      ['v', 'https://journal/u/v.mp4', 'https://journal/u/v.s.jpg'],
+      ['w', 'https://journal/u/nothumb.mov', null],
     ]);
+    expect(entry!.photos.map((p) => [p.kind, p.durationMs])).toEqual([['photo', null], ['photo', null], ['video', 12000], ['video', 900]]);
+    expect(entry!.photos[0]!.pins).toEqual([{ productId: 'p1', x: 0.5, y: 0.25 }]);
     expect(entry!.products).toEqual([
       { id: 'p1', libraryItemId: 'a', kept: null },
       { id: 'p2', libraryItemId: null, kept: { brand: 'Old', name: 'Balm', category: 'skincare' } },
@@ -134,11 +154,25 @@ describe('notes and deleting', () => {
     const { db, calls } = fakeDb({ tables: { journal_files_to_delete: { data: [{ path: 'u/a.jpg' }], error: null } } });
     await deleteJournalEntry(db, 'e');
     expect(calls).toEqual(['journal_entries delete() eq("id","e")', 'journal_files_to_delete limit(100)', 'remove journal 2', 'journal_files_to_delete delete() in("path",["u/a.jpg"])']);
-    expect(thumbPathOf('u/a.jpg')).toBe('u/a.s.jpg');
+    expect(['u/a.jpg', 'u/a.mp4', 'u/a.mov'].map(thumbPathOf)).toEqual(['u/a.s.jpg', 'u/a.s.jpg', 'u/a.s.jpg']);
   });
   it('keeps the lines while the files could not be deleted', async () => {
     const { db, calls } = fakeDb({ removeError: new Error('offline'), tables: { journal_files_to_delete: { data: [{ path: 'u/a.jpg' }], error: null } } });
     await clearDeletedPhotos(db);
     expect(calls.at(-1)).toBe('remove journal 2');
+  });
+});
+
+describe('pins', () => {
+  it('put or moved by the database, taken off by their product', async () => {
+    const { db, calls } = fakeDb({ rpc: { data: null, error: null } });
+    await setJournalPin(db, { productId: 'p', photoId: 'm', x: 0.5, y: 0.25 });
+    await removeJournalPin(db, 'p');
+    expect(calls).toEqual(['rpc set_journal_pin {"p_product_id":"p","p_media_id":"m","p_x":0.5,"p_y":0.25}', 'journal_pins delete() eq("product_id","p")']);
+  });
+  it('say when the photo or product is gone', async () => {
+    const { db } = fakeDb({ rpc: { data: null, error: { message: 'journal_pin_gone', code: 'P0002' } } });
+    const e = await setJournalPin(db, { productId: 'p', photoId: 'm', x: 0, y: 0 }).catch((x: unknown) => toAppError(x));
+    expect(e).toEqual({ kind: 'not_found', message: 'That photo or product isn’t in this entry any more.' });
   });
 });

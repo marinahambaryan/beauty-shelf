@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useUsedIn } from '@/data/journal-queries';
-import { partOf, productsLabel, twoShelves, type JournalEntry, type JournalPhoto } from '@/domain/journal';
+import { clock, mediaLabel, partOf, productsLabel, stillOf, twoShelves, type JournalEntry, type JournalPhoto } from '@/domain/journal';
 import { imageSource } from '@/lib/image-source';
 import { colors, fonts, space, text } from '@/theme/tokens';
 import { Icon } from './icons';
@@ -29,7 +29,7 @@ export function JournalDay({ entries }: { entries: readonly JournalEntry[] }) {
 const spoken = (e: JournalEntry, products: number) =>
   [
     `${partOf(e.time)}, ${e.time}`,
-    e.photos.length ? `${e.photos.length} ${e.photos.length === 1 ? 'photo' : 'photos'}` : null,
+    e.photos.length ? mediaLabel(e.photos) : null,
     productsLabel(products),
     e.note,
   ]
@@ -94,13 +94,19 @@ function Line({ entry: e }: { entry: JournalEntry }) {
 }
 
 function Photo({ photo, count, style }: { photo: JournalPhoto; count: number; style: object }) {
+  const uri = stillOf(photo);
   return (
     <View style={[styles.photo, style]}>
-      {photo.url ? <Image source={imageSource(photo.url)} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top center" transition={150} /> : null}
+      {uri ? <Image source={imageSource(uri)} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top center" transition={150} /> : null}
       {count > 1 ? (
         <View style={styles.badge}>
           <Icon name="photos" size={15} strokeWidth={2.2} color={colors.ground} />
           <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.badgeText}>{count}</Text>
+        </View>
+      ) : photo.kind === 'video' ? (
+        <View style={styles.badge}>
+          <Icon name="play" size={13} color={colors.ground} />
+          <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.badgeText}>{clock(photo.durationMs ?? 0)}</Text>
         </View>
       ) : null}
     </View>

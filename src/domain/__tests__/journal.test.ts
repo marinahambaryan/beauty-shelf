@@ -4,6 +4,7 @@ import {
   addTitle,
   choicesFor,
   choicesOf,
+  clock,
   dayAfterMoving,
   dayCell,
   dayCellLabel,
@@ -11,28 +12,40 @@ import {
   deleteBody,
   entriesByDay,
   entryWhen,
+  forPins,
   idsToSave,
   lastLike,
+  mediaLabel,
   monthRange,
   monthRows,
   monthsShown,
   monthTitle,
+  movePin,
   partOf,
+  photoBox,
+  pinHint,
+  pinnedLabel,
+  placeIn,
   placesOf,
   productsLabel,
   saveLabel,
   sessionOf,
+  spotIn,
+  stillOf,
   timeNow,
   twoShelves,
   usableOn,
   usedIn,
   usedOnLabel,
+  videoTooLong,
   weekOf,
   type JournalEntry,
+  type JournalPhoto,
 } from '../journal';
 
 const TODAY = '2026-12-27'; // a Sunday
-const photo = (id: string) => ({ id, path: `u/${id}.jpg`, width: 3, height: 4, url: `full/${id}`, thumbUrl: `small/${id}` });
+const photo = (id: string, more: Partial<JournalPhoto> = {}): JournalPhoto => ({ id, kind: 'photo', durationMs: null, pins: [], path: `u/${id}.jpg`, width: 3, height: 4, url: `full/${id}`, thumbUrl: `small/${id}`, ...more });
+const video = (id: string, durationMs = 12_000) => photo(id, { kind: 'video', durationMs, path: `u/${id}.mp4` });
 const product = (id: string) => ({ id: `p-${id}`, libraryItemId: id, kept: null });
 const entry = (id: string, day: string, time: string, more: Partial<JournalEntry> = {}): JournalEntry => ({ id, day, time, note: null, photos: [], products: [], ...more });
 
@@ -149,9 +162,70 @@ describe('what a day shows', () => {
       'The photo, your note and the list of products will be deleted. The products stay on your shelf.',
     );
     expect(deleteBody(entry('a', TODAY, '10:00', { photos: [photo('x'), photo('y')] }))).toBe('The 2 photos will be deleted.');
+    expect(deleteBody(entry('a', TODAY, '10:00', { photos: [video('x')] }))).toBe('The video will be deleted.');
+    expect(deleteBody(entry('a', TODAY, '10:00', { photos: [video('x'), photo('y'), photo('z')], note: 'hi' }))).toBe('The 2 photos, the video and your note will be deleted.');
     expect(deleteBody(entry('a', TODAY, '10:00', { note: 'hi', products: [product('a')] }))).toBe(
       'Your note and the list of products will be deleted. The products stay on your shelf.',
     );
+  });
+});
+
+describe('videos', () => {
+  it('counts photos and videos apart', () => {
+    expect([[photo('a')], [video('a')], [photo('a'), video('b'), photo('c')], [video('a'), video('b')]].map(mediaLabel)).toEqual(['1 photo', '1 video', '2 photos and 1 video', '2 videos']);
+  });
+  it('says how long one is', () => {
+    expect([200, 4400, 12_000, 14_990, 75_000].map(clock)).toEqual(['0:01', '0:04', '0:12', '0:15', '1:15']);
+  });
+  it('is 15 seconds at most, with a moment for a camera that stops late', () => {
+    expect([15_000, 15_400, 15_600, 60_000].map(videoTooLong)).toEqual([false, false, true, true]);
+  });
+  it('stands still as its picture, never as the video file', () => {
+    expect(stillOf(video('v'))).toBe('small/v');
+    expect(stillOf({ ...video('v'), thumbUrl: null })).toBeNull();
+    expect(stillOf(photo('p'))).toBe('full/p');
+  });
+});
+
+describe('pins', () => {
+  const frame = { width: 390, height: 440 };
+  it('are the same spot of the photo at any size', () => {
+    for (const p of [photo('tall', { width: 1200, height: 1600 }), photo('wide', { width: 1600, height: 1200 }), photo('long', { width: 1000, height: 2000 })]) {
+      const small = photoBox(p, frame)!;
+      const large = photoBox(p, { width: 820, height: 440 })!;
+      const spot = spotIn(small, { x: 100, y: 200 });
+      expect(placeIn(small, spot).x).toBeCloseTo(100);
+      expect(placeIn(small, spot).y).toBeCloseTo(200);
+      expect(placeIn(large, spot).y / large.height).toBeCloseTo(200 / small.height);
+    }
+  });
+  it('fill the frame from the top, the sides evenly', () => {
+    expect(photoBox(photo('tall', { width: 1200, height: 1600 }), frame)).toEqual({ left: 0, top: 0, width: 390, height: 520 });
+    const wide = photoBox(photo('wide', { width: 1600, height: 1200 }), frame)!;
+    expect([Math.round(wide.height), wide.left < 0, wide.left * 2 + wide.width]).toEqual([440, true, 390]);
+    expect(photoBox(photo('unknown', { width: null }), frame)).toBeNull();
+  });
+  it('stay inside the photo', () => {
+    expect(spotIn({ left: 0, top: 0, width: 100, height: 100 }, { x: -5, y: 120 })).toEqual({ x: 0, y: 1 });
+  });
+  it('move, also to another photo, and come off', () => {
+    const one = [photo('a'), photo('b')];
+    const put = movePin(one, 'p-1', { photoId: 'a', x: 0.1, y: 0.2 });
+    expect(put.map((p) => p.pins)).toEqual([[{ productId: 'p-1', x: 0.1, y: 0.2 }], []]);
+    const moved = movePin(put, 'p-1', { photoId: 'b', x: 0.3, y: 0.4 });
+    expect(moved.map((p) => p.pins.length)).toEqual([0, 1]);
+    expect(movePin(moved, 'p-1', null).map((p) => p.pins.length)).toEqual([0, 0]);
+    expect(pinnedLabel(moved, 'a', 'p-1')).toBe('Move from photo 2');
+    expect(pinnedLabel(moved, 'b', 'p-1')).toBe('Move here');
+    expect(pinnedLabel(moved, 'b', 'p-2')).toBeNull();
+  });
+  it('makeup first, and what to do', () => {
+    expect(forPins([{ category: 'skincare' as const, n: 1 }, { category: 'makeup' as const, n: 2 }]).map((u) => u.n)).toEqual([2, 1]);
+    expect([0, 1, 3].map(pinHint)).toEqual([
+      'Your lips for a gloss, your cheeks for a blush. Pins are optional.',
+      '1 product pinned. Tap a pin to take it off.',
+      '3 products pinned. Tap a pin to take it off.',
+    ]);
   });
 });
 

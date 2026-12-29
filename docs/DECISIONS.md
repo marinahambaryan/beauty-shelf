@@ -951,6 +951,17 @@ A fourth tab for your days: photos of you, what you used, and a note. Private; n
 - **Photos** are in their own private bucket, `journal`, opened with links that expire, each with a small copy for the calendar. Deleting an entry or a photo deletes the files; when that fails, a list in the database (`journal_files_to_delete`) has the app try again. `delete-account` and `admin-users` empty the bucket too.
 - **Taking a photo off asks first**: one taken with the app's camera is nowhere else.
 - **Diary is now History** everywhere people read it, so it isn't mistaken for the Journal. The code and the `/diary` address keep the old name.
-- **Ready for later, not shown:** videos (the table takes them, up to 15 seconds) and pins on photos (each photo and product line has its own id).
 
 Needs `20261229150000_journal`, then `delete-account` and `admin-users` redeployed, before a build with the tab goes out. The camera and photo permission texts mention the Journal, which needs a new build.
+
+## D131 · The Journal: videos and pins (29 Dec 2026)
+- **Videos stand between the photos**, in the same ten places, up to 15 seconds each. The app allows half a second more, because cameras stop late, and saves 15. A longer one isn't cut: the app says how long it is and offers another, and keeps what was fine.
+- **50 MB for a video.** 15 seconds in 720p, which the iPhone's picker makes, is around 10 MB, and a full HD original from Android fits too. 50 MB is also the most Supabase's free plan takes for one file. Photos stay at 5 MB, checked by the app; the bucket has one limit for both.
+- **The iPhone's picker converts to H.264, 720p**: small, it plays everywhere, and iPhone doesn't ask for access to the whole library first.
+- **A still picture beside each video** (`<name>.s.jpg`, up to 1280 on the long edge) is what the calendar, lists and product page show. The video itself loads only when you play it, and stops when you swipe or leave.
+- **Recording isn't in the app**: it needs the microphone permission, which is off. The camera there takes photos; videos come from the library.
+- **New package: `expo-video`**, Expo's own for this SDK. It has native code, so it needs a new build; an update over the air isn't enough.
+- **A pin is a product of the entry on a photo of the entry**, one for each product, kept as a part of the photo's width and height, so it's the same spot at any size. Pinning a product again moves its pin, also from another photo. It goes with its photo or its product. Not on videos: things move.
+- **You pin on the same part of the photo the entry shows**, so no pin ends up out of sight.
+
+Part of the same migration, `20261229150000_journal`, which isn't on hosted yet.

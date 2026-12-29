@@ -1,18 +1,21 @@
 import type { JournalEntry } from '@/domain/journal';
-import { monthRange } from '@/domain/journal';
+import { MAX_VIDEO_MS, monthRange } from '@/domain/journal';
 import type { PickedPhoto } from '@/lib/photo-picker';
 import type { Supabase } from '@/lib/supabase';
-import { signPhotos, uploadPhoto } from './photos';
+import { newPhotoPath, signPhotos, uploadPhoto } from './photos';
 
-/** Private, like product-photos, and apart from it: "<user id>/<random>.jpg" (D130). */
+/** Private, like product-photos, and apart from it: "<user id>/<random>.jpg", .mp4 or .mov (D130). */
 export const JOURNAL_BUCKET = 'journal';
 
-/** The small copy beside each photo, for the calendar and the thumbnails. Made by name, never saved in the database. */
-export const thumbPathOf = (path: string) => path.replace(/\.jpg$/, '.s.jpg');
+/** Matches the bucket's file_size_limit: 15 seconds in full HD fit, and it's the most Supabase's free plan takes. */
+export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+
+/** The small copy beside each photo, or a video's still picture. Made by name, never saved in the database. */
+export const thumbPathOf = (path: string) => path.replace(/\.\w+$/, '.s.jpg');
 
 const ENTRY_SELECT = `
   id, day, at_time, note,
-  journal_media(id, kind, path, width, height, sort_order),
+  journal_media(id, kind, path, width, height, duration_ms, sort_order, journal_pins(product_id, x, y)),
   journal_products(id, library_item_id, kept_brand, kept_name, kept_category, sort_order)
 ` as const;
 
@@ -21,7 +24,16 @@ type Row = {
   day: string;
   at_time: string;
   note: string | null;
-  journal_media: { id: string; kind: string; path: string; width: number | null; height: number | null; sort_order: number }[];
+  journal_media: {
+    id: string;
+    kind: string;
+    path: string;
+    width: number | null;
+    height: number | null;
+    duration_ms: number | null;
+    sort_order: number;
+    journal_pins: { product_id: string; x: number; y: number }[];
+  }[];
   journal_products: {
     id: string;
     library_item_id: string | null;
@@ -43,13 +55,22 @@ async function withLinks(db: Supabase, rows: readonly Row[]): Promise<JournalEnt
     day: r.day,
     time: r.at_time.slice(0, 5),
     note: r.note,
-    // Videos come later; this version leaves one it doesn't know out.
-    photos: inOrder(r.journal_media)
-      .filter((m) => m.kind === 'photo')
-      .map((m) => {
-        const url = urls.get(m.path) ?? null;
-        return { id: m.id, path: m.path, width: m.width, height: m.height, url, thumbUrl: urls.get(thumbPathOf(m.path)) ?? url };
-      }),
+    photos: inOrder(r.journal_media).map((m) => {
+      const url = urls.get(m.path) ?? null;
+      const kind = m.kind === 'video' ? 'video' : 'photo';
+      return {
+        id: m.id,
+        kind,
+        path: m.path,
+        durationMs: m.duration_ms,
+        pins: m.journal_pins.map((p) => ({ productId: p.product_id, x: p.x, y: p.y })),
+        width: m.width,
+        height: m.height,
+        url,
+        // A video can't be drawn as a picture.
+        thumbUrl: urls.get(thumbPathOf(m.path)) ?? (kind === 'photo' ? url : null),
+      };
+    }),
     products: inOrder(r.journal_products).map((p) => ({
       id: p.id,
       libraryItemId: p.library_item_id,
@@ -105,8 +126,25 @@ export async function listJournalOf(db: Supabase, libraryItemIds: readonly strin
   return withLinks(db, data);
 }
 
-export type NewPhoto = PickedPhoto & { thumbUri: string };
-type Uploaded = { path: string; width: number; height: number };
+export type VideoType = 'video/mp4' | 'video/quicktime';
+/** A photo picked for the Journal, or with `video` a video; then `thumbUri` is its still picture. */
+export type NewPhoto = PickedPhoto & { thumbUri: string; video?: { durationMs: number; type: VideoType } };
+export const kindOf = (p: NewPhoto) => (p.video ? 'video' : 'photo');
+type Uploaded = { path: string; width: number; height: number; kind?: 'video'; duration_ms?: number };
+
+export class VideoTooLargeError extends Error {
+  constructor() {
+    super('video_too_large');
+  }
+}
+async function uploadVideo(db: Supabase, userId: string, uri: string, type: VideoType): Promise<string> {
+  const body = await fetch(uri).then((r) => r.arrayBuffer());
+  if (body.byteLength > MAX_VIDEO_BYTES) throw new VideoTooLargeError();
+  const path = newPhotoPath(userId).replace(/\.jpg$/, type === 'video/mp4' ? '.mp4' : '.mov');
+  const { error } = await db.storage.from(JOURNAL_BUCKET).upload(path, body, { contentType: type, upsert: false });
+  if (error) throw error;
+  return path;
+}
 
 const remove = (db: Supabase, paths: readonly string[]) => db.storage.from(JOURNAL_BUCKET).remove(paths.flatMap((p) => [p, thumbPathOf(p)]));
 
@@ -118,8 +156,9 @@ async function withPhotos<T>(db: Supabase, userId: string, photos: readonly NewP
   const done: Uploaded[] = [];
   try {
     for (const p of photos) {
-      const path = await uploadPhoto(db, userId, p.uri, JOURNAL_BUCKET);
-      done.push({ path, width: p.width, height: p.height });
+      const path = p.video ? await uploadVideo(db, userId, p.uri, p.video.type) : await uploadPhoto(db, userId, p.uri, JOURNAL_BUCKET);
+      const size = { path, width: p.width, height: p.height };
+      done.push(p.video ? { ...size, kind: 'video', duration_ms: Math.round(Math.min(MAX_VIDEO_MS, Math.max(1, p.video.durationMs))) } : size);
       await uploadPhoto(db, userId, p.thumbUri, JOURNAL_BUCKET, thumbPathOf(path));
     }
     return await save(done);
@@ -153,6 +192,16 @@ export const addJournalPhotos = (db: Supabase, userId: string, entryId: string, 
 
 export async function setJournalProducts(db: Supabase, entryId: string, libraryItemIds: readonly string[]): Promise<void> {
   const { error } = await db.rpc('set_journal_products', { p_entry_id: entryId, p_library_item_ids: [...libraryItemIds] });
+  if (error) throw error;
+}
+
+/** Puts a product's pin on a photo, or moves it there. `x` and `y` are parts of the photo, 0 to 1. */
+export async function setJournalPin(db: Supabase, pin: { productId: string; photoId: string; x: number; y: number }): Promise<void> {
+  const { error } = await db.rpc('set_journal_pin', { p_product_id: pin.productId, p_media_id: pin.photoId, p_x: pin.x, p_y: pin.y });
+  if (error) throw error;
+}
+export async function removeJournalPin(db: Supabase, productId: string): Promise<void> {
+  const { error } = await db.from('journal_pins').delete().eq('product_id', productId);
   if (error) throw error;
 }
 

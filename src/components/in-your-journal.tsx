@@ -9,6 +9,7 @@ import { useToday } from '@/lib/use-today';
 import { colors, space, text } from '@/theme/tokens';
 import { Icon } from './icons';
 import { openEntry } from './journal-day';
+import { PlayMark } from './journal-media';
 import { Text } from './text';
 
 /** The newest photos; older ones are in the Journal. */
@@ -39,9 +40,10 @@ export function InYourJournal({ entry }: { entry: LibraryEntry }) {
       {photos.length ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scroll} contentContainerStyle={styles.photos}>
           {photos.map(({ entry: e, photo }) => (
-            <Pressable key={e.id} onPress={() => openEntry(e.id)} accessibilityRole="button" accessibilityLabel={`Your photo, ${dayLabel(e.day, today)}`} style={({ pressed }) => pressed && styles.pressed}>
+            <Pressable key={e.id} onPress={() => openEntry(e.id)} accessibilityRole="button" accessibilityLabel={`Your ${photo.kind}, ${dayLabel(e.day, today)}`} style={({ pressed }) => pressed && styles.pressed}>
               <View style={styles.photo}>
                 {photo.thumbUrl ? <Image source={imageSource(photo.thumbUrl)} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top center" transition={100} /> : null}
+                {photo.kind === 'video' ? <PlayMark /> : null}
               </View>
               <Text style={styles.day}>{dayLabel(e.day, today)}</Text>
             </Pressable>

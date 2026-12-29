@@ -8,12 +8,14 @@ import { AskSheet, type Ask } from '@/components/ask-sheet';
 import { BusyOver } from '@/components/busy-over';
 import { Icon } from '@/components/icons';
 import { AddToJournal } from '@/components/journal-add';
+import { EntryVideo, PinName, Pins, PlayMark, Still } from '@/components/journal-media';
 import { MenuRow } from '@/components/menu-row';
 import { openItem } from '@/components/ProductRow';
 import { Sheet } from '@/components/sheet';
 import { Text, TEXT_GROWS } from '@/components/text';
 import { Button, IconButton, LoadingState, Screen, useRevealFocused } from '@/components/ui';
 import { UsedLedge } from '@/components/used-ledge';
+import { kindOf } from '@/data/journal';
 import {
   useAddJournalPhotos,
   useDeleteJournalEntry,
@@ -23,7 +25,7 @@ import {
   useUsedIn,
 } from '@/data/journal-queries';
 import { useLibrary } from '@/data/queries';
-import { deleteBody, entryWhen, MAX_PHOTOS, NOTE_MAX, productsLabel, twoShelves, type JournalEntry, type JournalPhoto, type Used } from '@/domain/journal';
+import { deleteBody, entryWhen, MAX_PHOTOS, mediaLabel, NOTE_MAX, productsLabel, twoShelves, type JournalEntry, type JournalPhoto, type Used } from '@/domain/journal';
 import { toAppError } from '@/lib/errors';
 import { imageSource } from '@/lib/image-source';
 import { goBack } from '@/lib/navigation';
@@ -70,11 +72,13 @@ function Entry({ entry }: { entry: JournalEntry }) {
   const { photos } = entry;
   const index = Math.min(at, Math.max(photos.length - 1, 0));
   const several = photos.length > 1;
+  const shown = photos[index];
+  const kind = shown?.kind ?? 'photo';
 
   const addPhotos = useAddJournalPhotos(entry.id);
   const takeOff = useRemoveJournalPhoto(entry.id);
   const remove = useDeleteJournalEntry(entry.id);
-  const { pick, preparing } = usePickPhotos(photos.length);
+  const { pick, over } = usePickPhotos(photos.length);
   useToastPlace('bottom', insets.bottom + space.xl);
 
   const say = (e: unknown) => showToast(toAppError(e).message);
@@ -83,14 +87,13 @@ function Entry({ entry }: { entry: JournalEntry }) {
       addPhotos.mutate(picked, {
         onSuccess: () => {
           setAt(photos.length);
-          showToast(picked.length === 1 ? 'Photo added' : 'Photos added');
+          showToast(picked.length > 1 ? `${mediaLabel(picked.map((p) => ({ kind: kindOf(p) })))} added` : picked[0]?.video ? 'Video added' : 'Photo added');
         },
         onError: say,
       }),
     );
   const takePhotoOff = () => {
-    const photo = photos[index];
-    if (photo) takeOff.mutate(photo.id, { onSuccess: () => showToast('Photo taken off'), onError: say });
+    if (shown) takeOff.mutate(shown.id, { onSuccess: () => showToast(kind === 'video' ? 'Video taken off' : 'Photo taken off'), onError: say });
   };
   const deleteIt = () =>
     remove.mutate(undefined, {
@@ -101,13 +104,13 @@ function Entry({ entry }: { entry: JournalEntry }) {
       onError: say,
     });
   const change = () => router.push({ pathname: '/entry/products', params: { entryId: entry.id } });
-  const busy = preparing ? 'Getting your photos ready' : addPhotos.isPending ? 'Saving your photos' : takeOff.isPending ? 'Taking the photo off' : remove.isPending ? 'Deleting' : null;
+  const busy = addPhotos.isPending ? `Saving ${mediaLabel((addPhotos.variables ?? []).map((p) => ({ kind: kindOf(p) })))}` : takeOff.isPending ? `Taking the ${kind} off` : remove.isPending ? 'Deleting' : null;
 
   return (
     <View style={styles.page}>
       <Screen bottomInset topStrip={!photos.length} contentStyle={styles.content}>
         {photos.length ? (
-          <Photos photos={photos} index={index} onIndex={setAt} />
+          <Photos photos={photos} used={used} index={index} onIndex={setAt} />
         ) : (
           <View style={[styles.wash, { paddingTop: insets.top + 64 }]}>
             {twoShelves(used, 6).map((shelf) => (
@@ -135,6 +138,16 @@ function Entry({ entry }: { entry: JournalEntry }) {
               {twoShelves(used, 9).map((shelf) => (
                 <UsedLedge key={shelf[0]!.key} products={shelf} height={shelf.length > 6 ? 72 : 96} widest={60} opens />
               ))}
+              {used.length && shown?.kind === 'photo' ? (
+                <Pressable
+                  onPress={() => router.push({ pathname: '/entry/pins', params: { id: entry.id, photo: shown.id } })}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.pinButton, pressed && styles.pressed]}
+                >
+                  <Icon name="target" size={18} />
+                  <Text maxFontSizeMultiplier={TEXT_GROWS} style={styles.pinButtonText}>{shown.pins.length ? 'Change pins' : 'Pin products on the photo'}</Text>
+                </Pressable>
+              ) : null}
             </View>
           ) : (
             <>
@@ -142,7 +155,7 @@ function Entry({ entry }: { entry: JournalEntry }) {
                 <NameRow key={p.key} product={p} />
               ))}
               <View style={styles.addPhotos}>
-                <Button label="Add photos" variant="secondary" onPress={morePhotos} />
+                <Button label="Add photos or a video" variant="secondary" onPress={morePhotos} />
               </View>
             </>
           )}
@@ -157,20 +170,20 @@ function Entry({ entry }: { entry: JournalEntry }) {
         {(close) => (
           <>
             {photos.length < MAX_PHOTOS ? (
-              <MenuRow icon="camera" title="Add photos" sub="Your products stay" onPress={() => close(() => void setTimeout(morePhotos, 0))} />
+              <MenuRow icon="camera" title="Add photos or a video" sub="Your products stay" onPress={() => close(() => void setTimeout(morePhotos, 0))} />
             ) : null}
             {/* The last thing in it can't be taken off: that's Delete. */}
             {several || (photos.length && entry.products.length) ? (
               <MenuRow
                 icon="minus"
-                title="Take this photo off"
+                title={`Take this ${kind} off`}
                 sub="Your products stay in the Journal"
                 onPress={() =>
                   close(() =>
                     setAsk({
-                      title: 'Take this photo off?',
+                      title: `Take this ${kind} off?`,
                       // One taken with the app's camera is nowhere else.
-                      body: 'It will be deleted from Beauty Shelf. The rest of this entry stays.',
+                      body: `It will be deleted from Beauty Shelf${shown?.pins.length ? ', with its pins' : ''}. The rest of this entry stays.`,
                       choices: [{ label: 'Take it off', tone: 'danger', onPress: takePhotoOff }],
                     }),
                   )
@@ -200,23 +213,43 @@ function Entry({ entry }: { entry: JournalEntry }) {
       <AskSheet ask={ask} onClose={() => setAsk(null)} />
       <AddToJournal day={entry.day} visible={adding} onClose={() => setAdding(false)} />
       {busy ? <BusyOver label={busy} /> : null}
+      {over}
     </View>
   );
 }
 
-/** The photos, one at a time: swipe, or tap a small one. */
-function Photos({ photos, index, onIndex }: { photos: readonly JournalPhoto[]; index: number; onIndex: (i: number) => void }) {
+/** The photos and videos, one at a time: swipe, or tap a small one. */
+function Photos({ photos, used, index, onIndex }: { photos: readonly JournalPhoto[]; used: readonly Used[]; index: number; onIndex: (i: number) => void }) {
   const [width, setWidth] = useState(0);
   const pager = useRef<ScrollViewInstance>(null);
   const seen = useRef(0);
+  // The pin whose product is named. Only on the photo you see.
+  const [chosen, setChosen] = useState<{ photoId: string; productId: string } | null>(null);
+  if (chosen && chosen.photoId !== photos[index]?.id) setChosen(null);
   // Moved from outside: a photo was added, or a small one tapped.
   useEffect(() => {
     if (!width || seen.current === index) return;
     seen.current = index;
     pager.current?.scrollTo({ x: index * width, animated: false });
   }, [index, width]);
+  // A browser forgets where it was scrolled to while another page is in front (it has no width then).
+  const away = useRef(false);
+  const fit = (w: number) => {
+    away.current = !w;
+    if (!w) return;
+    setWidth(w);
+    pager.current?.scrollTo({ x: index * w, animated: false });
+  };
+  const frame = { width, height: PHOTO };
+  // Only as wide as they are, so a pin beside them can still be tapped.
+  const thumbsWidth = Math.min(width, photos.length * (THUMB + space.sm) - space.sm + 2 * space.xl);
+  // The one you see stays in sight among many.
+  const strip = useRef<ScrollViewInstance>(null);
+  useEffect(() => {
+    if (width) strip.current?.scrollTo({ x: Math.max(0, space.xl + index * (THUMB + space.sm) + THUMB / 2 - thumbsWidth / 2), animated: true });
+  }, [index, width, thumbsWidth]);
   return (
-    <View style={styles.photos} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+    <View style={styles.photos} onLayout={(e) => fit(e.nativeEvent.layout.width)}>
       <ScrollView
         ref={pager}
         horizontal
@@ -225,31 +258,45 @@ function Photos({ photos, index, onIndex }: { photos: readonly JournalPhoto[]; i
         showsHorizontalScrollIndicator={false}
         scrollEventThrottle={32}
         onScroll={(e) => {
-          if (!width) return;
+          if (!width || away.current) return;
           const i = Math.min(photos.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / width)));
           if (i === seen.current) return;
           seen.current = i;
           onIndex(i);
         }}
       >
-        {photos.map((p, i) => (
-          <View key={p.id} style={{ width, height: PHOTO }} accessible accessibilityRole="image" accessibilityLabel={photos.length > 1 ? `Your photo, ${i + 1} of ${photos.length}` : 'Your photo'}>
-            {p.url ? <Image source={imageSource(p.url)} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top center" transition={150} /> : null}
-          </View>
-        ))}
+        {photos.map((p, i) => {
+          const label = photos.length > 1 ? `Your ${p.kind}, ${i + 1} of ${photos.length}` : `Your ${p.kind}`;
+          const named = chosen?.photoId === p.id ? used.find((u) => u.key === chosen.productId) : undefined;
+          return (
+            <View key={p.id} style={[styles.one, frame]}>
+              {p.kind === 'video' ? (
+                <EntryVideo item={p} frame={frame} active={i === index} label={label} />
+              ) : (
+                <>
+                  <Still item={p} frame={frame} label={label} />
+                  {named ? <Pressable accessible={false} onPress={() => setChosen(null)} style={StyleSheet.absoluteFill} /> : null}
+                  <Pins photo={p} frame={frame} used={used} chosen={named?.key ?? null} onChoose={(productId) => setChosen(productId ? { photoId: p.id, productId } : null)} />
+                  {named ? <PinName key={named.key} photo={p} frame={frame} product={named} /> : null}
+                </>
+              )}
+            </View>
+          );
+        })}
       </ScrollView>
-      {photos.length > 1 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.thumbs} contentContainerStyle={styles.thumbsInside}>
+      {photos.length > 1 && width ? (
+        <ScrollView ref={strip} horizontal showsHorizontalScrollIndicator={false} style={[styles.thumbs, { width: thumbsWidth, left: (width - thumbsWidth) / 2 }]} contentContainerStyle={styles.thumbsInside}>
           {photos.map((p, i) => (
             <Pressable
               key={p.id}
               onPress={() => onIndex(i)}
               accessibilityRole="button"
-              accessibilityLabel={`Show photo ${i + 1}`}
+              accessibilityLabel={`Show ${p.kind} ${i + 1}`}
               accessibilityState={{ selected: i === index }}
               style={[styles.thumb, i === index && styles.thumbOn]}
             >
               {p.thumbUrl ? <Image source={imageSource(p.thumbUrl)} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top center" /> : null}
+              {p.kind === 'video' ? <PlayMark /> : null}
             </Pressable>
           ))}
         </ScrollView>
@@ -320,15 +367,17 @@ function NameRow({ product: p }: { product: Used }) {
 }
 
 const PHOTO = 440;
+const THUMB = 44;
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.ground },
   flex: { flex: 1, minWidth: 0 },
   content: { paddingTop: 0, paddingHorizontal: 0, gap: 0 },
   top: { position: 'absolute', left: space.lg, right: space.lg, flexDirection: 'row', justifyContent: 'space-between' },
   photos: { height: PHOTO, backgroundColor: colors.tile },
-  thumbs: { position: 'absolute', left: 0, right: 0, bottom: 14 },
+  one: { overflow: 'hidden' },
+  thumbs: { position: 'absolute', bottom: 14 },
   thumbsInside: { flexGrow: 1, justifyContent: 'center', gap: space.sm, paddingHorizontal: space.xl },
-  thumb: { width: 44, height: 56, borderRadius: 10, borderWidth: 2, borderColor: colors.ground, overflow: 'hidden', backgroundColor: colors.tile },
+  thumb: { width: THUMB, height: 56, borderRadius: 10, borderWidth: 2, borderColor: colors.ground, overflow: 'hidden', backgroundColor: colors.tile },
   thumbOn: { borderColor: colors.ink },
   wash: { backgroundColor: colors.wash, paddingHorizontal: space.xl, paddingBottom: space.xl, gap: space.lg },
   body: { paddingHorizontal: space.xl, paddingTop: space.lg },
@@ -341,6 +390,8 @@ const styles = StyleSheet.create({
   change: { minHeight: touchTarget, justifyContent: 'center' },
   changeText: { ...text.strongSm, color: colors.ink, textDecorationLine: 'underline' },
   shelves: { gap: space.lg, marginTop: space.xs },
+  pinButton: { minHeight: 50, marginTop: space.xs, paddingHorizontal: space.lg, borderRadius: 25, borderWidth: 1.5, borderColor: colors.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
+  pinButtonText: { ...text.strong, color: colors.ink },
   addPhotos: { marginTop: space.xl },
   name: { minHeight: 58, paddingVertical: space.sm, flexDirection: 'row', alignItems: 'center', gap: space.md, borderBottomWidth: 1, borderColor: colors.rule },
   brand: { ...text.small, color: colors.inkSoft },

@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 
 import { useUsedIn } from '@/data/journal-queries';
-import { dayCell, dayCellLabel, monthOf, monthRows, monthTitle, WEEKDAYS, weekOf, type JournalEntry, type Shown } from '@/domain/journal';
+import { dayCell, dayCellLabel, monthOf, monthRows, monthTitle, stillOf, WEEKDAYS, weekOf, type JournalEntry, type Shown } from '@/domain/journal';
 import { imageSource } from '@/lib/image-source';
 import { useReduceMotion } from '@/lib/reduce-motion';
 import { colors, fonts, space, text, touchTarget } from '@/theme/tokens';
@@ -117,7 +117,7 @@ function DayButton({ day, today, chosen, entries, onPress }: { day: string; toda
   const used = useUsedIn();
   const cell = dayCell(entries);
   const count = entries?.length ?? 0;
-  const uri = cell.kind === 'photo' ? (cell.photo.thumbUrl ?? cell.photo.url) : null;
+  const uri = cell.kind === 'photo' ? (cell.photo.thumbUrl ?? stillOf(cell.photo)) : null;
   return (
     <Pressable
       onPress={onPress}

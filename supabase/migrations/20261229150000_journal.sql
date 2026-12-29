@@ -2,10 +2,8 @@
 --
 -- Private: every table is readable by its owner only, and photos live in a private bucket of
 -- their own. Entries are written through the functions below, which keep the rules an entry has
--- to follow (a photo or a product at least, 10 photos at most, no coming days) in one place.
---
--- Left open for later: a video is a journal_media row of kind 'video', and a pin can point at a
--- journal_media row and a journal_products row, which both have an id of their own.
+-- to follow (a photo, a video or a product at least, 10 photos and videos at most, no coming
+-- days) in one place. A pin says where on a photo a product was used.
 
 create table if not exists public.journal_entries (
   id uuid primary key default gen_random_uuid(),
@@ -30,9 +28,10 @@ create table if not exists public.journal_media (
   duration_ms int,
   sort_order int not null,
   foreign key (entry_id, user_id) references public.journal_entries (id, user_id) on delete cascade,
+  unique (id, entry_id, user_id, kind),
   constraint journal_media_in_own_folder check (path like user_id::text || '/%'),
   constraint journal_media_duration check (
-    (kind = 'photo' and duration_ms is null) or (kind = 'video' and duration_ms between 1 and 15000))
+    (kind = 'photo' and duration_ms is null) or (kind = 'video' and duration_ms is not null and duration_ms between 1 and 15000))
 );
 create index if not exists journal_media_entry on public.journal_media (entry_id, sort_order);
 
@@ -48,11 +47,28 @@ create table if not exists public.journal_products (
   kept_category public.product_category,
   sort_order int not null,
   foreign key (entry_id, user_id) references public.journal_entries (id, user_id) on delete cascade,
-  unique (entry_id, library_item_id)
+  unique (entry_id, library_item_id),
+  unique (id, entry_id, user_id)
 );
 create index if not exists journal_products_item on public.journal_products (library_item_id);
 
--- Files of photos that were taken off or deleted. The app deletes them from storage and then
+-- Where on a photo a product was used: from its left and top edge, 0 to 1, so it's the same spot at
+-- any size. One for each product of an entry; it goes with its photo or its product. The keys keep
+-- both in the same entry, and pins off videos.
+create table if not exists public.journal_pins (
+  product_id uuid primary key,
+  media_id uuid not null,
+  media_kind text not null default 'photo' check (media_kind = 'photo'),
+  entry_id uuid not null,
+  user_id uuid not null,
+  x real not null check (x between 0 and 1),
+  y real not null check (y between 0 and 1),
+  foreign key (product_id, entry_id, user_id) references public.journal_products (id, entry_id, user_id) on delete cascade,
+  foreign key (media_id, entry_id, user_id, media_kind) references public.journal_media (id, entry_id, user_id, kind) on delete cascade
+);
+create index if not exists journal_pins_media on public.journal_pins (media_id);
+
+-- Files of photos and videos that were taken off or deleted. The app deletes them from storage and then
 -- clears the line, so a lost connection in between can't leave a deleted photo behind.
 create table if not exists public.journal_files_to_delete (
   path text primary key,
@@ -96,10 +112,12 @@ create or replace trigger journal_keep_name before delete on public.library_item
 alter table public.journal_entries enable row level security;
 alter table public.journal_media enable row level security;
 alter table public.journal_products enable row level security;
+alter table public.journal_pins enable row level security;
 alter table public.journal_files_to_delete enable row level security;
-revoke all on public.journal_entries, public.journal_media, public.journal_products, public.journal_files_to_delete from anon, authenticated;
+revoke all on public.journal_entries, public.journal_media, public.journal_products, public.journal_pins, public.journal_files_to_delete from anon, authenticated;
 grant select, delete, update (note) on public.journal_entries to authenticated;
 grant select on public.journal_media, public.journal_products to authenticated;
+grant select, delete on public.journal_pins to authenticated;
 grant select, delete on public.journal_files_to_delete to authenticated;
 
 drop policy if exists own_rows on public.journal_entries;
@@ -109,6 +127,9 @@ drop policy if exists own_rows on public.journal_media;
 create policy own_rows on public.journal_media for select to authenticated using (user_id = (select auth.uid()));
 drop policy if exists own_rows on public.journal_products;
 create policy own_rows on public.journal_products for select to authenticated using (user_id = (select auth.uid()));
+drop policy if exists own_rows on public.journal_pins;
+create policy own_rows on public.journal_pins for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 drop policy if exists own_rows on public.journal_files_to_delete;
 create policy own_rows on public.journal_files_to_delete for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
@@ -125,14 +146,16 @@ begin
 end $$;
 
 -- p_photos: [{"path": "<uid>/x.jpg", "width": 1200, "height": 1600}, …], in order, after those there are.
+-- A video has "kind": "video" and "duration_ms" too.
 create or replace function public.journal_put_photos(p_entry_id uuid, p_user_id uuid, p_photos jsonb)
 returns void language plpgsql security definer set search_path = public as $$
 declare
   v_last int;
 begin
   select coalesce(max(sort_order), -1) into v_last from public.journal_media where entry_id = p_entry_id;
-  insert into public.journal_media (entry_id, user_id, path, width, height, sort_order)
-  select p_entry_id, p_user_id, x.photo ->> 'path', (x.photo ->> 'width')::int, (x.photo ->> 'height')::int, v_last + x.n::int
+  insert into public.journal_media (entry_id, user_id, kind, path, width, height, duration_ms, sort_order)
+  select p_entry_id, p_user_id, coalesce(x.photo ->> 'kind', 'photo'), x.photo ->> 'path',
+         (x.photo ->> 'width')::int, (x.photo ->> 'height')::int, (x.photo ->> 'duration_ms')::int, v_last + x.n::int
     from jsonb_array_elements(coalesce(p_photos, '[]'::jsonb)) with ordinality as x(photo, n);
   if (select count(*) from public.journal_media where entry_id = p_entry_id) > 10 then
     raise exception 'journal_too_many_photos' using errcode = 'P0001';
@@ -209,6 +232,19 @@ begin
   perform public.journal_not_empty(p_entry_id);
 end $$;
 
+-- Puts a product's pin on a photo of the same entry, or moves it there.
+create or replace function public.set_journal_pin(p_product_id uuid, p_media_id uuid, p_x real, p_y real)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.journal_pins (product_id, media_id, entry_id, user_id, x, y)
+  select p.id, m.id, p.entry_id, p.user_id, p_x, p_y
+    from public.journal_products p
+    join public.journal_media m on m.entry_id = p.entry_id and m.id = p_media_id and m.kind = 'photo'
+   where p.id = p_product_id and p.user_id = auth.uid()
+  on conflict (product_id) do update set media_id = excluded.media_id, x = excluded.x, y = excluded.y;
+  if not found then raise exception 'journal_pin_gone' using errcode = 'P0002'; end if;
+end $$;
+
 -- "Make it one" (D84): the days the dropped one was used on go to the one that's kept.
 create or replace function public.move_journal_product(p_from uuid, p_to uuid)
 returns void language plpgsql security definer set search_path = public as $$
@@ -216,6 +252,13 @@ begin
   if (select count(*) from public.library_items where id in (p_from, p_to) and user_id = auth.uid()) <> 2 then
     raise exception 'library item not found' using errcode = 'P0002';
   end if;
+  -- Both used that day: the one that stays takes over the pin, unless it has its own.
+  insert into public.journal_pins (product_id, media_id, entry_id, user_id, x, y)
+  select b.id, pin.media_id, pin.entry_id, pin.user_id, pin.x, pin.y
+    from public.journal_pins pin
+    join public.journal_products a on a.id = pin.product_id and a.library_item_id = p_from
+    join public.journal_products b on b.entry_id = a.entry_id and b.library_item_id = p_to
+  on conflict (product_id) do nothing;
   delete from public.journal_products a
    where a.library_item_id = p_from
      and exists (select 1 from public.journal_products b where b.entry_id = a.entry_id and b.library_item_id = p_to);
@@ -232,16 +275,19 @@ revoke all on function public.add_journal_entry(date, time, jsonb, uuid[]) from 
 revoke all on function public.set_journal_products(uuid, uuid[]) from public, anon;
 revoke all on function public.add_journal_photos(uuid, jsonb) from public, anon;
 revoke all on function public.remove_journal_photo(uuid, uuid) from public, anon;
+revoke all on function public.set_journal_pin(uuid, uuid, real, real) from public, anon;
 revoke all on function public.move_journal_product(uuid, uuid) from public, anon;
 grant execute on function public.add_journal_entry(date, time, jsonb, uuid[]) to authenticated;
 grant execute on function public.set_journal_products(uuid, uuid[]) to authenticated;
 grant execute on function public.add_journal_photos(uuid, jsonb) to authenticated;
 grant execute on function public.remove_journal_photo(uuid, uuid) to authenticated;
+grant execute on function public.set_journal_pin(uuid, uuid, real, real) to authenticated;
 grant execute on function public.move_journal_product(uuid, uuid) to authenticated;
 
--- Photos: a private bucket of their own, "<uid>/<random>.jpg", shown through short-lived signed links.
+-- Photos and videos: a private bucket of their own, "<uid>/<random>.jpg" (.mp4, .mov), shown through
+-- short-lived signed links. 50 MB holds 15 seconds of full HD video; the app keeps photos to 5 MB.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('journal', 'journal', false, 5242880, array['image/jpeg'])
+values ('journal', 'journal', false, 52428800, array['image/jpeg', 'video/mp4', 'video/quicktime'])
 on conflict (id) do update
   set public = excluded.public,
       file_size_limit = excluded.file_size_limit,

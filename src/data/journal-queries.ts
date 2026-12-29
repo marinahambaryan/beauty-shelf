@@ -1,7 +1,7 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 
-import { entriesByDay, lastLike, usedIn, type JournalEntry, type JournalProduct } from '@/domain/journal';
+import { entriesByDay, lastLike, movePin, usedIn, type JournalEntry, type JournalProduct } from '@/domain/journal';
 import { sameAs } from '@/domain/my-shelf';
 import { useUserId } from '@/lib/auth';
 import { markRemovedHere } from '@/lib/empty-page';
@@ -17,7 +17,9 @@ import {
   listJournalOf,
   listJournalUntil,
   removeJournalPhoto,
+  removeJournalPin,
   setJournalNote,
+  setJournalPin,
   setJournalProducts,
   type NewPhoto,
 } from './journal';
@@ -133,13 +135,32 @@ export function useRemoveJournalPhoto(entryId: string) {
   return useMutation({ mutationFn: (photoId: string) => removeJournalPhoto(requireSupabase(), entryId, photoId), onSuccess: refresh });
 }
 
+type PinChange = { productId: string; to: { photoId: string; x: number; y: number } | null };
+/** Puts, moves or (`to: null`) takes off a pin. It shows at once, and goes back when it can't be saved. */
+export function useChangePin(entryId: string) {
+  const client = useQueryClient();
+  const key = journalKeys.entry(entryId);
+  return useMutation({
+    mutationFn: ({ productId, to }: PinChange) => (to ? setJournalPin(requireSupabase(), { productId, ...to }) : removeJournalPin(requireSupabase(), productId)),
+    onMutate: async ({ productId, to }) => {
+      await client.cancelQueries({ queryKey: key });
+      const before = client.getQueryData<JournalEntry | null>(key);
+      if (before) client.setQueryData<JournalEntry>(key, { ...before, photos: movePin(before.photos, productId, to) });
+      return { before };
+    },
+    onError: (_e, _change, context) => client.setQueryData(key, context?.before),
+    onSettled: () => client.invalidateQueries({ queryKey: key }),
+  });
+}
+
 export function useDeleteJournalEntry(entryId: string) {
   const refresh = useRefreshJournal();
   return useMutation({
     mutationFn: () => deleteJournalEntry(requireSupabase(), entryId),
     onSuccess: () => {
       markRemovedHere(entryId);
-      return refresh();
+      // Not waited for: the page closes itself first, before it reads that its entry is gone.
+      void refresh();
     },
   });
 }

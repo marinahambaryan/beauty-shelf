@@ -8,14 +8,27 @@ import { groupSame, splitHave, type Had } from './my-shelf';
  * or both. Days are the phone's own, as YYYY-MM-DD, and times HH:MM: they stay what they were
  * wherever you are later.
  */
+export type JournalPin = {
+  /** The entry's product (JournalProduct.id). It has one pin at most. */
+  productId: string;
+  /** From the photo's left and top edge, 0 to 1: the same spot at any size. */
+  x: number;
+  y: number;
+};
+/** A photo, or a video of up to 15 seconds. Both are in an entry's `photos`, in order. */
 export type JournalPhoto = {
   id: string;
+  kind: 'photo' | 'video';
   path: string;
+  /** Videos only. */
+  durationMs: number | null;
+  /** Photos only. */
+  pins: JournalPin[];
   width: number | null;
   height: number | null;
-  /** Short-lived links; null when the photo couldn't be signed. */
+  /** Short-lived links; null when it couldn't be signed. A video's is the video itself. */
   url: string | null;
-  /** The small copy, for the calendar and thumbnails; the photo itself when there's none. */
+  /** The small copy, for the calendar and thumbnails; the photo itself when there's none. A video's still picture. */
   thumbUrl: string | null;
 };
 export type JournalProduct = {
@@ -35,6 +48,25 @@ export type JournalEntry = {
 
 export const MAX_PHOTOS = 10;
 export const NOTE_MAX = 280;
+export const MAX_VIDEO_MS = 15_000;
+/** Cameras stop a moment late: "15 seconds" is often 15.1. */
+const VIDEO_GRACE_MS = 500;
+export const videoTooLong = (ms: number) => ms > MAX_VIDEO_MS + VIDEO_GRACE_MS;
+
+type Kind = Pick<JournalPhoto, 'kind'>;
+/** What to draw where it stands still. */
+export const stillOf = (p: Pick<JournalPhoto, 'kind' | 'url' | 'thumbUrl'>) => (p.kind === 'video' ? p.thumbUrl : p.url);
+/** "0:12" */
+export function clock(ms: number): string {
+  const s = Math.max(1, Math.round(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+/** "2 photos and 1 video" */
+export function mediaLabel(items: readonly Kind[]): string {
+  const videos = items.filter((i) => i.kind === 'video').length;
+  const photos = items.length - videos;
+  return [photos && `${photos} ${photos === 1 ? 'photo' : 'photos'}`, videos && `${videos} ${videos === 1 ? 'video' : 'videos'}`].filter(Boolean).join(' and ');
+}
 
 // ---------------------------------------------------------------------------
 // Days, weeks and months
@@ -304,11 +336,53 @@ export function saveLabel(products: number, photos: number): string | null {
 
 /** What Delete takes with it. */
 export function deleteBody(e: Pick<JournalEntry, 'photos' | 'note' | 'products'>): string {
-  const lost = [
-    e.photos.length ? (e.photos.length === 1 ? 'The photo' : `The ${e.photos.length} photos`) : null,
-    e.note ? (e.photos.length ? 'your note' : 'Your note') : null,
-    e.products.length ? (e.photos.length || e.note ? 'the list of products' : 'The list of products') : null,
-  ].filter((x) => x !== null);
-  const list = lost.length > 1 ? `${lost.slice(0, -1).join(', ')} and ${lost.at(-1)}` : lost[0];
+  const some = (kind: JournalPhoto['kind']) => {
+    const n = e.photos.filter((p) => p.kind === kind).length;
+    return n ? (n === 1 ? `the ${kind}` : `the ${n} ${kind}s`) : null;
+  };
+  const lost = [some('photo'), some('video'), e.note ? 'your note' : null, e.products.length ? 'the list of products' : null].filter((x) => x !== null);
+  const all = lost.length > 1 ? `${lost.slice(0, -1).join(', ')} and ${lost.at(-1)}` : (lost[0] ?? 'this');
+  const list = all.charAt(0).toUpperCase() + all.slice(1);
   return `${list} will be deleted.${e.products.length ? ' The products stay on your shelf.' : ''}`;
 }
+
+// ---------------------------------------------------------------------------
+// Pins on a photo
+// ---------------------------------------------------------------------------
+export type Box = { left: number; top: number; width: number; height: number };
+
+/** Where the whole photo lies when it fills a frame from the top: its sides or its bottom may stick out. */
+export function photoBox(photo: Pick<JournalPhoto, 'width' | 'height'>, frame: { width: number; height: number }): Box | null {
+  if (!photo.width || !photo.height || !frame.width) return null;
+  const scale = Math.max(frame.width / photo.width, frame.height / photo.height);
+  const width = photo.width * scale;
+  return { left: (frame.width - width) / 2, top: 0, width, height: photo.height * scale };
+}
+export const spotIn = (box: Box, at: { x: number; y: number }) => {
+  const part = (v: number, all: number) => Math.min(1, Math.max(0, v / all));
+  return { x: part(at.x - box.left, box.width), y: part(at.y - box.top, box.height) };
+};
+export const placeIn = (box: Box, spot: { x: number; y: number }) => ({ x: box.left + spot.x * box.width, y: box.top + spot.y * box.height });
+
+/** The photos with this product's pin somewhere else, or nowhere. */
+export const movePin = (photos: readonly JournalPhoto[], productId: string, to: { photoId: string; x: number; y: number } | null): JournalPhoto[] =>
+  photos.map((p) => {
+    const others = p.pins.filter((pin) => pin.productId !== productId);
+    return { ...p, pins: to?.photoId === p.id ? [...others, { productId, x: to.x, y: to.y }] : others };
+  });
+
+/** What a product's row says while you choose one for a new pin: it has a pin already, and it would move. */
+export function pinnedLabel(photos: readonly JournalPhoto[], photoId: string, productId: string): string | null {
+  const at = photos.findIndex((p) => p.pins.some((pin) => pin.productId === productId));
+  if (at < 0) return null;
+  return photos[at]!.id === photoId ? 'Move here' : `Move from photo ${at + 1}`;
+}
+
+/** Makeup first: that's what you point at. */
+export const forPins = <T extends { category: ProductCategory }>(used: readonly T[]): T[] => [
+  ...used.filter((u) => u.category === 'makeup'),
+  ...used.filter((u) => u.category !== 'makeup'),
+];
+
+export const pinHint = (pins: number) =>
+  pins ? `${pins === 1 ? '1 product pinned.' : `${pins} products pinned.`} Tap a pin to take it off.` : 'Your lips for a gloss, your cheeks for a blush. Pins are optional.';

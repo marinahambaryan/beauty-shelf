@@ -8,7 +8,6 @@ import { setDraftPhotos } from '@/lib/journal-draft';
 import { usePickPhotos } from '@/lib/use-pick-photos';
 import { useToday } from '@/lib/use-today';
 import { colors, space, text } from '@/theme/tokens';
-import { BusyOver } from './busy-over';
 import { Icon, type IconName } from './icons';
 import { Sheet } from './sheet';
 import { Text } from './text';
@@ -25,7 +24,7 @@ export function AddToJournal({ day, visible, onClose }: { day: string; visible: 
     if (visible) setTime(timeNow());
   }
   const last = useLastLike({ day, time });
-  const { pick, preparing } = usePickPhotos();
+  const { pick, over } = usePickPhotos();
 
   const products = (same = false) => {
     setDraftPhotos([]);
@@ -45,7 +44,7 @@ export function AddToJournal({ day, visible, onClose }: { day: string; visible: 
             <Text style={styles.title} accessibilityRole="header">
               {addTitle(day, today)}
             </Text>
-            <Choice icon="camera" label="Photos" onPress={() => close(() => void setTimeout(photos, 0))} />
+            <Choice icon="camera" label="Photos or video" onPress={() => close(() => void setTimeout(photos, 0))} />
             <Choice icon="shelf" label="Just products" onPress={() => close(() => products())} />
             {last ? <Choice icon="repeat" label={sameLabel(sessionOf(time))} onPress={() => close(() => products(true))} /> : null}
             <View style={styles.cancel}>
@@ -54,7 +53,7 @@ export function AddToJournal({ day, visible, onClose }: { day: string; visible: 
           </View>
         )}
       </Sheet>
-      {preparing ? <BusyOver label="Getting your photos ready" /> : null}
+      {over}
     </>
   );
 }

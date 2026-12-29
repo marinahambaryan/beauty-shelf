@@ -13,6 +13,8 @@ export type IconName =
   | 'close'
   | 'plus'
   | 'minus'
+  | 'target'
+  | 'play'
   | 'trash'
   | 'grip'
   | 'check'
@@ -106,6 +108,13 @@ export function Icon({
         <Path {...stroke} d="M6 6l12 12M18 6 6 18" />
       ) : name === 'plus' ? (
         <Path {...stroke} d="M12 5v14M5 12h14" />
+      ) : name === 'target' ? (
+        <>
+          <Circle {...stroke} cx={12} cy={12} r={3} />
+          <Circle {...stroke} cx={12} cy={12} r={8} />
+        </>
+      ) : name === 'play' ? (
+        <Path d="M7 4.5v15l13-7.5z" fill={color} />
       ) : name === 'minus' ? (
         <Path {...stroke} d="M5 12h14" />
       ) : name === 'trash' ? (

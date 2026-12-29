@@ -3,7 +3,7 @@
 ## Unreleased — Home v2: Want · Have · Used up, one shelf (11 Nov 2026)
 
 ### Changed
-- **Journal**, a fourth tab: your days as a week or a month, with photos of you, what you used and a note. Add photos or just products, start from the same as last time, change or delete it later. A product's page shows the days you used it. Only you can see it. Diary in Profile is now called **History**. Needs the `journal` migration, and `delete-account` and `admin-users` redeployed; not on hosted yet. (D130)
+- **Journal**, a fourth tab: your days as a week or a month, with photos and short videos of you, what you used and a note. Pin products on a photo where you used them. Add photos or just products, start from the same as last time, change or delete it later. A product's page shows the days you used it. Only you can see it. Diary in Profile is now called **History**. Needs the `journal` migration, and `delete-account` and `admin-users` redeployed; not on hosted yet. Videos bring `expo-video`, so a new build. (D130, D131)
 - **Several of the same product**: a product's page shows them as one line of life: Buy again, spares, the one you're using, empties. **I got another one** asks where it goes, **Used up** offers to open your spare, or to buy it again (Add to Want, or Don't buy again). Two open ones of the same stand on My shelf as one with ×2. (D127)
 - **Take it out of Have**: in a product's ⋯ menu, for one you don't have after all. Empties stays as it was, and there's Undo. Uses the `take_out_of_have` migration (applied to hosted). (D127)
 - **Pages for Want and Empties**: Want has **Got it** on every product; Empties stand by month, with "Your 2nd" and how long each lasted. (D127)

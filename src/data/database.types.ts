@@ -179,6 +179,32 @@ isOneToOne: false
       referencedColumns: ["id","user_id"]
     }
                   ]
+                },"journal_pins": {
+                  Row: {
+                    "entry_id": string,"media_id": string,"media_kind": string,"product_id": string,"user_id": string,"x": number,"y": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "entry_id": string,"media_id": string,"media_kind"?: string,"product_id": string,"user_id": string,"x": number,"y": number
+                  }
+                  Update: {
+                    "entry_id"?: string,"media_id"?: string,"media_kind"?: string,"product_id"?: string,"user_id"?: string,"x"?: number,"y"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "journal_pins_product_id_entry_id_user_id_fkey"
+      columns: ["product_id","entry_id","user_id"]
+isOneToOne: false
+      referencedRelation: "journal_products"
+      referencedColumns: ["id","entry_id","user_id"]
+    },{
+      foreignKeyName: "journal_pins_media_id_entry_id_user_id_media_kind_fkey"
+      columns: ["media_id","entry_id","user_id","media_kind"]
+isOneToOne: false
+      referencedRelation: "journal_media"
+      referencedColumns: ["id","entry_id","user_id","kind"]
+    }
+                  ]
                 },"journal_products": {
                   Row: {
                     "entry_id": string,"id": string,"kept_brand": string | null,"kept_category": Database["public"]['Enums']["product_category"] | null,"kept_name": string | null,"library_item_id": string | null,"sort_order": number,"user_id": string
@@ -382,6 +408,9 @@ isOneToOne: false
                            },
 "remove_journal_photo":
 { Args: { "p_entry_id": string,"p_media_id": string }; Returns: undefined
+                           },
+"set_journal_pin":
+{ Args: { "p_media_id": string,"p_product_id": string,"p_x": number,"p_y": number }; Returns: undefined
                            },
 "set_journal_products":
 { Args: { "p_entry_id": string,"p_library_item_ids": (string)[] }; Returns: undefined

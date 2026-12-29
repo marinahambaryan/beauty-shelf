@@ -44,6 +44,9 @@ export function toAppError(error: unknown): AppError {
   if (message === 'photo_too_large' || /payload too large|exceeded the maximum allowed size/i.test(message)) {
     return { kind: 'photo', message: 'That photo is over 5 MB. Choose a smaller one.' };
   }
+  if (message === 'video_too_large') {
+    return { kind: 'photo', message: 'That video is over 50 MB. Choose a shorter one.' };
+  }
   if (/mime type .* is not supported|invalid_mime_type/i.test(message)) {
     return { kind: 'photo', message: 'That file type isn’t supported. Use a JPG, PNG, WebP or HEIC photo.' };
   }
@@ -109,11 +112,14 @@ export function toAppError(error: unknown): AppError {
   if (message === 'journal_entry_gone') {
     return { kind: 'not_found', message: 'That isn’t in your Journal any more.' };
   }
+  if (message === 'journal_pin_gone') {
+    return { kind: 'not_found', message: 'That photo or product isn’t in this entry any more.' };
+  }
   if (message === 'journal_entry_empty') {
-    return { kind: 'validation', message: 'Keep a photo or a product. To take out everything, delete it instead.' };
+    return { kind: 'validation', message: 'Keep a photo, a video or a product. To take out everything, delete it instead.' };
   }
   if (message === 'journal_too_many_photos') {
-    return { kind: 'validation', message: 'Up to 10 photos fit together. Take one off first.' };
+    return { kind: 'validation', message: 'Up to 10 photos and videos fit together. Take one off first.' };
   }
   if (message === 'journal_future_day') {
     return { kind: 'validation', message: 'That day is still to come. Choose today or an earlier day.' };
