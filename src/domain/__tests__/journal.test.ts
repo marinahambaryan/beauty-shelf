@@ -20,6 +20,7 @@ import {
   monthRows,
   monthsShown,
   monthTitle,
+  noteAfterRead,
   movePin,
   partOf,
   photoBox,
@@ -289,5 +290,17 @@ describe('choosing products', () => {
     expect(placesOf({ category: 'skincare', name: 'Eye Cream' })).toEqual(['skin', 'eyes']);
     expect(placesOf({ category: 'skincare', name: 'Lip Sleeping Mask' })).toEqual(['lips']);
     expect(placesOf({ category: 'fragrance', name: 'Rose' })).toEqual([]);
+  });
+});
+
+describe('a note changed on another device', () => {
+  it('takes the place of the old one here', () => {
+    expect(noteAfterRead('old', 'old', 'new')).toBe('new');
+    expect(noteAfterRead('old ', 'old', '')).toBe('');
+  });
+  it('leaves what you are writing alone', () => {
+    expect(noteAfterRead('old and more', 'old', 'new')).toBe('old and more');
+    // Your own, once it's saved.
+    expect(noteAfterRead('mine ', '', 'mine')).toBe('mine ');
   });
 });

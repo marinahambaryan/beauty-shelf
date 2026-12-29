@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance, type ViewStyle } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AskSheet, type Ask } from '@/components/ask-sheet';
@@ -25,7 +25,7 @@ import {
   useUsedIn,
 } from '@/data/journal-queries';
 import { useLibrary } from '@/data/queries';
-import { deleteBody, entryWhen, MAX_PHOTOS, mediaLabel, NOTE_MAX, productsLabel, twoShelves, type JournalEntry, type JournalPhoto, type Used } from '@/domain/journal';
+import { deleteBody, entryWhen, MAX_PHOTOS, mediaLabel, NOTE_MAX, noteAfterRead, productsLabel, twoShelves, type JournalEntry, type JournalPhoto, type Used } from '@/domain/journal';
 import { toAppError } from '@/lib/errors';
 import { imageSource } from '@/lib/image-source';
 import { goBack } from '@/lib/navigation';
@@ -307,24 +307,42 @@ function Photos({ photos, used, index, onIndex }: { photos: readonly JournalPhot
 
 /** Your note, in handwriting. It saves itself when you're done writing, or leave. */
 function Note({ entry }: { entry: JournalEntry }) {
-  const [note, setNote] = useState(entry.note ?? '');
+  const stored = entry.note ?? '';
+  const [note, setNote] = useState(stored);
   const save = useSetJournalNote(entry.id);
   const reveal = useRevealFocused();
-  const kept = useRef(entry.note ?? '');
+  // It opens with the note as last read here. A newer one, written on another device, takes its
+  // place when it arrives, unless you've started writing.
+  const [seen, setSeen] = useState(stored);
+  if (stored !== seen) {
+    setSeen(stored);
+    setNote(noteAfterRead(note, seen, stored));
+  }
+  /** On its way: leaving right after writing doesn't send it twice. */
+  const sending = useRef<string | null>(null);
   const keep = () => {
-    if (note.trim() === kept.current.trim()) return;
-    const before = kept.current;
-    kept.current = note;
-    save.mutate(note, {
-      onError: (e) => {
-        // Still in the field: writing on, or leaving, tries again.
-        kept.current = before;
-        showToast(toAppError(e).message);
+    if (note.trim() === (sending.current ?? stored).trim()) return;
+    const sent = note;
+    sending.current = sent;
+    save.mutate(sent, {
+      // Still in the field: writing on, or leaving, tries again.
+      onError: (e) => showToast(toAppError(e).message),
+      onSettled: () => {
+        if (sending.current === sent) sending.current = null;
       },
     });
   };
   const leaving = useEffectEvent(keep);
-  useEffect(() => () => leaving(), []);
+  useEffect(() => {
+    // The phone may close an app in the background without a word.
+    const app = AppState.addEventListener('change', (state) => {
+      if (state === 'background') leaving();
+    });
+    return () => {
+      app.remove();
+      leaving();
+    };
+  }, []);
   return (
     <TextInput
       value={note}

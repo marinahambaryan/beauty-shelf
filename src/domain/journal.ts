@@ -48,6 +48,9 @@ export type JournalEntry = {
 
 export const MAX_PHOTOS = 10;
 export const NOTE_MAX = 280;
+
+/** What the note's field shows after the entry is read again: the newer note, unless this one was changed here. */
+export const noteAfterRead = (field: string, before: string, now: string) => (field.trim() === before.trim() ? now : field);
 export const MAX_VIDEO_MS = 15_000;
 /** Cameras stop a moment late: "15 seconds" is often 15.1. */
 const VIDEO_GRACE_MS = 500;
