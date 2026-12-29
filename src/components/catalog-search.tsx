@@ -425,7 +425,7 @@ export function CatalogSearch({ modal = false, to = 'owned' }: { modal?: boolean
             <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={styles.addHand}>can’t find it?</Text>
             <Text maxFontSizeMultiplier={TEXT_GROWS_LITTLE} style={[styles.addHand, styles.addHandSecond]}>add it here</Text>
           </View>
-          <Svg width={52} height={34} viewBox="0 0 52 34" fill="none" accessible={false}>
+          <Svg width={52} height={34} viewBox="0 0 52 34" fill="none">
             <Path d="M3 26 C 16 34, 32 30, 46 16" stroke={colors.inkHand} strokeWidth={2} strokeLinecap="round" />
             <Path d="M37 14 L 47 15 L 45 25" stroke={colors.inkHand} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
           </Svg>
